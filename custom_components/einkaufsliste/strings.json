@@ -1,0 +1,35 @@
+{
+  "title": "Einkaufsliste Preisvergleich",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Einkaufsliste einrichten",
+        "data": {
+          "todo_entity": "Einkaufslisten-Entität (todo.*)",
+          "markets": "Märkte, kommasepariert (maximal zwei)",
+          "offer_feed_url": "HTTPS-Preisfeed (optional)"
+        }
+      }
+    },
+    "error": {
+      "invalid_markets": "Ein oder zwei gültige Märkte erforderlich",
+      "invalid_todo": "Ungültige To-do-Entität",
+      "invalid_feed": "Feed muss eine HTTPS-URL sein"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Einstellungen",
+        "data": {
+          "markets": "Märkte (maximal zwei)",
+          "offer_feed_url": "HTTPS-Preisfeed (optional)"
+        }
+      }
+    },
+    "error": {
+      "invalid_markets": "Ungültige Marktauswahl",
+      "invalid_feed": "Feed muss eine HTTPS-URL sein"
+    }
+  }
+}
