@@ -90,9 +90,9 @@ class ShoppingPlannerTests(unittest.TestCase):
                 {"summary": "Gouda", "status": "needs_action"},
                 {"summary": "Erledigt", "status": "completed"}]}}
             result = plan_todo_items(response, "todo.einkauf",
-                                     [offer()], prefs)
+                                     [Offer("dm", "chicken.raw.fillet", "Testartikel", Decimal("3.00"), Decimal("500"), "g", datetime.now(timezone.utc), "https://example.test/verified")], prefs)
             self.assertEqual(len(result), 2)
-            self.assertEqual(result[0]["status"], "no_price" if abs((datetime.now(timezone.utc)-NOW).total_seconds()) > 43200 else "priced")
+            self.assertEqual(result[0]["status"], "priced")
             self.assertEqual(result[1]["status"], "ambiguous")
 
 
