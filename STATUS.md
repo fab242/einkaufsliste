@@ -2,15 +2,13 @@
 
 **Stand:** 2026-10-24
 
-## Stand dieses Feature-Branches
+## Bestätigt
 
-- Erste isolierte Python-Komponente zur Variantenidentifikation (`product_catalog.py`).
-- Eindeutige Namen/Aliase werden genau zugeordnet; Mehrdeutigkeit wird ausdrücklich zurückgemeldet.
-- Beispielvarianten für Hähnchenbrust, Gouda und Tomaten; Unit-Tests im Repository.
-- Noch keine Home-Assistant-Anbindung und kein Live-Preisabruf; kein Produktivbetrieb.
-- Änderungen liegen auf Feature-Branch und müssen vor einem Merge überprüft werden.
+- PR #3 wurde nach ausdrücklicher Freigabe nach `main` gemergt (Squash-Commit `fc9b5f9a239fc64204d2e72d5533c287d462395f`).
+- Neuer Feature-Branch `feature/shopping-planner-ha-foundation` mit Marktauswahl, persistenten Präferenzen, strengem Preisvergleich, Adapter für `todo.get_items`, Tests und CI-Workflow.
+- GitHub-Speicherung wurde bestätigt. Automatisierte Testergebnisse und eine echte Home-Assistant-Installation sind noch nicht verifiziert.
+- **Keine echten Händlerpreise, keine vollständige Home-Assistant-Integration.**
 
-## Ursprünglicher Projektzustand auf main
+## Risiken
 
-- Privates Repository `fab242/einkaufsliste` mit Projektdokumentation, ohne bestätigten Anwendungscode.
-- Projektkonfiguration zentral unter `fab242/ai-project-sync/projects/einkaufsliste/config.yaml`.
+Händler-Angebote können nicht alle Markt-/Filialpreise abdecken. Artikelzuordnung durch externe Adapter muss auf Variante, Marke, Verpackung und Einheit geprüft werden; bloße Namen reichen nicht aus.
