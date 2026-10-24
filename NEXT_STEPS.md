@@ -19,3 +19,10 @@
 - [ ] Konkrete Barcodes und Produktvarianten für die persönlichen Einkaufsartikel ausdrücklich auswählen.
 - [ ] Lieferbare Preisfeeds/Filialabdeckung bei Kaufland, Aldi und Nahkauf feststellen; fehlende Werte weiter als unbekannt anzeigen.
 - [ ] HA-Dashboard mit Browser visuell testen, da Screenshot-Funktion des Connectors nicht aktiviert ist.
+
+## Korrektur der Einkaufslisten-Auswahl
+
+- [x] Konfigurationsdialog bietet ausschließlich vorhandene `todo`-Entitäten an und prüft deren Existenz.
+- [x] Coordinator meldet fehlende Einkaufsliste verständlich, bevor `todo.get_items` aufgerufen wird.
+- [ ] PR prüfen und nach gesonderter Merge-Freigabe integrieren.
+- [ ] Aktualisierte Version in Home Assistant installieren und den bisherigen fehlerhaften Eintrag mit einer gültigen Liste neu einrichten (z. B. `todo.einkauf_favoriten`).

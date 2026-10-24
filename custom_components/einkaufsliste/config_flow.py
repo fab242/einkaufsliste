@@ -3,6 +3,7 @@ from urllib.parse import urlsplit
 
 import voluptuous as vol
 from homeassistant import config_entries
+from homeassistant.helpers import selector
 
 from .const import CONF_TODO, CONF_MARKETS, CONF_FEED, DEFAULT_MARKETS, DOMAIN
 from .shopping_planner import choose_markets
@@ -16,7 +17,9 @@ def _markets(value: str) -> list[str]:
 def _schema(defaults: dict, include_todo: bool) -> vol.Schema:
     fields = {}
     if include_todo:
-        fields[vol.Required(CONF_TODO, default=defaults.get(CONF_TODO, "todo.shopping_list"))] = str
+        fields[vol.Required(CONF_TODO)] = selector.EntitySelector(
+            selector.EntitySelectorConfig(domain="todo")
+        )
     fields[vol.Required(CONF_MARKETS, default=",".join(defaults.get(CONF_MARKETS, DEFAULT_MARKETS)))] = str
     fields[vol.Optional(CONF_FEED, default=defaults.get(CONF_FEED, ""))] = str
     return vol.Schema(fields)
@@ -45,6 +48,8 @@ class EinkaufslisteConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_user(self, user_input=None):
         if user_input is not None:
             values, errors = _validate(user_input, True)
+            if not errors.get(CONF_TODO) and self.hass.states.get(values[CONF_TODO]) is None:
+                errors[CONF_TODO] = "invalid_todo"
             if not errors:
                 await self.async_set_unique_id(values[CONF_TODO])
                 self._abort_if_unique_id_configured()
