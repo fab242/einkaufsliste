@@ -1,0 +1,39 @@
+set_markets:
+  name: Einkaufsmärkte auswählen
+  description: Wählt maximal zwei Märkte für den Preisvergleich.
+  fields:
+    entry_id:
+      name: Konfigurationseintrag
+      required: true
+      selector:
+        text: {}
+    markets:
+      name: Märkte
+      required: true
+      selector:
+        select:
+          multiple: true
+          options:
+            - dm
+            - kaufland
+            - aldi
+            - nahkauf
+choose_variant:
+  name: Produktvariante merken
+  description: Löst einen mehrdeutigen Produktnamen eindeutig auf.
+  fields:
+    entry_id:
+      name: Konfigurationseintrag
+      required: true
+      selector:
+        text: {}
+    product:
+      name: Produktname
+      required: true
+      selector:
+        text: {}
+    variant_id:
+      name: Varianten-ID
+      required: true
+      selector:
+        text: {}

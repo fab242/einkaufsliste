@@ -1,0 +1,71 @@
+"""UI configuration of Einkaufsliste."""
+from urllib.parse import urlsplit
+
+import voluptuous as vol
+from homeassistant import config_entries
+
+from .const import CONF_TODO, CONF_MARKETS, CONF_FEED, DEFAULT_MARKETS, DOMAIN
+from .shopping_planner import choose_markets
+from .price_feed import validate_feed_url
+
+
+def _markets(value: str) -> list[str]:
+    return list(choose_markets(v.strip() for v in value.split(",")))
+
+
+def _schema(defaults: dict, include_todo: bool) -> vol.Schema:
+    fields = {}
+    if include_todo:
+        fields[vol.Required(CONF_TODO, default=defaults.get(CONF_TODO, "todo.shopping_list"))] = str
+    fields[vol.Required(CONF_MARKETS, default=",".join(defaults.get(CONF_MARKETS, DEFAULT_MARKETS)))] = str
+    fields[vol.Optional(CONF_FEED, default=defaults.get(CONF_FEED, ""))] = str
+    return vol.Schema(fields)
+
+
+def _validate(data: dict, include_todo: bool) -> tuple[dict, dict]:
+    errors = {}
+    values = dict(data)
+    if include_todo and (not isinstance(values.get(CONF_TODO), str)
+                         or not values[CONF_TODO].startswith("todo.")):
+        errors[CONF_TODO] = "invalid_todo"
+    try:
+        values[CONF_MARKETS] = _markets(values[CONF_MARKETS])
+    except (KeyError, ValueError, AttributeError):
+        errors[CONF_MARKETS] = "invalid_markets"
+    try:
+        values[CONF_FEED] = validate_feed_url(values.get(CONF_FEED, ""))
+    except ValueError:
+        errors[CONF_FEED] = "invalid_feed"
+    return values, errors
+
+
+class EinkaufslisteConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
+    VERSION = 1
+
+    async def async_step_user(self, user_input=None):
+        if user_input is not None:
+            values, errors = _validate(user_input, True)
+            if not errors:
+                await self.async_set_unique_id(values[CONF_TODO])
+                self._abort_if_unique_id_configured()
+                return self.async_create_entry(title="Preisvergleich " + values[CONF_TODO],
+                                               data=values)
+            return self.async_show_form(step_id="user", data_schema=_schema(user_input, True),
+                                        errors=errors)
+        return self.async_show_form(step_id="user", data_schema=_schema({}, True))
+
+    @staticmethod
+    def async_get_options_flow(config_entry):
+        return EinkaufslisteOptionsFlow()
+
+
+class EinkaufslisteOptionsFlow(config_entries.OptionsFlow):
+    async def async_step_init(self, user_input=None):
+        if user_input is not None:
+            values, errors = _validate(user_input, False)
+            if not errors:
+                return self.async_create_entry(title="", data=values)
+            return self.async_show_form(step_id="init", data_schema=_schema(user_input, False),
+                                        errors=errors)
+        return self.async_show_form(step_id="init", data_schema=_schema(
+            {**self.config_entry.data, **self.config_entry.options}, False))

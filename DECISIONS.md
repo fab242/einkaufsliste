@@ -2,8 +2,9 @@
 
 | Datum | Entscheidung | Begründung |
 | --- | --- | --- |
-| 2026-10-24 | Projektspezifische Informationen in `fab242/einkaufsliste` verwalten | Zentrale Verwaltung enthält nur Regeln und Zuordnungen |
-| 2026-10-24 | Codeänderungen über separaten Branch und Pull Request | Vor Merge prüfen |
-| 2026-10-24 | Merge nach `main` nur mit separater Freigabe | Umsetzung und Merge getrennt |
-| 2026-10-24 | Produktvarianten erhalten eindeutige IDs; exakte Bezeichnungen gehen Präferenzen vor | Frischfleisch, Aufschnitt und andere ähnliche Varianten nicht verwechseln |
-| 2026-10-24 | Mehrdeutige/unbekannte Eingaben nicht automatisch schätzen | Falsche Produkt- und Preiszuordnungen verhindern |
+| 2026-10-24 | Projektspezifische Informationen in `fab242/einkaufsliste` verwalten | Zentral-Repository enthält nur Verwaltung |
+| 2026-10-24 | Code über Branch und PR; Merge nur mit gesonderter Freigabe | Nachvollziehbarkeit |
+| 2026-10-24 | Produktvarianten mit eindeutigen IDs und exakten Aliasen | Frischfleisch, Aufschnitt etc. nicht verwechseln |
+| 2026-10-24 | Mehrdeutige/unbekannte Namen nicht automatisch raten | Keine falschen Preise |
+| 2026-10-24 | Home Assistant liest bestehende todo-Liste; keine Schreibänderung der Einkaufsliste | Bestandsschutz |
+| 2026-10-24 | Externe Preise nur aus explizit verifiziertem Feed mit Quelle und Zeitstempel; keine unbestätigten Händler-APIs simulieren | Verlässlichkeit und Datenschutz |
