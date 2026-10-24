@@ -1,11 +1,11 @@
 # Nächste Schritte – Einkaufsliste
 
-- [x] PR #3 und PR #4 nach Freigabe nach main mergen.
-- [x] Installierbare HA-Custom-Integration mit Konfigurationsdialog, Sensor, automatischem Polling und Aktionen implementieren.
-- [x] HTTPS-Feed zum automatisierten Abruf bereits verifizierter Preise mit strikter Produktvariantenprüfung ergänzen.
-- [ ] Neuen Feature-PR und CI prüfen; nach ausdrücklicher Merge-Freigabe integrieren.
-- [ ] Live-Test in einer Home-Assistant-Instanz, visuelle UI-Abnahme und Kompatibilität prüfen.
-- [ ] Offiziellen dm-MCP-Produktdetailadapter nach Prüfung der konkreten Tool-Schemas/EANs anbinden.
-- [ ] Verlässliche Händler-/Filialpreisquellen für Kaufland, Aldi und Nahkauf erschließen; keine behauptete Liveabdeckung ohne Daten.
-- [ ] Produktkatalog und Varianten mit EAN, Marken, Mengen und Einheiten ausbauen.
-- [ ] Native interaktive Produkt-/Marktauswahl direkt neben jedem Todo-Eintrag statt separater Sensoranzeige entwickeln.
+- [x] Getrennte HA-Testansicht anlegen und Lovelace-Kartenressource direkt bereitstellen.
+- [x] Preis pro Eintrag in derselben Zeile anzeigen; bei fehlenden Daten keinen Fantasiepreis anzeigen.
+- [x] Öffentliche Open-Prices-Abfrage für explizit zugeordnete EAN-Varianten implementieren.
+- [ ] PR dieses Branches prüfen, CI testen; Merge nach main nur nach gesonderter Freigabe.
+- [ ] Aktuelle Backend-Version nach Merge in Home Assistant installieren, Einrichtungseintrag anlegen, Sensor prüfen.
+- [ ] Browseransicht und Checkbox-Funktion praktisch abnehmen (Screenshot-Funktion derzeit deaktiviert).
+- [ ] Offizielle dm-MCP-Produktsuche und -Preise integrieren (Tool-Schema und produktgenaue Variantenprüfung erforderlich).
+- [ ] Für Kaufland, Aldi und Nahkauf verlässliche Filialpreisquellen suchen oder Datenverfügbarkeit als unvollständig kennzeichnen.
+- [ ] Größeren Produktkatalog mit EAN-Mapping, Marke, Menge und Varianten ausbauen; Preisdatenqualität verbessern.
