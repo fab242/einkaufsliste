@@ -97,7 +97,37 @@ class EinkaufslistePriceCard extends HTMLElement {
       details.textContent=p?.status==="priced" ? (p.price_origin==="crowdsourced_observation" ? p.market+" · gemeldet" : p.market) :
         p?.status==="ambiguous" ? "Variante klären" :
         p?.status==="no_price" ? "Kein aktueller Preis" : "Preis unbekannt";
-      info.append(val,details);row.append(check,label,info);el.append(row);
+      info.append(val,details);
+      if (p?.status==="ambiguous" && Array.isArray(p.candidate_labels) &&
+          sensor?.attributes?.entry_id) {
+        const selector=document.createElement("select");
+        selector.setAttribute("aria-label", "Variante für " + item.summary);
+        const prompt=document.createElement("option");
+        prompt.value="";prompt.textContent="Variante wählen";selector.append(prompt);
+        for (const candidate of p.candidate_labels) {
+          const option=document.createElement("option");
+          option.value=candidate.id;
+          option.textContent=candidate.name;
+          selector.append(option);
+        }
+        selector.addEventListener("change",async()=>{
+          if(!selector.value)return;
+          selector.disabled=true;
+          try {
+            await this._hass.callService("einkaufsliste","choose_variant",{
+              entry_id:sensor.attributes.entry_id,
+              product:item.summary,variant_id:selector.value
+            });
+            this._lastTodo=0;
+            await this._refresh(true);
+          } catch (_error) {
+            details.textContent="Auswahl konnte nicht gespeichert werden";
+            selector.disabled=false;
+          }
+        });
+        info.append(selector);
+      }
+      row.append(check,label,info);el.append(row);
     }
   }
 }
