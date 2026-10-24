@@ -30,6 +30,11 @@ class EinkaufslisteCoordinator(DataUpdateCoordinator):
 
     async def _async_update_data(self):
         entity = self.entry.data[CONF_TODO]
+        if self.hass.states.get(entity) is None:
+            raise UpdateFailed(
+                f"Einkaufsliste '{entity}' ist in Home Assistant nicht vorhanden. "
+                "Bitte eine vorhandene todo-Entität konfigurieren."
+            )
         try:
             todo = await self.hass.services.async_call(
                 "todo", "get_items", {"entity_id": entity, "status": "needs_action"},
