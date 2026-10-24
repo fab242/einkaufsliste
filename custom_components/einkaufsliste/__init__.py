@@ -13,6 +13,15 @@ SERVICE_MARKETS = "set_markets"
 SERVICE_VARIANT = "choose_variant"
 
 
+class PreferenceStore:
+    def __init__(self, store, data):
+        self.store = store
+        self.data = data
+
+    async def async_save(self):
+        await self.store.async_save(self.data)
+
+
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     hass.data.setdefault(DOMAIN, {})
     return True
@@ -45,8 +54,8 @@ async def _async_choose_variant(call: ServiceCall):
 
 
 async def async_setup_entry(hass, entry):
-    store = Store(hass, 1, DOMAIN + "_" + entry.entry_id)
-    store.data = await store.async_load() or {"choices": {}}
+    storage = Store(hass, 1, DOMAIN + "_" + entry.entry_id)
+    store = PreferenceStore(storage, await storage.async_load() or {"choices": {}})
     coordinator = EinkaufslisteCoordinator(hass, entry, store)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
