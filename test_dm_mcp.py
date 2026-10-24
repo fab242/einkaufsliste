@@ -74,8 +74,8 @@ class DMTests(unittest.TestCase):
 
     def test_sse_ignores_other_request_ids(self):
         module = adapter()
-        body = ('data: {"jsonrpc":"2.0","id":1,"result":{"wrong":true}}\\n'
-                'data: {"jsonrpc":"2.0","id":2,"result":{"ok":true}}\\n')
+        body = ('data: {"jsonrpc":"2.0","id":1,"result":{"wrong":true}}\n'
+                'data: {"jsonrpc":"2.0","id":2,"result":{"ok":true}}\n')
         self.assertEqual(module._decode_response(body)["id"], 2)
         self.assertEqual(module._decode_response('{"jsonrpc":"2.0","id":1}'), {})
 
