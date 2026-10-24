@@ -30,7 +30,7 @@ def _extract_payload(message):
     return {}
 
 
-def parse_dm_mcp(message: dict, *, gtin: str, now=None) -> list[Offer]:
+def parse_dm_mcp(message: dict, *, gtin: str, variant_id: str, now=None) -> list[Offer]:
     """Only prices of a product with exactly matching GTIN; no fuzzy matching."""
     if not valid_ean(gtin):
         return []
@@ -68,7 +68,7 @@ def parse_dm_mcp(message: dict, *, gtin: str, now=None) -> list[Offer]:
         if not isinstance(label, str) or not label.strip():
             continue
         found.append(Offer(
-            "dm", "", label, amount, Decimal("1"), "stück",
+            "dm", variant_id, label, amount, Decimal("1"), "stück",
             now or datetime.now(timezone.utc), str(link)
         ))
     return found
@@ -122,6 +122,4 @@ async def fetch_dm_mcp(session, *, gtin: str, variant_id: str):
                             allow_redirects=False) as resp:
         resp.raise_for_status()
         answer = _decode_response(await resp.text())
-    offers = parse_dm_mcp(answer, gtin=gtin)
-    return [Offer(o.market, variant_id, o.article_name, o.price_eur, o.quantity,
-                  o.unit, o.observed_at, o.source) for o in offers]
+    return parse_dm_mcp(answer, gtin=gtin, variant_id=variant_id)
