@@ -21,3 +21,11 @@
 - HTTPS-Feed: geprüfte, zeitnahe Preise, soweit ein Feed angeschlossen ist.
 - Open Prices: durch Community gemeldete Preisbeobachtungen (Beleg, Barcode, Standort, Händler), ausdrücklich nicht als Echtzeit-Filialpreise zu verstehen.
 - Keine behauptete vollständige Abdeckung von dm/Kaufland/Aldi/Nahkauf.
+
+## Update: Installierbarkeit und dm-MCP-Adapter (Feature-Branch)
+
+- Branch `feature/hacs-install-and-price-verification`: HACS-Metadaten `hacs.json`, Version 0.2.0, direkter dm-MCP-Adapter nur für exakt bestätigte EANs, interaktive Produktvarianten-Auswahl und zusätzliche Tests.
+- Verbundene HA-Version 2026.10.3; die Test-Einkaufsliste `todo.einkauf_favoriten` wurde lesend geprüft (18 offene Einträge). Bestehende Einträge nicht geändert.
+- HACS-Registrierung von `fab242/einkaufsliste` auf dem bisherigen Stand fehlgeschlagen; Backend-Installation und Neustart **nicht durchgeführt**. Nach Merge des HACS-Metadaten-Branches erneuter Installationsversuch nötig.
+- Die Test-Dashboardressource wird separat in HA verwaltet und kann unabhängig vom Backend aufgerufen werden.
+- dm-MCP: Parser-/Transportcode vorhanden; realer Serveraufruf, Produkte, Preise und Filialgenauigkeit noch nicht live verifiziert. Keine Vollabdeckung von dm, Kaufland, Aldi, Nahkauf.
