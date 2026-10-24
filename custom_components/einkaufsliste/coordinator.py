@@ -1,5 +1,6 @@
 """Home Assistant polling coordinator; never changes shopping-list items."""
 import logging
+from datetime import datetime, timezone
 from datetime import timedelta
 
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -10,6 +11,7 @@ from .price_feed import parse_offers
 from .product_catalog import DEFAULT_CATALOG, normalize
 from .shopping_planner import choose_offer
 from .shopping_planner import choose_markets
+from .open_prices import fetch_open_prices
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -43,6 +45,20 @@ class EinkaufslisteCoordinator(DataUpdateCoordinator):
                     payload = await response.json(content_type="application/json")
                 offers = parse_offers(payload, self.markets())
             result = []
+            links = self.store.data.get("barcode_links", {})
+            selected_markets = self.markets()
+            community_offers = []
+            session = async_get_clientsession(self.hass)
+            # Exact EAN links are user-confirmed; never guess from a product name.
+            for variant_id, barcode in list(links.items())[:30]:
+                if not isinstance(barcode, str):
+                    continue
+                try:
+                    community_offers.extend(await fetch_open_prices(
+                        session, barcode=barcode, variant_id=variant_id,
+                        markets=selected_markets))
+                except Exception as exc:
+                    _LOGGER.warning("Open Prices lookup failed for %s: %s", variant_id, exc)
             for item in items[:250]:
                 if not isinstance(item, dict) or item.get("status") == "completed":
                     continue
@@ -50,8 +66,19 @@ class EinkaufslisteCoordinator(DataUpdateCoordinator):
                 if not isinstance(name, str) or not name.strip():
                     continue
                 choice = self.store.data.get("choices", {}).get(normalize(name))
-                line = choose_offer(name, offers, self.markets(),
+                line = choose_offer(name, offers, selected_markets,
                                     preferred_id=choice, catalog=DEFAULT_CATALOG)
+                if line["status"] == "no_price" and community_offers:
+                    from_observations = choose_offer(
+                        name, community_offers, selected_markets,
+                        preferred_id=choice, catalog=DEFAULT_CATALOG,
+                        max_age=timedelta(hours=48))
+                    if from_observations["status"] == "priced":
+                        line = {**from_observations,
+                                "price_origin": "crowdsourced_observation",
+                                "price_warning": "Gemeldeter Preis, kein Live-Filialpreis"}
+                if line["status"] == "priced" and "price_origin" not in line:
+                    line["price_origin"] = "verified_feed"
                 result.append({"name": name, **line})
             return result
         except Exception as err:
