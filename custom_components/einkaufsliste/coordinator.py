@@ -68,6 +68,10 @@ class EinkaufslisteCoordinator(DataUpdateCoordinator):
                 choice = self.store.data.get("choices", {}).get(normalize(name))
                 line = choose_offer(name, offers, selected_markets,
                                     preferred_id=choice, catalog=DEFAULT_CATALOG)
+                if line["status"] == "ambiguous":
+                    possibilities = DEFAULT_CATALOG.identify(name).candidates
+                    line["candidate_labels"] = [{"id":p.id, "name":p.name}
+                                                for p in possibilities]
                 if line["status"] == "no_price" and community_offers:
                     from_observations = choose_offer(
                         name, community_offers, selected_markets,
