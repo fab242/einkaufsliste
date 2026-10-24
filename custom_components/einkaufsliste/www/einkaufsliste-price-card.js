@@ -65,7 +65,11 @@ class EinkaufslistePriceCard extends HTMLElement {
     if (!el) return;
     el.replaceChildren();
     if (this._error) {const d=document.createElement("div");d.className="empty";d.textContent=this._error;el.append(d);return;}
-    const sensor=this._hass.states[this._config.price_sensor||""];
+    const sensor=this._hass.states[this._config.price_sensor||""] ||
+      Object.values(this._hass.states).find(state =>
+        state.entity_id.startsWith("sensor.") &&
+        state.attributes?.todo_entity===this._config.todo_entity &&
+        Array.isArray(state.attributes?.items));
     const priced=sensor?.attributes?.items || [];
     const matched = new Map();
     for(const p of priced) if(!matched.has(p.name))matched.set(p.name,p);
