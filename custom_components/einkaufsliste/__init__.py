@@ -8,9 +8,11 @@ from .const import DOMAIN, PLATFORMS
 from .coordinator import EinkaufslisteCoordinator
 from .product_catalog import DEFAULT_CATALOG, normalize
 from .shopping_planner import choose_markets
+from .open_prices import valid_ean
 
 SERVICE_MARKETS = "set_markets"
 SERVICE_VARIANT = "choose_variant"
+SERVICE_BARCODE = "link_barcode"
 
 
 class PreferenceStore:
@@ -53,6 +55,19 @@ async def _async_choose_variant(call: ServiceCall):
     await coordinator.async_request_refresh()
 
 
+async def _async_link_barcode(call: ServiceCall):
+    coordinator = _find_entry(call.hass, call.data["entry_id"])
+    variant_id = call.data["variant_id"]
+    barcode = call.data["barcode"]
+    if variant_id not in {v.id for v in DEFAULT_CATALOG.variants}:
+        raise vol.Invalid("Unbekannte Variante")
+    if not valid_ean(barcode):
+        raise vol.Invalid("Ungültige EAN-8/EAN-13")
+    coordinator.store.data.setdefault("barcode_links", {})[variant_id] = barcode
+    await coordinator.store.async_save()
+    await coordinator.async_request_refresh()
+
+
 async def async_setup_entry(hass, entry):
     storage = Store(hass, 1, DOMAIN + "_" + entry.entry_id)
     store = PreferenceStore(storage, await storage.async_load() or {"choices": {}})
@@ -76,6 +91,15 @@ async def async_setup_entry(hass, entry):
                 vol.Required("variant_id"): str,
             }),
         )
+    if not hass.services.has_service(DOMAIN, SERVICE_BARCODE):
+        hass.services.async_register(
+            DOMAIN, SERVICE_BARCODE, _async_link_barcode,
+            schema=vol.Schema({
+                vol.Required("entry_id"): str,
+                vol.Required("variant_id"): str,
+                vol.Required("barcode"): str,
+            }),
+        )
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
@@ -92,4 +116,5 @@ async def async_unload_entry(hass, entry):
         if not hass.data.get(DOMAIN):
             hass.services.async_remove(DOMAIN, SERVICE_MARKETS)
             hass.services.async_remove(DOMAIN, SERVICE_VARIANT)
+            hass.services.async_remove(DOMAIN, SERVICE_BARCODE)
     return unloaded

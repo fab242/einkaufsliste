@@ -37,3 +37,23 @@ choose_variant:
       required: true
       selector:
         text: {}
+
+link_barcode:
+  name: Barcode zu Produktvariante zuordnen
+  description: Verknüpft eine bestätigte EAN für die automatische Open-Prices-Suche. Keine automatische Produktverwechslung.
+  fields:
+    entry_id:
+      name: Konfigurationseintrag
+      required: true
+      selector:
+        text: {}
+    variant_id:
+      name: Eindeutige Varianten-ID
+      required: true
+      selector:
+        text: {}
+    barcode:
+      name: EAN-8 oder EAN-13
+      required: true
+      selector:
+        text: {}
