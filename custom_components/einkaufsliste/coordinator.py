@@ -12,6 +12,7 @@ from .product_catalog import DEFAULT_CATALOG, normalize
 from .shopping_planner import choose_offer
 from .shopping_planner import choose_markets
 from .open_prices import fetch_open_prices
+from .dm_mcp import fetch_dm_mcp
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -48,6 +49,7 @@ class EinkaufslisteCoordinator(DataUpdateCoordinator):
             links = self.store.data.get("barcode_links", {})
             selected_markets = self.markets()
             community_offers = []
+            dm_offers = []
             session = async_get_clientsession(self.hass)
             # Exact EAN links are user-confirmed; never guess from a product name.
             for variant_id, barcode in list(links.items())[:30]:
@@ -59,6 +61,12 @@ class EinkaufslisteCoordinator(DataUpdateCoordinator):
                         markets=selected_markets))
                 except Exception as exc:
                     _LOGGER.warning("Open Prices lookup failed for %s: %s", variant_id, exc)
+                if "dm" in selected_markets:
+                    try:
+                        dm_offers.extend(await fetch_dm_mcp(
+                            session, gtin=barcode, variant_id=variant_id))
+                    except Exception as exc:
+                        _LOGGER.warning("dm MCP lookup failed for %s: %s", variant_id, exc)
             for item in items[:250]:
                 if not isinstance(item, dict) or item.get("status") == "completed":
                     continue
@@ -66,8 +74,12 @@ class EinkaufslisteCoordinator(DataUpdateCoordinator):
                 if not isinstance(name, str) or not name.strip():
                     continue
                 choice = self.store.data.get("choices", {}).get(normalize(name))
-                line = choose_offer(name, offers, selected_markets,
+                line = choose_offer(name, (*offers, *dm_offers), selected_markets,
                                     preferred_id=choice, catalog=DEFAULT_CATALOG)
+                if line["status"] == "ambiguous":
+                    possibilities = DEFAULT_CATALOG.identify(name).candidates
+                    line["candidate_labels"] = [{"id":p.id, "name":p.name}
+                                                for p in possibilities]
                 if line["status"] == "no_price" and community_offers:
                     from_observations = choose_offer(
                         name, community_offers, selected_markets,
@@ -78,7 +90,7 @@ class EinkaufslisteCoordinator(DataUpdateCoordinator):
                                 "price_origin": "crowdsourced_observation",
                                 "price_warning": "Gemeldeter Preis, kein Live-Filialpreis"}
                 if line["status"] == "priced" and "price_origin" not in line:
-                    line["price_origin"] = "verified_feed"
+                    line["price_origin"] = ("dm_official_catalogue" if line.get("source", "").startswith("https://www.dm.de/") else "verified_feed")
                 result.append({"name": name, **line})
             return result
         except Exception as err:
