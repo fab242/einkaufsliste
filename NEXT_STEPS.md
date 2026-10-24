@@ -9,3 +9,13 @@
 - [ ] Offizielle dm-MCP-Produktsuche und -Preise integrieren (Tool-Schema und produktgenaue Variantenprüfung erforderlich).
 - [ ] Für Kaufland, Aldi und Nahkauf verlässliche Filialpreisquellen suchen oder Datenverfügbarkeit als unvollständig kennzeichnen.
 - [ ] Größeren Produktkatalog mit EAN-Mapping, Marke, Menge und Varianten ausbauen; Preisdatenqualität verbessern.
+
+## Folgeschritte nach diesem PR
+
+- [ ] CI-Ergebnis und Code prüfen; PR nur nach gesonderter ausdrücklicher Freigabe nach `main` mergen.
+- [ ] Danach HACS-Repositoryregistrierung erneut versuchen; private Repositoryberechtigungen prüfen.
+- [ ] Integrationsdateien installieren, Home Assistant kontrolliert neu starten und den Konfigurationsdialog öffnen.
+- [ ] Tatsächlichen dm-MCP-Antworttyp und amtliche Onlinepreise anhand bestätigter EAN prüfen; Anpassung bei nicht unterstützt strukturierten Antworten erforderlich.
+- [ ] Konkrete Barcodes und Produktvarianten für die persönlichen Einkaufsartikel ausdrücklich auswählen.
+- [ ] Lieferbare Preisfeeds/Filialabdeckung bei Kaufland, Aldi und Nahkauf feststellen; fehlende Werte weiter als unbekannt anzeigen.
+- [ ] HA-Dashboard mit Browser visuell testen, da Screenshot-Funktion des Connectors nicht aktiviert ist.
