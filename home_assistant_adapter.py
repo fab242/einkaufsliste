@@ -5,7 +5,7 @@ und geprüft importierten Preisangeboten gespeist werden.
 """
 from typing import Mapping, Iterable
 
-from product_catalog import DEFAULT_CATALOG
+from product_catalog import normalize
 from shopping_planner import Offer, choose_offer
 from shopping_preferences import ShoppingPreferences
 
@@ -35,7 +35,7 @@ def plan_todo_items(
             continue
         result = choose_offer(name, known_offers, preferences.markets,
                               preferred_id=preferences.product_choices.get(
-                                  __import__("product_catalog").normalize(name)),
+                                  normalize(name)),
                               catalog=preferences.catalog)
         planned.append({"name": name, **result})
     return planned
