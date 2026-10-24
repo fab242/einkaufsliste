@@ -12,3 +12,7 @@
 
 - 2026-10-24: Exakte GTIN statt unsicherer Textähnlichkeit als Voraussetzung für direkte dm-MCP-Preise; bei unbekannten MCP-Formaten keine Preisannahmen.
 - 2026-10-24: HACS-Paketmetadaten im privaten Zielrepository; keine GitHub-Freigabe oder Merge ohne separate Genehmigung. Test-Dashboard bleibt getrennt.
+
+
+- 2026-10-25: Gängige Einkaufsbegriffe bleiben mehrdeutig, wenn Sorte, Packungsgröße oder Produktart abweichen. Katalogerkennung allein begründet keinen Händlerpreis.
+- 2026-10-25: dm-Onlinepreise bleiben an exakt bestätigte GTINs gebunden; die Kaufland-Seller-API wird nicht als Filialpreisquelle verwendet. Fehlende Quellen werden sichtbar ausgewiesen.

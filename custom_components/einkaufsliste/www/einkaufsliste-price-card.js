@@ -96,7 +96,9 @@ class EinkaufslistePriceCard extends HTMLElement {
       const details=document.createElement("small");
       details.textContent=p?.status==="priced" ? (p.price_origin==="crowdsourced_observation" ? p.market+" · gemeldet" : p.price_origin==="dm_official_catalogue" ? "dm · online" : p.market) :
         p?.status==="ambiguous" ? "Variante klären" :
-        p?.status==="no_price" ? "Kein aktueller Preis" : "Preis unbekannt";
+        p?.status==="no_price" ? (p?.price_reason==="no_confirmed_source" ? "EAN oder Preisfeed fehlt" : "Kein bestätigter Preis") :
+        p?.status==="incomparable" ? "Preise nicht vergleichbar" :
+        p?.status==="unknown" ? "Produkt nicht erkannt" : "Preis unbekannt";
       info.append(val,details);
       if (p?.status==="ambiguous" && Array.isArray(p.candidate_labels) &&
           sensor?.attributes?.entry_id) {

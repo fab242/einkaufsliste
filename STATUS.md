@@ -29,3 +29,12 @@
 - HACS-Registrierung von `fab242/einkaufsliste` auf dem bisherigen Stand fehlgeschlagen; Backend-Installation und Neustart **nicht durchgeführt**. Nach Merge des HACS-Metadaten-Branches erneuter Installationsversuch nötig.
 - Die Test-Dashboardressource wird separat in HA verwaltet und kann unabhängig vom Backend aufgerufen werden.
 - dm-MCP: Parser-/Transportcode vorhanden; realer Serveraufruf, Produkte, Preise und Filialgenauigkeit noch nicht live verifiziert. Keine Vollabdeckung von dm, Kaufland, Aldi, Nahkauf.
+
+
+## Stand 2026-10-25: Home Assistant und Produktabdeckung
+
+- Die Integration wurde in der verbundenen Home-Assistant-Instanz mit einer vorhandenen todo-Liste erfolgreich geladen; der Preisübersichtssensor liefert Artikeldaten. Ein veralteter Sensor-Eintrag kann weiterhin „unavailable“ sein.
+- Noch keine bestätigten Händlerpreise aus der Live-Instanz; ohne exakt bestätigte EAN oder verifizierten HTTPS-Feed werden keine Preise geschätzt.
+- Im Feature-Branch `feature/catalog-coverage-and-price-diagnostics` sind häufige Lebensmittel- und Haushaltsbegriffe durch sichere Varianten ergänzt. Die Oberfläche unterscheidet nach Installation dieser Version zwischen unbekanntem Produkt, unklarer Variante und fehlender Preisquelle.
+- dm-MCP wird weiterhin nur mit bestätigten GTINs aufgerufen; Kaufland hat keinen integrierten offiziellen Filialpreisadapter. Die Kaufland-Seller-API bedient den Online-Marktplatz, nicht die Filialpreise.
+- Die Codeänderungen dieses Branches sind ohne Merge und erneute Installation noch nicht live in Home Assistant.

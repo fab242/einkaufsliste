@@ -16,9 +16,14 @@ URL = "https://mcp.dm.de/mcp"
 
 
 def _extract_payload(message):
-    result = message.get("result", message) if isinstance(message, dict) else {}
-    if isinstance(result.get("structuredContent"), dict):
-        return result["structuredContent"]
+    if not isinstance(message, dict):
+        return {}
+    result = message.get("result", message)
+    if not isinstance(result, dict) or result.get("isError"):
+        return {}
+    structured = result.get("structuredContent")
+    if isinstance(structured, (dict, list)):
+        return structured
     for block in result.get("content", []):
         if isinstance(block, dict) and block.get("type") == "text":
             try:
@@ -35,11 +40,13 @@ def parse_dm_mcp(message: dict, *, gtin: str, variant_id: str, now=None) -> list
     if not valid_ean(gtin):
         return []
     payload = _extract_payload(message)
+    if isinstance(payload, dict) and isinstance(payload.get("result"), dict):
+        payload = payload["result"]
     if isinstance(payload, list):
         products = payload
     elif isinstance(payload, dict):
         products = payload.get("products") or payload.get("items") or (
-            [payload] if payload.get("gtin") else [])
+            [payload] if payload.get("gtin") or payload.get("GTIN") else [])
     else:
         return []
     if not isinstance(products, list):
@@ -74,11 +81,11 @@ def parse_dm_mcp(message: dict, *, gtin: str, variant_id: str, now=None) -> list
     return found
 
 
-def _decode_response(body: str):
-    """Handle JSON responses and SSE data frames; ignore notifications."""
+def _decode_response(body: str, *, request_id: int = 2):
+    """Handle JSON and SSE, accepting only the reply to our tools/call."""
     try:
         data = json.loads(body)
-        if isinstance(data, dict):
+        if isinstance(data, dict) and data.get("id") in (None, request_id):
             return data
     except ValueError:
         pass
@@ -86,7 +93,7 @@ def _decode_response(body: str):
         if line.startswith("data: "):
             try:
                 data = json.loads(line[6:])
-                if isinstance(data, dict) and data.get("id") is not None:
+                if isinstance(data, dict) and data.get("id") == request_id:
                     return data
             except ValueError:
                 continue

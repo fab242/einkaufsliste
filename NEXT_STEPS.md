@@ -26,3 +26,16 @@
 - [x] Coordinator meldet fehlende Einkaufsliste verständlich, bevor `todo.get_items` aufgerufen wird.
 - [ ] PR prüfen und nach gesonderter Merge-Freigabe integrieren.
 - [ ] Aktualisierte Version in Home Assistant installieren und den bisherigen fehlerhaften Eintrag mit einer gültigen Liste neu einrichten (z. B. `todo.einkauf_favoriten`).
+
+
+## Produktzuordnung und Preisdiagnose (2026-10-25)
+
+- [x] Gängige Einkaufsbegriffe mit kontrollierten Produktvarianten erweitern.
+- [x] Fehlende Zuordnung, Variantenwahl und fehlende Preisquelle in Sensor und Karten-Code unterscheiden.
+- [x] dm-MCP-Antwortzuordnung absichern (Fehlerantworten und SSE-Request-IDs).
+- [x] Kaufland-Seller-API als Quelle für Filialpreise ausgeschlossen (Online-Marktplatz).
+- [ ] Pull Request und CI prüfen; Merge ausschließlich nach gesonderter Freigabe.
+- [ ] Nach Merge neue Python- und JS-Kartenversion in Home Assistant bereitstellen.
+- [ ] Konkrete Barcode/EAN einer dm-Variante ausdrücklich bestätigen und Live-Preisabruf prüfen.
+- [ ] Für Kaufland eine autorisierte, nachprüfbare Filialpreisquelle oder einen verifizierten HTTPS-Feed finden.
+- [ ] Veraltete, nicht mehr verfügbare Sensorentität nur nach gesonderter Freigabe im HA-Entitätsregister bereinigen.
