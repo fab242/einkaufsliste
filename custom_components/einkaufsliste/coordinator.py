@@ -2,6 +2,7 @@
 import logging
 from datetime import datetime, timezone
 from datetime import timedelta
+from urllib.parse import urlsplit
 
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -95,7 +96,22 @@ class EinkaufslisteCoordinator(DataUpdateCoordinator):
                                 "price_origin": "crowdsourced_observation",
                                 "price_warning": "Gemeldeter Preis, kein Live-Filialpreis"}
                 if line["status"] == "priced" and "price_origin" not in line:
-                    line["price_origin"] = ("dm_official_catalogue" if line.get("source", "").startswith("https://www.dm.de/") else "verified_feed")
+                    source_host = urlsplit(line.get("source", "")).hostname
+                    line["price_origin"] = (
+                        "dm_official_catalogue" if line.get("market") == "dm"
+                        and source_host in {"www.dm.de", "dm.de"}
+                        else "verified_feed"
+                    )
+                elif line["status"] == "no_price":
+                    # Lack of a barcode/feed differs from a query with no verified offer.
+                    linked = bool(links.get(line.get("variant_id", "")))
+                    line["barcode_linked"] = linked
+                    line["feed_configured"] = bool(url)
+                    line["price_reason"] = (
+                        "no_verified_offer" if linked or url else "no_confirmed_source"
+                    )
+                elif line["status"] == "unknown":
+                    line["price_reason"] = "unknown_product"
                 result.append({"name": name, **line})
             return result
         except Exception as err:

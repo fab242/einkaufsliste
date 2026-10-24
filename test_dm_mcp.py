@@ -54,6 +54,31 @@ class DMTests(unittest.TestCase):
         response = module._decode_response('event: message\ndata: {"jsonrpc":"2.0","id":2,"result":{}}\n\n')
         self.assertEqual(response["id"], 2)
 
+    def test_nested_result_and_uppercase_gtin(self):
+        module = adapter()
+        product = dict(GTIN="4006381333931", title="Test", price={"amount": "2.80"},
+                       url="https://dm.de/test")
+        response = {"result": {"structuredContent": {"result": {"products": [product]}}}}
+        result = module.parse_dm_mcp(response, gtin="4006381333931",
+                                     variant_id="coffee.beans")
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0].price_eur, Decimal("2.80"))
+
+    def test_mcp_error_is_not_treated_as_offer(self):
+        module = adapter()
+        response = {"result": {"isError": True, "structuredContent": {
+            "products": [{"gtin": "4006381333931", "price": "2.50",
+                          "title": "Test", "url": "https://www.dm.de/test"}]}}}
+        self.assertEqual(module.parse_dm_mcp(response, gtin="4006381333931",
+                                              variant_id="coffee.beans"), [])
+
+    def test_sse_ignores_other_request_ids(self):
+        module = adapter()
+        body = ('data: {"jsonrpc":"2.0","id":1,"result":{"wrong":true}}\\n'
+                'data: {"jsonrpc":"2.0","id":2,"result":{"ok":true}}\\n')
+        self.assertEqual(module._decode_response(body)["id"], 2)
+        self.assertEqual(module._decode_response('{"jsonrpc":"2.0","id":1}'), {})
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,7 +2,7 @@
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN
+from .const import CONF_FEED
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -31,6 +31,14 @@ class EinkaufslistePricesSensor(CoordinatorEntity, SensorEntity):
             "items": data,
             "priced_count": sum(x["status"] == "priced" for x in data),
             "ambiguous_count": sum(x["status"] == "ambiguous" for x in data),
+            "unknown_count": sum(x["status"] == "unknown" for x in data),
+            "no_price_count": sum(x["status"] == "no_price" for x in data),
+            "barcode_links_count": len(
+                self.coordinator.store.data.get("barcode_links", {})
+            ),
+            "feed_configured": bool(self.coordinator.entry.options.get(
+                CONF_FEED, self.coordinator.entry.data.get(CONF_FEED, "")
+            )),
             "missing_count": sum(x["status"] in ("unknown", "no_price", "incomparable")
                                  for x in data),
         }
