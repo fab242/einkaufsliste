@@ -7,7 +7,7 @@
 - Repository: `fab242/einkaufsliste` (privat), Hauptbranch `main`.
 - Die ursprüngliche `README.md` enthält nur den Projekttitel.
 - Das Projekt ist unter `projects/einkaufsliste/config.yaml` im zentralen Register `fab242/ai-project-sync` zugeordnet.
-- KI-Arbeits- und Kontextdateien werden in einem gesonderten Onboarding-Pull-Request vorgeschlagen. Bis zu dessen Merge sind sie **nicht** in `main` verfügbar.
+- Die KI-Arbeits- und Kontextdateien `AGENTS.md`, `CLAUDE.md`, `PROJECT.md`, `STATUS.md`, `DECISIONS.md` und `NEXT_STEPS.md` sind auf `main` vorhanden.
 
 ## Noch nicht verifiziert / offen
 
