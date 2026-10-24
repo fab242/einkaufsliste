@@ -94,7 +94,7 @@ class EinkaufslistePriceCard extends HTMLElement {
       const val=document.createElement("strong");
       val.textContent=p?.status==="priced" ? Number(p.price_eur).toLocaleString("de-DE",{style:"currency",currency:"EUR"}) : "–";
       const details=document.createElement("small");
-      details.textContent=p?.status==="priced" ? (p.price_origin==="crowdsourced_observation" ? p.market+" · gemeldet" : p.market) :
+      details.textContent=p?.status==="priced" ? (p.price_origin==="crowdsourced_observation" ? p.market+" · gemeldet" : p.price_origin==="dm_official_catalogue" ? "dm · online" : p.market) :
         p?.status==="ambiguous" ? "Variante klären" :
         p?.status==="no_price" ? "Kein aktueller Preis" : "Preis unbekannt";
       info.append(val,details);
