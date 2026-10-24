@@ -14,3 +14,4 @@ jobs:
           python-version: "3.11"
       - run: python -m compileall -q custom_components
       - run: python -m unittest discover -v
+      - run: node --check custom_components/einkaufsliste/www/einkaufsliste-price-card.js
