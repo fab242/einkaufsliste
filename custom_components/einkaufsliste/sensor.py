@@ -27,6 +27,7 @@ class EinkaufslistePricesSensor(CoordinatorEntity, SensorEntity):
         return {
             "markets": list(self.coordinator.markets()),
             "todo_entity": self.coordinator.entry.data["todo_entity"],
+            "entry_id": self.coordinator.entry.entry_id,
             "items": data,
             "priced_count": sum(x["status"] == "priced" for x in data),
             "ambiguous_count": sum(x["status"] == "ambiguous" for x in data),
