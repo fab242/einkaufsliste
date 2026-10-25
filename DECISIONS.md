@@ -16,3 +16,8 @@
 
 - 2026-10-25: Gängige Einkaufsbegriffe bleiben mehrdeutig, wenn Sorte, Packungsgröße oder Produktart abweichen. Katalogerkennung allein begründet keinen Händlerpreis.
 - 2026-10-25: dm-Onlinepreise bleiben an exakt bestätigte GTINs gebunden; die Kaufland-Seller-API wird nicht als Filialpreisquelle verwendet. Fehlende Quellen werden sichtbar ausgewiesen.
+
+
+- 2026-10-25: Parse.bot `GET get_offers_by_store` als Drittanbieterquelle für **Aktionsangebote** von `DE5233` anbinden. Der persönliche API-Schlüssel bleibt ausschließlich in Home Assistant; keine sensiblen Daten in GitHub, Logs oder Sensoren.
+- 2026-10-25: Angebote nur mit gültigem Datum, Preis und messbarer Menge; Verknüpfung ausschließlich nach manueller Auswahl einer konkreten Kaufland-`kl_nr` zu einer internen Produktvariante. Kein automatischer Händler-Textabgleich als Preisnachweis.
+- 2026-10-25: Erfolgreiche API-Aufrufe während der HA-Laufzeit 24h cachen, Fehlversuche frühestens stündlich wiederholen; Neustart kann weitere API-Kosten verursachen. Bestehende To-do-Checkboxen unverändert lassen.
