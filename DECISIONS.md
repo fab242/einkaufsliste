@@ -31,3 +31,7 @@
 - 2026-10-25: Freie Produktauswahl via Open Food Facts ist **kein** Kaufland-Vollsortiment; Name/Marke/Menge/EAN werden nur nach expliziter Auswahl je Einkaufsname lokal gespeichert. Keine automatische Ähnlichkeitszuordnung.
 - 2026-10-25: Open Prices ausschließlich nach manuell bestätigter EAN; deutsche, aktuelle und belegte Händlerketten-Beobachtungen tragen ein Warnlabel, auch wenn sie zur Marke Kaufland passen. Individuelle Filialverfügbarkeit und Kassentagespreis werden nicht behauptet.
 - 2026-10-25: Nur aktive Suche sendet Suchbegriff an OFF; Rate-Limit sieben Sekunden je Integration, sechs Stunden Cache mit begrenzter Paginierung. Anbieter-ODbL und bestehende separate Parse.bot-Quelle beachten.
+
+
+- 2026-10-25: Kaufland-Artikelnummer allein reicht nach einer Auswahl nicht mehr als Identitätsnachweis. Name, Menge, Einheit und Packungsbeschriftung müssen bei späteren Angeboten exakt übereinstimmen; fehlende alte Metadaten erfordern manuelle Bestätigung. Bei Abweichung bleibt die Präferenz sichtbar, aber es wird kein Preis übernommen.
+- 2026-10-25: Auswahl-Rücksetzen entfernt nur die Store-Zuordnung zu einem normalisierten Einkaufsnamen und löscht keine Todo-Elemente, Favoriten, andere Produktpräferenzen oder Zugangsdaten. PR #11 ist wegen Konflikten mit den inzwischen gemergten PRs #12/#13 technisch überholt; nur die fehlenden, genehmigten Funktionen werden nachgeholt.
