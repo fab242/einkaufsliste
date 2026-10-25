@@ -1,0 +1,95 @@
+"""Explicit product and per-item market selections for the shopping card.
+
+Selections are keyed by normalized shopping-list names and retained after
+completing/removing list items. No similar product is silently selected.
+"""
+from datetime import datetime, timedelta
+from .product_catalog import normalize
+
+MARKET_LABELS = {"kaufland": "Kaufland", "dm": "dm",
+                 "aldi": "Aldi", "nahkauf": "nahkauf"}
+
+
+def selection_key(name):
+    if not isinstance(name, str):
+        return ""
+    return normalize(name)[:160]
+
+
+def catalog_search(promotions, query, *, limit=35):
+    """Return current, proven Kaufland deals, ranked by search term.
+
+    Query is user-controlled. Substring matches rank ahead of token matches;
+    an empty query never enumerates all products via HA state attributes.
+    """
+    q = selection_key(query)
+    if len(q) < 2 or len(q) > 160:
+        return []
+    tokens = [t for t in q.split() if len(t) >= 2]
+    ranked = []
+    for item in promotions:
+        title = normalize(item.article_name)
+        score = (100 if q in title else 0) + sum(
+            3 for t in tokens if t in title.split()
+        ) + sum(1 for t in tokens if t in title)
+        if not score:
+            continue
+        ranked.append((score, item))
+    ranked.sort(key=lambda x: (-x[0], x[1].article_name, x[1].article_no))
+    return [
+        {
+            "article_no": p.article_no, "article_name": p.article_name,
+            "price_eur": str(p.price_eur), "unit": p.price_label,
+            "valid_to": p.valid_to.isoformat(), "market": "kaufland",
+        }
+        for _, p in ranked[:limit]
+    ]
+
+
+def validate_selection(name, market, article_no, promotions, *, current_market):
+    """Validate a manual choice before saving: never guess article identity."""
+    key = selection_key(name)
+    if not key or len(key) > 160:
+        raise ValueError("Produktname fehlt")
+    if market not in MARKET_LABELS:
+        raise ValueError("Unbekannter Markt")
+    if market != current_market:
+        # Future stores can be remembered now, but cannot have an unverified ID.
+        if article_no:
+            raise ValueError("Artikelnummer nur für aktuell verbundene Quelle")
+        return {"market": market, "article_no": ""}
+    if not article_no:
+        return {"market": market, "article_no": ""}
+    matches = [p for p in promotions if p.article_no == article_no]
+    if len(matches) != 1:
+        raise ValueError("Artikelnummer nicht eindeutig in aktuellen Angeboten")
+    return {"market": market, "article_no": article_no,
+            "article_name": matches[0].article_name}
+
+
+def selected_price(selection, promotions, *, checked_at, now):
+    """Only manually saved, unique and fresh promotion yields a price."""
+    if not isinstance(selection, dict):
+        return None
+    if selection.get("market") != "kaufland":
+        return None
+    code = selection.get("article_no")
+    if not isinstance(code, str) or not code or not checked_at:
+        return None
+    if not timedelta(0) <= now - checked_at < timedelta(hours=24):
+        return None
+    matches = [p for p in promotions if p.article_no == code]
+    if len(matches) != 1:
+        return None
+    p = matches[0]
+    if not p.valid_from <= now.date() <= p.valid_to:
+        return None
+    return {
+        "status": "priced", "market": "kaufland",
+        "price_eur": str(p.price_eur), "article_name": p.article_name,
+        "kaufland_article_no": code, "quantity": str(p.quantity),
+        "unit": p.unit, "price_unit_label": p.price_label,
+        "valid_to": p.valid_to.isoformat(),
+        "price_origin": "parsebot_store_promotion",
+        "price_warning": "Filialaktion via Parse.bot, kein garantierter Kassenpreis",
+    }
