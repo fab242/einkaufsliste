@@ -1,7 +1,7 @@
 """Einkaufsliste integration for read-only Home Assistant shopping-price display."""
 import voluptuous as vol
 
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN, PLATFORMS
@@ -9,12 +9,18 @@ from .coordinator import EinkaufslisteCoordinator
 from .product_catalog import DEFAULT_CATALOG, normalize
 from .shopping_planner import choose_markets
 from .open_prices import valid_ean
+from .product_selection import (
+    MARKET_NAMES, selection_key, validate_selection,
+)
 
 SERVICE_MARKETS = "set_markets"
 SERVICE_VARIANT = "choose_variant"
 SERVICE_BARCODE = "link_barcode"
 SERVICE_KAUFLAND = "link_kaufland_offer"
 SERVICE_KAUFLAND_UNLINK = "unlink_kaufland_offer"
+SERVICE_SEARCH = "search_product_offers"
+SERVICE_SELECT = "set_product_choice"
+SERVICE_CLEAR = "clear_product_choice"
 
 
 class PreferenceStore:
@@ -98,6 +104,38 @@ async def _async_unlink_kaufland_offer(call: ServiceCall):
     await coordinator.async_request_refresh()
 
 
+async def _async_search_product_offers(call: ServiceCall):
+    coordinator = _find_entry(call.hass, call.data["entry_id"])
+    return coordinator.search_market_offers(
+        call.data["market"], call.data.get("query", ""))
+
+
+async def _async_set_product_choice(call: ServiceCall):
+    coordinator = _find_entry(call.hass, call.data["entry_id"])
+    key = selection_key(call.data["product"])
+    market = call.data["market"]
+    article_no = call.data.get("article_no", "")
+    if (market == "kaufland" and article_no and
+            "kaufland" not in coordinator.markets()):
+        raise vol.Invalid("Kaufland ist in der Integration nicht aktiviert")
+    try:
+        selected = validate_selection(
+            market, article_no, coordinator.kaufland_promotions)
+    except ValueError as exc:
+        raise vol.Invalid(str(exc)) from exc
+    coordinator.store.data.setdefault("product_selections", {})[key] = selected
+    await coordinator.store.async_save()
+    await coordinator.async_request_refresh()
+
+
+async def _async_clear_product_choice(call: ServiceCall):
+    coordinator = _find_entry(call.hass, call.data["entry_id"])
+    key = selection_key(call.data["product"])
+    coordinator.store.data.setdefault("product_selections", {}).pop(key, None)
+    await coordinator.store.async_save()
+    await coordinator.async_request_refresh()
+
+
 async def async_setup_entry(hass, entry):
     storage = Store(hass, 1, DOMAIN + "_" + entry.entry_id)
     store = PreferenceStore(storage, await storage.async_load() or {"choices": {}})
@@ -146,6 +184,32 @@ async def async_setup_entry(hass, entry):
                 vol.Required("variant_id"): str,
             }),
         )
+    if not hass.services.has_service(DOMAIN, SERVICE_SEARCH):
+        hass.services.async_register(
+            DOMAIN, SERVICE_SEARCH, _async_search_product_offers,
+            schema=vol.Schema({
+                vol.Required("entry_id"): str,
+                vol.Required("market"): vol.In(tuple(MARKET_NAMES)),
+                vol.Optional("query", default=""): vol.All(str, vol.Length(max=120)),
+            }),
+            supports_response=SupportsResponse.ONLY,
+        )
+        hass.services.async_register(
+            DOMAIN, SERVICE_SELECT, _async_set_product_choice,
+            schema=vol.Schema({
+                vol.Required("entry_id"): str,
+                vol.Required("product"): str,
+                vol.Required("market"): vol.In(tuple(MARKET_NAMES)),
+                vol.Optional("article_no", default=""): str,
+            }),
+        )
+        hass.services.async_register(
+            DOMAIN, SERVICE_CLEAR, _async_clear_product_choice,
+            schema=vol.Schema({
+                vol.Required("entry_id"): str,
+                vol.Required("product"): str,
+            }),
+        )
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
@@ -165,4 +229,7 @@ async def async_unload_entry(hass, entry):
             hass.services.async_remove(DOMAIN, SERVICE_BARCODE)
             hass.services.async_remove(DOMAIN, SERVICE_KAUFLAND)
             hass.services.async_remove(DOMAIN, SERVICE_KAUFLAND_UNLINK)
+            hass.services.async_remove(DOMAIN, SERVICE_SEARCH)
+            hass.services.async_remove(DOMAIN, SERVICE_SELECT)
+            hass.services.async_remove(DOMAIN, SERVICE_CLEAR)
     return unloaded
