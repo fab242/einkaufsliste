@@ -57,3 +57,39 @@ link_barcode:
       required: true
       selector:
         text: {}
+
+
+link_kaufland_offer:
+  name: Kaufland-Angebot zuordnen
+  description: Manuell bestätigte Kaufland-Artikelnummer einer eindeutigen Produktvariante zuordnen.
+  fields:
+    entry_id:
+      name: Konfigurationseintrag
+      required: true
+      selector:
+        text: {}
+    variant_id:
+      name: Produktvariante
+      required: true
+      selector:
+        text: {}
+    article_no:
+      name: Kaufland-Artikelnummer (kl_nr)
+      required: true
+      selector:
+        text: {}
+
+unlink_kaufland_offer:
+  name: Kaufland-Angebotszuordnung entfernen
+  description: Gespeicherte Zuordnung zu einer Kaufland-Artikelnummer löschen.
+  fields:
+    entry_id:
+      name: Konfigurationseintrag
+      required: true
+      selector:
+        text: {}
+    variant_id:
+      name: Produktvariante
+      required: true
+      selector:
+        text: {}
