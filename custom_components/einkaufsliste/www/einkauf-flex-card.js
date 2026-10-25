@@ -253,6 +253,8 @@ class EinkaufFlexCard extends HTMLElement {
     this._priceMarket = "kaufland";
     this._priceResults = [];
     this._priceTab = "catalog";
+    this._pricePage = 1;
+    this._priceHasMore = false;
     this._priceRequestId = 0;
     this._priceQuery = "";
     this._priceError = "";
@@ -423,6 +425,8 @@ class EinkaufFlexCard extends HTMLElement {
     this._priceName = name;
     this._priceMarket = this._priceRows.get(norm(name))?.selected_market || "kaufland";
     this._priceTab = "catalog";
+    this._pricePage = 1;
+    this._priceHasMore = false;
     this._priceQuery = name;
     this._priceResults = [];
     this._priceError = "";
@@ -439,6 +443,8 @@ class EinkaufFlexCard extends HTMLElement {
   _selectPriceTab(source) {
     if (!["catalog","offers"].includes(source) || source === this._priceTab) return;
     this._priceTab = source;
+    this._pricePage = 1;
+    this._priceHasMore = false;
     this._priceResults = [];
     this._priceError = "";
     this._lookupPrice();
@@ -491,30 +497,44 @@ class EinkaufFlexCard extends HTMLElement {
       (this._priceLoading?'<p class="prhelp">Suche läuft…</p>':
        this._priceError?'<p class="prhelp">'+esc(this._priceError)+'</p>':
        products||'<p class="prhelp">'+empty+'</p>')+
+      (!this._priceLoading && !this._priceError &&
+       this._priceTab === "catalog" && this._priceHasMore
+       ? '<div class="prfoot"><button type="button" data-act="prmore">Weitere Produkte laden</button></div>' : '')+
       '<div class="prfoot"><button type="button" data-act="priceclose">Schließen</button>'+
       '<button type="button" data-act="priceempty">Nur Markt merken</button></div>'+
       '<p class="prhelp">'+disclaimer+' · Daten: Open Food Facts / Open Prices (ODbL) bzw. Parse.bot.</p>';
   }
-  async _lookupPrice() {
-    if (!this._priceName) return;
+  async _lookupPrice(more = false) {
+    if (!this._priceName || (more && (this._priceLoading || !this._priceHasMore))) return;
     const field = this.shadowRoot.getElementById("prquery");
     if (field) this._priceQuery = field.value.trim();
     const item = this._priceName, market = this._priceMarket, tab = this._priceTab;
     const query = this._priceQuery;
+    const page = more ? this._pricePage + 1 : 1;
     const requestId = ++this._priceRequestId;
-    this._priceResults = [];
+    if (!more) {
+      this._priceResults = [];
+      this._priceHasMore = false;
+      this._pricePage = 1;
+    }
     this._priceLoading = true; this._priceError = ""; this._drawPriceDialog();
     try {
       if (!this._priceEntry) throw Error("Preissensor nicht eingerichtet");
       const res = await this._hass.callWS({
         type:"call_service",domain:"einkaufsliste",service:"search_products",
-        service_data:{entry_id:this._priceEntry,query,market,source:tab},
+        service_data:{entry_id:this._priceEntry,query,market,source:tab,page},
         return_response:true
       });
       if (requestId !== this._priceRequestId || item !== this._priceName ||
           market !== this._priceMarket || tab !== this._priceTab) return;
       const data = res?.response || res;
-      this._priceResults = Array.isArray(data?.products) ? data.products : [];
+      const incoming = Array.isArray(data?.products) ? data.products : [];
+      this._priceResults = more ? this._priceResults.concat(
+        incoming.filter(p => !this._priceResults.some(old =>
+          (old.product_code || old.article_no) === (p.product_code || p.article_no)))
+      ) : incoming;
+      this._priceHasMore = !!data?.has_more;
+      this._pricePage = page;
       if (!data?.available) this._priceError = tab === "offers"
         ? "Für diesen Markt sind aktuell keine bestätigten Aktionsangebote angebunden."
         : "Produktkatalog derzeit nicht verfügbar.";
@@ -909,6 +929,7 @@ class EinkaufFlexCard extends HTMLElement {
       case "priceopen": return this._openPrice(d.name);
       case "priceclose": return this._closePrice();
       case "pricesearch": return this._lookupPrice();
+      case "prmore": return this._lookupPrice(true);
       case "prtab": return this._selectPriceTab(d.source);
       case "pricechoose": return this._savePrice(d.code, d.kind);
       case "priceempty": return this._savePrice("");
