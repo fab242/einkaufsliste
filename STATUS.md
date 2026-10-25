@@ -45,3 +45,11 @@
 - Nutzer hat Parse.bot-Angebotsabfrage für **DE5233 Erfurt T.E.C.** erfolgreich ausgeführt (711 Produktdatensätze, Aktionszeitraum mit Datumsfeldern). Keine Zugangsdaten erhalten oder nach GitHub übertragen.
 - Branch `feature/kaufland-parsebot-promotions`: Parse.bot-Adapter für Filialaktionen, HA-Optionsfelder, 24h-Abfragecache, strikt datumsgebundene Angebote, nur manuell bestätigte Produkt-/Artikelnummer-Zuordnung und Kennzeichnung in bestehender Karte.
 - Noch offen: CI-Abnahme, separater Merge, HA-Installation mit lokalem API-Key und Live-Test der Automatik. **Keine Aussage zu regulären Kassenpreisen.**
+
+
+## PR #11 – Einkauf-Flex mit Markt- und Produktwahl (2026-10-25)
+
+- Ursache für fehlende Eier/Wasser im separaten Preisvergleich bestätigt: normale Einkauf-Flex-Karte nutzt `todo.wocheneinkauf` (zwei offene Artikel); Test-Preissensor nutzt derzeit `todo.einkauf_favoriten` (null offene Artikel). Das ist eine falsche Listen-Zuordnung, kein Händlerfehler.
+- Neuer Feature-Branch `feature/per-item-shop-offers-20261025`: versioniertes zusätzliches Flex-Kartenelement mit Preis-/Marktauswahl und Wiederverwendung, Backend-Services für lokale Angebotsuche und dauerhafte per-Artikel-Auswahl unabhängig vom Favoritenstatus, Offline-Tests und Dokumentation.
+- Der vorhandene Live-Stand in Home Assistant bleibt zunächst `0.3.0` und die vorhandene Flex-Karte bleibt unverändert. PR #11 noch **nicht** gemergt oder installiert.
+- Kaufland ist die einzige in diesem Auswahldialog mit geprüftem Filialangebot angebundene Quelle. dm/Aldi/nahkauf sind vorerst nur speicherbare Marktpräferenzen, **keine behaupteten Preise**.
