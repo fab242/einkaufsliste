@@ -113,12 +113,14 @@ async def _async_search_products(call: ServiceCall):
         raise vol.Invalid("Suchbegriff zu lang")
     if source == "catalog":
         try:
-            matches = await coordinator.catalog.search(
-                async_get_clientsession(call.hass), query)
+            search = await coordinator.catalog.search(
+                async_get_clientsession(call.hass), query,
+                page=call.data.get("page", 1))
         except LookupError as err:
             raise vol.Invalid(str(err)) from err
         return {
-            "products": matches, "market": market, "source": "catalog",
+            "products": search["products"], "has_more": search["has_more"],
+            "market": market, "source": "catalog",
             "available": True,
             "source_label": "Open Food Facts (Community-Produktkatalog)",
             "market_availability": "unknown",
@@ -215,6 +217,7 @@ async def async_setup_entry(hass, entry):
                 vol.Required("query"): vol.All(str, vol.Length(max=160)),
                 vol.Required("market"): vol.In(tuple(MARKET_LABELS)),
                 vol.Optional("source", default="offers"): vol.In(("catalog", "offers")),
+                vol.Optional("page", default=1): vol.All(int, vol.Range(min=1, max=25)),
             }), supports_response=SupportsResponse.ONLY)
         hass.services.async_register(
             DOMAIN, SERVICE_PRODUCT_CHOICE, _async_choose_product,
