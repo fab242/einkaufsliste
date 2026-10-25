@@ -1,5 +1,5 @@
 /* Einkauf Flex Card – eine Einkaufsliste mit Favoriten in Kategorien, Neumorph-Stil (Home Flex) */
-const EFC_VERSION = "1.10.0";
+const EFC_VERSION = "1.10.1";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const norm = (s) => String(s || "").trim().toLowerCase();
 
@@ -494,6 +494,9 @@ class EinkaufFlexCard extends HTMLElement {
         esc(current.selected_article_name || current.selected_market)+
         (current.selected_quantity_label?' · '+esc(current.selected_quantity_label):'')+
         ' · '+esc(current.selected_market)+'</p>':'')+
+      (current?.price_reason === "selected_article_changed"
+        ? '<p class="prhelp">Gespeicherte Artikel- oder Packungsdaten nicht mehr bestätigt. Bitte das Produkt erneut auswählen.</p>'
+        : '')+
       (this._priceLoading?'<p class="prhelp">Suche läuft…</p>':
        this._priceError?'<p class="prhelp">'+esc(this._priceError)+'</p>':
        products||'<p class="prhelp">'+empty+'</p>')+
