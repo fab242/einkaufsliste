@@ -23,13 +23,17 @@
         "title": "Einstellungen",
         "data": {
           "markets": "Märkte (maximal zwei)",
-          "offer_feed_url": "HTTPS-Preisfeed (optional)"
+          "offer_feed_url": "HTTPS-Preisfeed (optional)",
+          "kaufland_store_id": "Kaufland-Filial-ID (Erfurt T.E.C.: DE5233)",
+          "parsebot_key": "Parse.bot API-Schlüssel (optional; leer lassen zum Beibehalten)"
         }
       }
     },
     "error": {
       "invalid_markets": "Ungültige Marktauswahl",
-      "invalid_feed": "Feed muss eine HTTPS-URL sein"
+      "invalid_feed": "Feed muss eine HTTPS-URL sein",
+      "invalid_store": "Kaufland-Filial-ID muss DE gefolgt von Ziffern sein",
+      "invalid_key": "Ungültiger API-Schlüssel"
     }
   }
 }
