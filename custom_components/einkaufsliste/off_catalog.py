@@ -121,7 +121,7 @@ class CatalogSearch:
                     response.raise_for_status()
                     payload = await response.json(content_type="application/json")
                 results = parse_catalog(payload, query)
-            except (OSError, ValueError, TypeError, TimeoutError) as exc:
+            except Exception as exc:
                 raise LookupError("Open-Food-Facts-Suche derzeit nicht verfügbar") from exc
             self._cache[q] = (loop.time(), results)
             self._cache.move_to_end(q)
