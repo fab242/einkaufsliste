@@ -19,7 +19,9 @@ USER_AGENT = "EinkaufslisteHA/0.5 (https://github.com/fab242/einkaufsliste)"
 CACHE_SECONDS = 6 * 60 * 60
 MIN_REQUEST_INTERVAL = 7.0     # <= 8.6 requests/minute per integration
 MAX_CACHED_QUERIES = 50
-MAX_RESULTS = 45
+MAX_RESULTS = 60
+PAGE_SIZE = 80
+MAX_PAGES = 25
 
 
 def parse_catalog(payload, query, *, limit=MAX_RESULTS):
@@ -89,17 +91,19 @@ class CatalogSearch:
         """Return metadata only if this catalogue supplied the exact EAN."""
         return self._by_code.get(code)
 
-    async def search(self, session, query):
+    async def search(self, session, query, *, page=1):
         q = normalize(query)
-        if len(q) < 2 or len(q) > 160:
-            return []
+        if len(q) < 2 or len(q) > 160 or type(page) is not int or not 1 <= page <= MAX_PAGES:
+            return {"products": [], "has_more": False}
+        key = (q, page)
         loop = asyncio.get_running_loop()
         async with self._lock:
             now = loop.time()
-            cached = self._cache.get(q)
+            cached = self._cache.get(key)
             if cached and now - cached[0] < CACHE_SECONDS:
-                self._cache.move_to_end(q)
-                return [dict(p) for p in cached[1]]
+                self._cache.move_to_end(key)
+                return {"products": [dict(p) for p in cached[1]["products"]],
+                        "has_more": cached[1]["has_more"]}
             if self._last_request is not None:
                 delay = MIN_REQUEST_INTERVAL - (now - self._last_request)
                 if delay > 0:
@@ -111,7 +115,8 @@ class CatalogSearch:
                     params={
                         "search_terms": query.strip(), "search_simple": 1,
                         "action": "process", "json": 1,
-                        "fields": SEARCH_FIELDS, "page_size": 80,
+                        "fields": SEARCH_FIELDS, "page_size": PAGE_SIZE,
+                        "page": page,
                         "lc": "de", "cc": "de",
                     },
                     headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
@@ -121,10 +126,14 @@ class CatalogSearch:
                     response.raise_for_status()
                     payload = await response.json(content_type="application/json")
                 results = parse_catalog(payload, query)
+                total = payload.get("count", 0)
+                has_more = (type(total) is int and total > page * PAGE_SIZE
+                            and page < MAX_PAGES)
+                data = {"products": results, "has_more": has_more}
             except Exception as exc:
                 raise LookupError("Open-Food-Facts-Suche derzeit nicht verfügbar") from exc
-            self._cache[q] = (loop.time(), results)
-            self._cache.move_to_end(q)
+            self._cache[key] = (loop.time(), data)
+            self._cache.move_to_end(key)
             while len(self._cache) > MAX_CACHED_QUERIES:
                 self._cache.popitem(last=False)
             for item in results:
@@ -133,6 +142,7 @@ class CatalogSearch:
                 # Drop old selection candidates but keep the current results.
                 self._by_code = {
                     p["product_code"]: dict(p)
-                    for _, rows in self._cache.values() for p in rows
+                    for _, rows in self._cache.values() for p in rows["products"]
                 }
-            return [dict(p) for p in results]
+            return {"products": [dict(p) for p in results],
+                    "has_more": has_more}
