@@ -60,3 +60,13 @@
 - [ ] Nach Merge und separater HA-Freigabe Backend 0.4.0 + Einkauf-Flex-Karte 1.9.0 installieren; `todo_entity` auf `todo.wocheneinkauf` umstellen; bestehende HA-Favoriten und API-Schlüssel erhalten.
 - [ ] Eier/Wasser live testen, manuelle Auswahl/Änderung, Wiederverwendung beim erneuten Hinzufügen, Filialangebote und Ablauf prüfen.
 - [ ] Später dm und weitere Märkte mit eigenen verifizierten Anbietern integrieren, ohne Fantasiepreise und ohne globale Quellenverwechslungen.
+
+
+## Produktsuche jenseits von Angeboten (2026-10-25)
+
+- [x] Backend 0.5.0 / Flex-Karte 1.10.0: Open-Food-Facts-Katalogsuche, Marke, EAN, Packung und weitere Seiten; Aktionsreiter unverändert.
+- [x] Sicher gespeicherte EAN/Marktpräferenz und optionale Open-Prices-Belege ohne erfundene reguläre Filialpreise.
+- [ ] CI-Python-Tests und Node-Syntaxprüfung abnehmen; PR reviewen.
+- [ ] Merge nach main nur nach separater ausdrücklicher Freigabe.
+- [ ] HA-Rollout erst nach separater Freigabe mit Backup der bisherigen Installation und Browser-Hard-Reload.
+- [ ] Wasser, Milch, Eier, weitere Seiten, gespeicherte Auswahl, gemeldete Preisbelege und UI in echter HA-Instanz testen.
