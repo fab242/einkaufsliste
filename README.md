@@ -112,3 +112,46 @@ data:
 - Nur Anzeigen: „Kaufland · Aktion bis … · Parse.bot“. Keine Filial-Verfügbarkeitsgarantie. Kein Verkaufspreis ohne verifizierte Zuordnung.
 - API-Limits, Preise, Nutzungserlaubnis und Drittanbieter-Ausfälle gesondert kontrollieren.
 - Sensor-Attribute zur Diagnose: `kaufland_store_id`, `kaufland_api_configured` (Boolean), `kaufland_offer_count`, `kaufland_last_checked`, `kaufland_fetch_error`, `kaufland_article_links_count`.
+
+
+## Geplant in PR #11: Produktauswahl direkt in der Einkauf-Flex-Karte (Version 0.4.0)
+
+**Wichtige Trennung:** Die eigentliche aktive Einkaufsliste ist `todo.wocheneinkauf`. Die bisher zum Preistest genutzte `todo.einkauf_favoriten` enthält nur Favoriten und nicht automatisch die aktuellen Einkäufe. Die ursprüngliche `einkauf-flex-card` bleibt unverändert.
+
+Der Branch `feature/per-item-shop-offers-20261025` enthält als **neues, optionales Kartenelement** `custom_components/einkaufsliste/www/einkauf-flex-price-card.js` (`custom:einkauf-flex-price-card`), abgeleitet vom auf Home Assistant vorhandenen Flex-Kartenstand 1.8.0. Dieses Element übernimmt die bisherige Favoriten-, Such-, Symbol-, Mengen-, Checkbox- und Druckbedienung und ergänzt zu *jedem offenen Produkt* einen kleinen Button für die Produktauswahl.
+
+Der Dialog:
+1. Zeigt den aktuellen Markt und erlaubt die Wahl zwischen Kaufland, dm, Aldi und nahkauf.
+2. Durchsucht beim Markt Kaufland die **bereits automatisch geladenen und geprüften gültigen Filialaktionen**, ohne pro Suche weitere Parse.bot-Abfragen zu verursachen.
+3. Zeigt Produktname, Packungsgröße, Aktion bis und Preis; erst nach **expliziter Auswahl** wird eine Kaufland-Artikelnummer als persönlicher Artikelvorschlag bestätigt.
+4. Speichert pro normalisiertem Einkaufsbegriff **Markt und Produktwahl lokal über Home-Assistant-Store** (unabhängig davon, ob der Eintrag aus einem Favoriten oder aus dem Such-/Eingabefeld kam).
+5. Ermöglicht spätere Änderungen und das vollständige Zurücksetzen durch denselben Button.
+6. Hält die Entscheidung bei späteren Einkaufslisten bereit. Bei abgelaufener Aktion, fehlender Quelle oder veränderter Marke/Packungsgröße wird **kein alter Preis** verwendet.
+
+**Andere Märkte:** dm, Aldi und nahkauf lassen sich bereits als persönliche Marktpräferenz speichern; eine verlässliche Produktsuche mit Preisen ist über diesen neuen Dialog erst nach dem Anschluss entsprechender Marktadapter möglich. Der bereits separat existierende dm-MCP-/EAN-Ansatz bleibt unverändert.
+
+### Installation erst nach gesonderter Merge- und HA-Freigabe
+
+1. PR #11 prüfen und CI abwarten. Merge nach `main` nur ausdrücklich und gesondert.
+2. Danach Integration `0.4.0` installieren (bei Home Assistant über den eingerichteten File-editor-Zugriff möglich), vorherige `0.3.0` sichern, Konfiguration prüfen und Home Assistant neu starten.
+3. Für `todo.wocheneinkauf` **zusätzlich** einen Einkaufsliste-Konfigurationseintrag mit Markt `kaufland` und `DE5233` anlegen (bisheriger Favoriten-Preissensor bleibt unverändert). API-Key nur in Home Assistant eintragen. Die neue Karte findet den **Preissensor für die richtige todo-Entität** anhand seines Attributes `todo_entity`.
+4. Neue JS-Kartenressource als Modul registrieren und **nur die vorhandene Einkaufskarten-Komponente** im Dashboard auf `custom:einkauf-flex-price-card` umstellen. Die alte JS-Ressource als Rückfallmöglichkeit nicht löschen. Konfiguration nach dem Wechsel:
+
+```yaml
+type: custom:einkauf-flex-price-card
+entity: todo.wocheneinkauf
+favorites: todo.einkauf_favoriten
+symbols: todo.einkauf_symbole
+title: Einkaufsliste
+print_script: script.einkaufszettel_drucken
+```
+
+5. In der bestehenden Einkaufsliste z. B. `Eier` und `Wasser` durch den neuen Button testen, Produkt und Marke konkret wählen, erneut hinzufügen und die Wiederverwendung prüfen. Auch unbekannte Einträge aus der freien Suche testen. Der separate bisherige Preisvergleich `/einkaufsliste-test/preise` wird zunächst **nicht gelöscht**.
+
+### Services der Version 0.4.0
+
+- `einkaufsliste.search_product_offers`: Nur lokaler Angebotssuchdienst (Response-Only) mit `entry_id`, `market`, `query`.
+- `einkaufsliste.set_product_choice`: `entry_id`, `product`, `market`, `article_no` (optional). Bei Kaufland müssen Artikelnummer und aktuelles Angebot **eindeutig** übereinstimmen.
+- `einkaufsliste.clear_product_choice`: `entry_id`, `product`. Entfernt die pro Einkaufsbegriff gespeicherte Auswahl.
+
+Die Bestandsservices `choose_variant`, `link_barcode`, `link_kaufland_offer` und `unlink_kaufland_offer` bleiben verfügbar. Auswahl und Artikelsuche lesen die Kaufland-Angebote nur aus dem Cache; der Preisadapter selbst prüft Filiale, Datum und Mengen. Andere Märkte werden nicht unbemerkt als Ersatz verwendet.
