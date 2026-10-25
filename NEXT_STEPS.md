@@ -81,3 +81,7 @@
 - [ ] PR #11 nach Anlage des Ersatz-PR als überholt kennzeichnen und schließen (nicht mergen).
 - [ ] Neuen PR nach gesonderter ausdrücklicher Freigabe mergen.
 - [ ] HA-Version 0.5.1 / Karte 1.10.1 nach separater Installationsfreigabe einspielen; Legacy-Auswahlen bei Bedarf neu bestätigen und UI live testen.
+
+
+- [x] Ersatz-PR **#14** auf Grundlage des aktuellen `main` erstellt; der alte konflikthafte PR **#11** wurde mit Erklärung geschlossen, **nicht gemergt**.
+- [ ] Vor einem Merge von #14 aktuelle CI-Ergebnisse und PR-Code noch einmal prüfen; nur nach gesonderter Freigabe mergen.
