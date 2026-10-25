@@ -112,3 +112,27 @@ data:
 - Nur Anzeigen: „Kaufland · Aktion bis … · Parse.bot“. Keine Filial-Verfügbarkeitsgarantie. Kein Verkaufspreis ohne verifizierte Zuordnung.
 - API-Limits, Preise, Nutzungserlaubnis und Drittanbieter-Ausfälle gesondert kontrollieren.
 - Sensor-Attribute zur Diagnose: `kaufland_store_id`, `kaufland_api_configured` (Boolean), `kaufland_offer_count`, `kaufland_last_checked`, `kaufland_fetch_error`, `kaufland_article_links_count`.
+
+
+## Produktauswahl je Einkaufsartikel und Markt (PR, Version 0.4.0)
+
+**Tatsächliche Einkaufsquelle:** Die bisherige Favoritenliste ist `todo.einkauf_favoriten` (nur gespeicherte Kategorien/Favoriten); die Einkauf-Flex-Karte schreibt Artikel nach `todo.wocheneinkauf`. Die laufende 0.3.0-Preisintegration wurde ursprünglich mit der Favoritenliste eingerichtet. Die neue Version erlaubt deshalb, in **Einstellungen → Geräte & Dienste → Einkaufsliste Preisvergleich → Konfigurieren** das Feld **Aktuelle Einkaufsliste** auf `todo.wocheneinkauf` umzustellen, ohne den Parse.bot-Schlüssel zu verlieren. Die bisherige Favoritenliste wird **nicht** verändert.
+
+Die vorhandene, aus Home Assistant gesicherte Flex-Karte v1.8.0 liegt jetzt versioniert unter `custom_components/einkaufsliste/www/einkauf-flex-card.js` als v1.9.0 mit diesen Erweiterungen:
+
+- Für jeden offenen Einkaufsartikel (unabhängig davon, ob über Favoriten oder Such-/Texteingabe hinzugefügt) ein kleiner **Etikett-Button** neben dem Namen.
+- Dialog mit separater Händlerwahl und Produktsuche; angezeigte Einträge tragen **Produktname, Einheit/Packung, nachgewiesenen Aktionspreis, Gültigkeit und Markt**. Derzeit nur für den konfigurierten Kaufland-Markt (DE5233); dm/Aldi/nahkauf können als Präferenz gespeichert werden, haben aber noch keine bestätigte Angebotskatalogsuche.
+- Auswahl eines konkreten Kaufland-`kl_nr`-Artikels oder nur einer Händlerpräferenz. Diese wird **pro normalisiertem Einkaufseintragsnamen**, nicht global pro Variante, dauerhaft im vorhandenen lokalen HA-PreferenceStore gespeichert. Bei erneutem Hinzufügen desselben Namens wird die Entscheidung wieder angewandt, kann aber jederzeit per Button geändert werden.
+- Gezeigt werden nur eindeutige, gültige Kaufland-Aktionsangebote aus dem bereits bezahlten 24h-API-Cache. Der Suchdialog löst **keine zusätzlichen Parse.bot-Anfragen** aus und übernimmt **niemals automatisch** ein ähnlich klingendes Produkt.
+- Wenn das Angebot abläuft oder nicht mehr in der Filiale vorhanden ist, bleibt der gewählte Markt/Artikelname erhalten, der Preis aber **unbekannt**. Keine behaupteten regulären Kassenpreise.
+- Andere Einkaufsfunktionen der bestehenden Flex-Karte (Favoriten, Gruppen, Mengen, Erledigen, Druck, Symbolsuche) bleiben unverändert.
+
+### Einspielung nach gesondertem PR-Merge und HA-Freigabe
+
+1. Backend v0.4.0 aus `custom_components/einkaufsliste/` nach `/config/custom_components/einkaufsliste/` aktualisieren, bisherigen Ordner vorher nach `/config/einkaufsliste-backups/` sichern; Home Assistant bei geprüfter Konfiguration neu starten.
+2. Integration **Konfigurieren**: `todo_entity=todo.wocheneinkauf`, `kaufland_store_id=DE5233`. Das Parse.bot-Passwortfeld leer lassen, damit der vorhandene Schlüssel **beibehalten** wird.
+3. Im Dashboard `dashboard-home-flex` die bereits vorhandene registrierte `custom:einkauf-flex-card`-Ressource auf den Inhalt von `www/einkauf-flex-card.js` aktualisieren (nach Sicherung der Ressource). **Nicht** die Einkaufslisten-, Symbol- oder Favoritenentitäten austauschen. Preis-Sensor wird bei passender `todo_entity` automatisch erkannt oder explizit als `price_sensor` gesetzt.
+4. Browser hart neu laden; „Eier“ und „Wasser“ aus `todo.wocheneinkauf` müssen erscheinen. Button bei einem Artikel öffnen, Markt wählen, Suchtext ändern und einen angebotenen Artikel **ausdrücklich** zuordnen.
+5. Einkaufseintrag entfernen/erneut hinzufügen, um die gespeicherte Auswahl zu verifizieren; eine Zuordnung ändern und im nächsten Tagesangebot auf abgelaufene Preise prüfen.
+
+**Wichtig:** Diese Schritte sind noch nicht in Home Assistant durchgeführt; der Branch wird vor dem Merge und vor HA-Installation nur im privaten Projekt-Repository geprüft.
