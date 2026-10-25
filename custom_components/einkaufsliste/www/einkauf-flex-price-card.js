@@ -377,6 +377,8 @@ class EinkaufFlexPriceCard extends HTMLElement {
     root.addEventListener("input", (ev) => {
       if (ev.target?.id === "pr-query") {
         this._priceQuery = ev.target.value;
+        // Cancel pending results immediately, not only after debounce.
+        ++this._priceReq;
         clearTimeout(this._priceTimer);
         this._priceTimer = setTimeout(() => this._searchPriceOffers(), 400);
         return;
@@ -663,7 +665,10 @@ class EinkaufFlexPriceCard extends HTMLElement {
     const item = this._priceDialogItem;
     if (!item) { box.replaceChildren(); return; }
     const existing = this._priceRowsByName?.get(norm(item.summary));
-    const query = this.shadowRoot.getElementById("pr-query")?.value ?? this._priceQuery;
+    const oldInput = box.querySelector("#pr-query");
+    const focused = oldInput && this.shadowRoot.activeElement === oldInput;
+    const caret = focused ? oldInput.selectionStart : null;
+    const query = oldInput?.value ?? this._priceQuery;
     const markets = [
       ["kaufland", "Kaufland"], ["dm", "dm (später)"],
       ["aldi", "Aldi (später)"], ["nahkauf", "nahkauf (später)"]
@@ -716,6 +721,10 @@ class EinkaufFlexPriceCard extends HTMLElement {
     </div>`;
     const input = box.querySelector("#pr-query");
     if (input && query !== this._priceQuery) this._priceQuery = query;
+    if (focused && input) {
+      input.focus();
+      if (Number.isInteger(caret)) input.setSelectionRange(caret, caret);
+    }
   }
 
   _qtyOf(item) {
