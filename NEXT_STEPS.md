@@ -70,3 +70,14 @@
 - [ ] Merge nach main nur nach separater ausdrücklicher Freigabe.
 - [ ] HA-Rollout erst nach separater Freigabe mit Backup der bisherigen Installation und Browser-Hard-Reload.
 - [ ] Wasser, Milch, Eier, weitere Seiten, gespeicherte Auswahl, gemeldete Preisbelege und UI in echter HA-Instanz testen.
+
+
+## Sicherheitsnachbesserung und Alt-PR #11 (2026-10-25)
+
+- [x] Identitätsprüfung für Produktname/Menge/Einheit/Packung; kein Preis bei geänderter Artikelnummernverwendung oder unvollständiger Legacy-Auswahl.
+- [x] Separaten `clear_product_choice`-Dienst und Button mit Fehleranzeige und isoliertem Löschen hinzufügen.
+- [x] Regressionstests für Python und Node vorbereiten; CI des bestehenden Workflows um Node-Test erweitern.
+- [ ] GitHub Actions des neuen Feature-Branches und PR prüfen.
+- [ ] PR #11 nach Anlage des Ersatz-PR als überholt kennzeichnen und schließen (nicht mergen).
+- [ ] Neuen PR nach gesonderter ausdrücklicher Freigabe mergen.
+- [ ] HA-Version 0.5.1 / Karte 1.10.1 nach separater Installationsfreigabe einspielen; Legacy-Auswahlen bei Bedarf neu bestätigen und UI live testen.
