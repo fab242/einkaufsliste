@@ -16,6 +16,9 @@ from .price_feed import parse_offers
 from .product_catalog import DEFAULT_CATALOG, normalize
 from .shopping_planner import choose_offer
 from .shopping_planner import choose_markets
+from .product_selection import (
+    MARKET_NAMES, search_offers, selected_price_line,
+)
 from .open_prices import fetch_open_prices
 from .dm_mcp import fetch_dm_mcp
 from .kaufland_parsebot import (
@@ -119,6 +122,24 @@ class EinkaufslisteCoordinator(DataUpdateCoordinator):
                 break
         return matches
 
+    def search_market_offers(self, market, query):
+        """Search the cached valid promotions only. No paid API request."""
+        if market not in MARKET_NAMES:
+            raise ValueError("Unbekannter Markt")
+        if market != "kaufland":
+            return {"market": market, "status": "not_connected", "offers": []}
+        if "kaufland" not in self.markets():
+            return {"market": market, "status": "disabled", "offers": []}
+        if not self.entry.options.get(CONF_PARSEBOT_KEY):
+            return {"market": market, "status": "not_configured", "offers": []}
+        if self.kaufland_fetch_error and not self.kaufland_promotions:
+            return {"market": market, "status": "unavailable", "offers": []}
+        return {
+            "market": market,
+            "status": "available",
+            "offers": search_offers(self.kaufland_promotions, query),
+        }
+
     async def _async_update_data(self):
         entity = self.entry.data[CONF_TODO]
         if self.hass.states.get(entity) is None:
@@ -165,11 +186,24 @@ class EinkaufslisteCoordinator(DataUpdateCoordinator):
                             session, gtin=barcode, variant_id=variant_id))
                     except Exception as exc:
                         _LOGGER.warning("dm MCP lookup failed for %s: %s", variant_id, exc)
+            product_selections = self.store.data.get("product_selections", {})
+            if not isinstance(product_selections, dict):
+                product_selections = {}
             for item in items[:250]:
                 if not isinstance(item, dict) or item.get("status") == "completed":
                     continue
                 name = item.get("summary")
                 if not isinstance(name, str) or not name.strip():
+                    continue
+                # An explicit per-item market/article choice outranks the
+                # legacy generic-variant matcher. It also works for arbitrary
+                # list names not covered by the static product catalogue.
+                explicit = product_selections.get(normalize(name))
+                if explicit is not None:
+                    line = selected_price_line(explicit, self.kaufland_promotions)
+                    if line["status"] == "priced" and self.kaufland_last_checked:
+                        line["observed_at"] = self.kaufland_last_checked.isoformat()
+                    result.append({"name": name, **line})
                     continue
                 choice = self.store.data.get("choices", {}).get(normalize(name))
                 line = choose_offer(name, (*offers, *dm_offers), selected_markets,
