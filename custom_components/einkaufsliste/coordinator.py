@@ -17,6 +17,8 @@ from .product_catalog import DEFAULT_CATALOG, normalize
 from .shopping_planner import choose_offer
 from .shopping_planner import choose_markets
 from .product_picker import selection_key, selected_price
+from .off_catalog import CatalogSearch
+from .open_prices import valid_ean
 from .open_prices import fetch_open_prices
 from .dm_mcp import fetch_dm_mcp
 from .kaufland_parsebot import (
@@ -38,10 +40,55 @@ class EinkaufslisteCoordinator(DataUpdateCoordinator):
         self.kaufland_fetch_error = False
         self._kaufland_attempted_at = None
         self._kaufland_payload = None
+        self.catalog = CatalogSearch()
+        self._selected_price_cache = {}
 
     def markets(self):
         return choose_markets(self.entry.options.get(
             CONF_MARKETS, self.entry.data[CONF_MARKETS]))
+
+    async def _selected_observation(self, session, selection):
+        """Look up a voluntarily reported price only for a chosen exact EAN.
+
+        Source/retailer must match; location is NOT verified against the
+        configured Kaufland branch. Cached for six hours across polls.
+        """
+        code = selection.get("product_code")
+        market = selection.get("market")
+        if not valid_ean(code) or market not in {"kaufland", "dm", "aldi", "nahkauf"}:
+            return None
+        now = datetime.now(timezone.utc)
+        key = (market, code)
+        cached = self._selected_price_cache.get(key)
+        if cached and now - cached[0] < timedelta(hours=6):
+            return cached[1]
+        try:
+            offers = await fetch_open_prices(
+                session, barcode=code, variant_id=code, markets=(market,))
+        except Exception:
+            # A temporary crowdsourcing outage must not break the todo sensor.
+            _LOGGER.debug("Open Prices für ausgewähltes Produkt nicht erreichbar")
+            offers = []
+        latest = max(offers, key=lambda p: p.observed_at, default=None)
+        result = None
+        if latest is not None:
+            result = {
+                "status": "priced", "market": market,
+                "price_eur": str(latest.price_eur),
+                "article_name": selection.get("article_name", code),
+                "quantity": str(latest.quantity), "unit": latest.unit,
+                "observed_date": latest.observed_at.date().isoformat(),
+                "price_origin": "crowdsourced_observation",
+                "price_warning": (
+                    "Freiwillig gemeldeter Preis (Open Prices), "
+                    "keine Bestätigung für diese Filiale oder den heutigen Preis"
+                ),
+                "source": latest.source,
+            }
+        if len(self._selected_price_cache) >= 40:
+            self._selected_price_cache.pop(next(iter(self._selected_price_cache)))
+        self._selected_price_cache[key] = (now, result)
+        return result
 
     async def _get_kaufland_offers(self, session, selected_markets):
         secret = self.entry.options.get(CONF_PARSEBOT_KEY, "")
@@ -252,21 +299,35 @@ class EinkaufslisteCoordinator(DataUpdateCoordinator):
                     if picked_market in {"kaufland", "dm", "aldi", "nahkauf"}:
                         local_now = datetime.now(
                             ZoneInfo(self.hass.config.time_zone))
-                        confirmed = selected_price(
-                            selected, self.kaufland_promotions,
-                            checked_at=self.kaufland_last_checked,
-                            now=local_now)
-                        if confirmed and picked_market in selected_markets:
+                        if selected.get("product_code"):
+                            confirmed = await self._selected_observation(
+                                session, selected)
+                            reason = "catalogue_without_retail_price"
+                        else:
+                            confirmed = selected_price(
+                                selected, self.kaufland_promotions,
+                                checked_at=self.kaufland_last_checked,
+                                now=local_now)
+                            if picked_market not in selected_markets:
+                                confirmed = None
+                            reason = "selected_offer_unavailable"
+                        if confirmed:
                             line = {**line, **confirmed}
                         else:
                             line = {
                                 "status": "no_price",
-                                "price_reason": "selected_offer_unavailable",
+                                "price_reason": reason,
                                 "article_name": selected.get("article_name", ""),
                             }
                         line["selected_market"] = picked_market
                         line["selected_article_no"] = selected.get("article_no", "")
                         line["selected_article_name"] = selected.get("article_name", "")
+                        line["selected_product_code"] = selected.get("product_code", "")
+                        line["selected_brand"] = selected.get("brand", "")
+                        line["selected_quantity_label"] = selected.get(
+                            "quantity_label", "")
+                        line["selected_product_source"] = selected.get(
+                            "product_source", "")
                 result.append({"name": name, **line})
             return result
         except Exception as err:
