@@ -39,3 +39,13 @@
 - [ ] Konkrete Barcode/EAN einer dm-Variante ausdrücklich bestätigen und Live-Preisabruf prüfen.
 - [ ] Für Kaufland eine autorisierte, nachprüfbare Filialpreisquelle oder einen verifizierten HTTPS-Feed finden.
 - [ ] Veraltete, nicht mehr verfügbare Sensorentität nur nach gesonderter Freigabe im HA-Entitätsregister bereinigen.
+
+
+## Kaufland Erfurt T.E.C. (Feature-Branch 2026-10-25)
+
+- [x] Parse.bot Filiale `DE5233` anhand gespeicherter API-Antwort identifiziert und 711 Aktionspositionen nachgewiesen.
+- [x] Read-only Parser mit Gültigkeits- und Mengenkontrolle, HA-Options-Key, sparsamen Abrufen, bestätigten Produktzuordnungen und Integration in bestehende Preiskarte vorbereitet.
+- [ ] PR und CI abschließend überprüfen; Merge nur nach separater expliziter Freigabe.
+- [ ] Nach Merge aktualisierte HA-Integration und Kachel installieren (separate Freigabe), vorhandene `todo.einkauf_favoriten` erhalten.
+- [ ] Persönlichen Key nur lokal in HA-Optionen setzen, `DE5233` kontrollieren, Live-Preise und Produktvariantenzuordnung in HA testen.
+- [ ] Nutzungsbedingungen, API-Kontingente und mögliche laufende Kosten beurteilen; eventuelle zusätzliche reguläre Preisquelle getrennt erschließen.
