@@ -1,7 +1,7 @@
 """Einkaufsliste integration for read-only Home Assistant shopping-price display."""
 import voluptuous as vol
 
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN, PLATFORMS
@@ -9,12 +9,16 @@ from .coordinator import EinkaufslisteCoordinator
 from .product_catalog import DEFAULT_CATALOG, normalize
 from .shopping_planner import choose_markets
 from .open_prices import valid_ean
+from .product_picker import (selection_key, catalog_search, validate_selection,
+                             MARKET_LABELS)
 
 SERVICE_MARKETS = "set_markets"
 SERVICE_VARIANT = "choose_variant"
 SERVICE_BARCODE = "link_barcode"
 SERVICE_KAUFLAND = "link_kaufland_offer"
 SERVICE_KAUFLAND_UNLINK = "unlink_kaufland_offer"
+SERVICE_PRODUCT_SEARCH = "search_products"
+SERVICE_PRODUCT_CHOICE = "choose_product"
 
 
 class PreferenceStore:
@@ -98,6 +102,41 @@ async def _async_unlink_kaufland_offer(call: ServiceCall):
     await coordinator.async_request_refresh()
 
 
+async def _async_search_products(call: ServiceCall):
+    coordinator = _find_entry(call.hass, call.data["entry_id"])
+    market = call.data["market"]
+    name = call.data["query"]
+    if market not in MARKET_LABELS:
+        raise vol.Invalid("Unbekannter Markt")
+    if not isinstance(name, str) or len(name) > 160:
+        raise vol.Invalid("Suchbegriff zu lang")
+    # Do not trigger paid API requests on every keystroke. Search cached
+    # and date-filtered offers only; future providers can be added here.
+    matches = catalog_search(coordinator.kaufland_promotions, name) if (
+        market == "kaufland" and coordinator.entry.options.get("parsebot_key")
+    ) else []
+    return {"products": matches, "market": market,
+            "available": bool(market == "kaufland" and
+                              coordinator.entry.options.get("parsebot_key"))}
+
+
+async def _async_choose_product(call: ServiceCall):
+    coordinator = _find_entry(call.hass, call.data["entry_id"])
+    name = call.data["product"]
+    market = call.data["market"]
+    article_no = call.data.get("article_no", "")
+    try:
+        selection = validate_selection(
+            name, market, article_no, coordinator.kaufland_promotions,
+            current_market="kaufland")
+    except ValueError as err:
+        raise vol.Invalid(str(err)) from err
+    coordinator.store.data.setdefault("item_selections", {})[
+        selection_key(name)] = selection
+    await coordinator.store.async_save()
+    await coordinator.async_request_refresh()
+
+
 async def async_setup_entry(hass, entry):
     storage = Store(hass, 1, DOMAIN + "_" + entry.entry_id)
     store = PreferenceStore(storage, await storage.async_load() or {"choices": {}})
@@ -146,6 +185,22 @@ async def async_setup_entry(hass, entry):
                 vol.Required("variant_id"): str,
             }),
         )
+    if not hass.services.has_service(DOMAIN, SERVICE_PRODUCT_SEARCH):
+        hass.services.async_register(
+            DOMAIN, SERVICE_PRODUCT_SEARCH, _async_search_products,
+            schema=vol.Schema({
+                vol.Required("entry_id"): str,
+                vol.Required("query"): vol.All(str, vol.Length(max=160)),
+                vol.Required("market"): vol.In(tuple(MARKET_LABELS)),
+            }), supports_response=SupportsResponse.ONLY)
+        hass.services.async_register(
+            DOMAIN, SERVICE_PRODUCT_CHOICE, _async_choose_product,
+            schema=vol.Schema({
+                vol.Required("entry_id"): str,
+                vol.Required("product"): vol.All(str, vol.Length(min=1, max=160)),
+                vol.Required("market"): vol.In(tuple(MARKET_LABELS)),
+                vol.Optional("article_no", default=""): str,
+            }))
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
@@ -165,4 +220,6 @@ async def async_unload_entry(hass, entry):
             hass.services.async_remove(DOMAIN, SERVICE_BARCODE)
             hass.services.async_remove(DOMAIN, SERVICE_KAUFLAND)
             hass.services.async_remove(DOMAIN, SERVICE_KAUFLAND_UNLINK)
+            hass.services.async_remove(DOMAIN, SERVICE_PRODUCT_SEARCH)
+            hass.services.async_remove(DOMAIN, SERVICE_PRODUCT_CHOICE)
     return unloaded
