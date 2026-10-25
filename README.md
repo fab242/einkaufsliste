@@ -2,9 +2,9 @@
 
 ## Live-Test der Oberfläche (bereits in Home Assistant)
 
-Im HA-Menü gibt es das **separate Dashboard „Einkaufsliste Test“** (Pfad: `/einkaufsliste-test/preise`). Es verwendet derzeit `todo.einkauf_favoriten` als Demonstration mit echten Listeneinträgen, **ohne Einkaufspreise zu erfinden**. Produktname und Preisfeld stehen in derselben Zeile. Das Abhaken eines Produkts wird an `todo.update_item` gesendet. Nach Änderungen kann über ⟳ neu geladen werden. Für andere Listen ist die Kartenkonfiguration auf `todo_entity: todo.wocheneinkauf` oder eine andere vorhandene todo-Entität änderbar. Die im Dashboard registrierte Kartenressource ist eine eigenständig hinterlegte Inline-JavaScript-Datei. Bei Fehlern oder leerer Liste steht ein Hinweis statt eines Fantasiepreises.
+Im HA-Menü gibt es das **separate Dashboard „Einkaufsliste Test“** (Pfad: `/einkaufsliste-test/preise`). Diese ältere Testansicht verwendet `todo.einkauf_favoriten` als Demo-Entität, die aktuelle Einkaufsliste liegt jedoch unter `todo.wocheneinkauf`. Für die neue Einkaufskarte gilt der zuletzt dokumentierte Abschnitt zu Version 0.4.0. Produktname und Preisfeld stehen in derselben Zeile. Das Abhaken eines Produkts wird an `todo.update_item` gesendet. Nach Änderungen kann über ⟳ neu geladen werden. Für andere Listen ist die Kartenkonfiguration auf `todo_entity: todo.wocheneinkauf` oder eine andere vorhandene todo-Entität änderbar. Die im Dashboard registrierte Kartenressource ist eine eigenständig hinterlegte Inline-JavaScript-Datei. Bei Fehlern oder leerer Liste steht ein Hinweis statt eines Fantasiepreises.
 
-**Browser nach der Bereitstellung neu laden** (ggf. mit Strg+Umschalt+R). Die Dashboard-Ansicht ist live in Home Assistant vorhanden, die aktualisierte Python-Backendintegration **nicht** installiert.
+**Stand 25.10.2026:** Die Integration 0.3.0 ist inzwischen direkt in Home Assistant installiert, und der automatische Kaufland-Abruf für `DE5233` hat funktioniert. Die aktualisierte 0.4.0 mit Produktdialog ist dagegen **nur in PR #11 vorbereitet**, noch nicht installiert. Nach einer Kartenaktualisierung den Browser vollständig neu laden (ggf. Strg+Umschalt+R).
 
 ## Backend-Installation nach Freigabe und Merge
 
