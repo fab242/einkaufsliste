@@ -69,3 +69,9 @@
 - Neue Kauf-Aktionsauswahl speichert vollständige Artikelidentität (Name, Menge, Einheit, Packungsangabe). Geänderte Artikel/Packungen sowie unvollständige ältere Auswahlen zeigen keinen Preis, bleiben aber zur erneuten Auswahl sichtbar.
 - Existierende Einkauf-Flex-Karte um einen Rücksetzknopf ergänzt; Backend-Dienst entfernt ausschließlich den einzelnen gespeicherten Einkaufsnamen. EAN-Katalog und bestehender Angebotsreiter bleiben unberührt.
 - Backendversion 0.5.1, Flex-Karte 1.10.1. Noch kein Merge oder HA-Rollout.
+
+
+### PR-Abwicklung
+
+- Ersatz-PR **#14** auf Branch `feature/pr11-selection-safety-reset` erstellt. Der ältere PR **#11** wurde ohne Merge als überholt geschlossen; der Kommentar verweist auf #14.
+- Merge von #14 und Installation in Home Assistant stehen noch aus und benötigen eigenständige ausdrückliche Freigaben.
