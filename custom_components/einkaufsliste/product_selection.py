@@ -89,6 +89,9 @@ def validate_selection(market: str, article_no: str, promotions) -> dict:
         "market": market,
         "article_no": p.article_no,
         "article_name": p.article_name,
+        "quantity": str(p.quantity),
+        "unit": p.unit,
+        "price_label": p.price_label,
     }
 
 
@@ -115,6 +118,14 @@ def selected_price_line(selection: dict, promotions) -> dict:
     promo = unique_promotion(promotions, number)
     if promo is None:
         # Keep the prior choice visible, but never retain an expired price.
+        return line
+    # Article numbers must not accidentally resolve to a different pack
+    # after store assortments or promotional catalogue records change.
+    if (selection.get("article_name") != promo.article_name
+            or selection.get("quantity") != str(promo.quantity)
+            or selection.get("unit") != promo.unit
+            or selection.get("price_label") != promo.price_label):
+        line["price_reason"] = "selected_article_changed"
         return line
     line.update({
         "status": "priced",
