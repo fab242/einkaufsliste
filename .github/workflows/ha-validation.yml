@@ -16,3 +16,4 @@ jobs:
       - run: python -m unittest discover -v
       - run: node --check custom_components/einkaufsliste/www/einkaufsliste-price-card.js
       - run: node --check custom_components/einkaufsliste/www/einkauf-flex-card.js
+      - run: node test_einkauf_flex_reset.cjs
