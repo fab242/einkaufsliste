@@ -153,3 +153,15 @@ Datenherkunft: Open Food Facts und Open Prices unter Open Database License (ODbL
 **Freigaben:** Dieser Branch ist weder automatisch gemergt noch in Home Assistant installiert. Nach separatem Merge und separater HA-Freigabe aktuelle Integration 0.4.0 und Flex-Karte 1.9.0 sichern, Backend auf 0.5.0 und Flex-Karte auf 1.10.0 aktualisieren; Home Assistant-Konfigurationscheck und Browser-Hard-Reload durchführen. Vorhandene Todo-Liste, API-Schlüssel, Favoriten, Kategorien, Mengen, Symbolauswahl und Druckfunktionen erhalten.
 
 **Tests:** Wasser, Milch und Eier; Kategorien/Marken/Packungsgrößen, Weitere-Produkte-Seiten, EAN-Auswahl ohne Preis, Marken- und Marktwechsel, Wiederverwendung bei erneutem Hinzufügen sowie Ablauf von Preisbelegen. Die Abdeckung von Community-Daten wird nicht garantiert.
+
+
+## Sichere Produktauswahl und Zurücksetzen (Integration 0.5.1, Flex 1.10.1)
+
+Diese Nachbesserung übernimmt gezielt die zwei noch fehlenden Funktionen des älteren, durch PR #12/#13 ersetzten PR #11:
+
+- **Identitätsbindung:** Bei der manuellen Kaufland-Aktionsauswahl speichert die Integration neben der Artikelnummer jetzt genau die bestätigte Produktbezeichnung, Menge, Einheit und Packungsbeschriftung. Wenn die Artikelnummer später für einen anderen Artikel, eine andere Menge oder Packung steht, bleibt die gespeicherte Auswahl bestehen, **aber kein Preis wird angezeigt**. Im Dialog erscheint ein Hinweis zur erneuten Bestätigung. Preisänderungen bei ansonsten identischem Produkt dürfen weiterhin als gültige aktuelle Aktion angezeigt werden.
+- **Altdaten:** Bereits mit 0.4.0 gespeicherte Kaufland-Auswahlen, die noch keine vollständigen Packungsmetadaten besitzen, werden nicht gelöscht, müssen aber vor einer weiteren Preisanzeige einmal explizit erneut bestätigt werden. EAN-Produkte aus Open Food Facts/Open Prices und Nur-Markt-Präferenzen bleiben funktionsfähig.
+- **Auswahl zurücksetzen:** Bei vorhandener Auswahl gibt es im bestehenden Flex-Produktdialog die Schaltfläche **Auswahl zurücksetzen**. Der Dienst `einkaufsliste.clear_product_choice` entfernt ausschließlich die Zuordnung zu diesem Einkaufsnamen aus dem jeweiligen Integrationseintrag. Die Einkaufslistenartikel, Favoriten, anderen Einkaufsprodukte und Parse.bot-Zugangsdaten bleiben unverändert. Erneutes Zurücksetzen ist idempotent.
+- **Regression:** Python-Tests prüfen geänderte Produktnamen, Mengen, Einheiten und Packungsbeschriftungen, unveränderte Produkte mit neuem Aktionspreis, Legacy-Auswahlen und isoliertes Zurücksetzen. Ein Node-Test prüft das Anzeigen/Auslösen des Rücksetzbuttons samt Fehlermeldung und die bestehenden Angebots- und Produkttabs.
+
+**Abnahme:** Nur auf dem Feature-Branch zur PR-Prüfung. Keine automatische Installation in Home Assistant, kein Merge nach main ohne separate Freigabe. Nach gesonderter Installationsfreigabe Version 0.5.0 und die bestehende Kartenressource vor dem Einspielen von 0.5.1/1.10.1 sichern.

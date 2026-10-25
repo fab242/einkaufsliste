@@ -11,7 +11,7 @@ from .product_catalog import DEFAULT_CATALOG, normalize
 from .shopping_planner import choose_markets
 from .open_prices import valid_ean
 from .product_picker import (selection_key, catalog_search, validate_selection,
-                             validate_catalog_selection, MARKET_LABELS)
+                             validate_catalog_selection, clear_selection, MARKET_LABELS)
 
 SERVICE_MARKETS = "set_markets"
 SERVICE_VARIANT = "choose_variant"
@@ -20,6 +20,7 @@ SERVICE_KAUFLAND = "link_kaufland_offer"
 SERVICE_KAUFLAND_UNLINK = "unlink_kaufland_offer"
 SERVICE_PRODUCT_SEARCH = "search_products"
 SERVICE_PRODUCT_CHOICE = "choose_product"
+SERVICE_PRODUCT_CLEAR = "clear_product_choice"
 
 
 class PreferenceStore:
@@ -161,6 +162,18 @@ async def _async_choose_product(call: ServiceCall):
     await coordinator.async_request_refresh()
 
 
+async def _async_clear_product(call: ServiceCall):
+    coordinator = _find_entry(call.hass, call.data["entry_id"])
+    try:
+        choices = coordinator.store.data.setdefault("item_selections", {})
+        changed = clear_selection(choices, call.data["product"])
+    except ValueError as err:
+        raise vol.Invalid(str(err)) from err
+    if changed:
+        await coordinator.store.async_save()
+        await coordinator.async_request_refresh()
+
+
 async def async_setup_entry(hass, entry):
     storage = Store(hass, 1, DOMAIN + "_" + entry.entry_id)
     store = PreferenceStore(storage, await storage.async_load() or {"choices": {}})
@@ -228,6 +241,12 @@ async def async_setup_entry(hass, entry):
                 vol.Optional("article_no", default=""): str,
                 vol.Optional("product_code", default=""): str,
             }))
+        hass.services.async_register(
+            DOMAIN, SERVICE_PRODUCT_CLEAR, _async_clear_product,
+            schema=vol.Schema({
+                vol.Required("entry_id"): str,
+                vol.Required("product"): vol.All(str, vol.Length(min=1, max=160)),
+            }))
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
@@ -249,4 +268,5 @@ async def async_unload_entry(hass, entry):
             hass.services.async_remove(DOMAIN, SERVICE_KAUFLAND_UNLINK)
             hass.services.async_remove(DOMAIN, SERVICE_PRODUCT_SEARCH)
             hass.services.async_remove(DOMAIN, SERVICE_PRODUCT_CHOICE)
+            hass.services.async_remove(DOMAIN, SERVICE_PRODUCT_CLEAR)
     return unloaded

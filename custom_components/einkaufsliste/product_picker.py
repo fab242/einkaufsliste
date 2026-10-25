@@ -64,8 +64,40 @@ def validate_selection(name, market, article_no, promotions, *, current_market):
     matches = [p for p in promotions if p.article_no == article_no]
     if len(matches) != 1:
         raise ValueError("Artikelnummer nicht eindeutig in aktuellen Angeboten")
-    return {"market": market, "article_no": article_no,
-            "article_name": matches[0].article_name}
+    promotion = matches[0]
+    # Pin the *identity* of the article selected by the shopper.
+    # A later reuse of the same store number for another size/product
+    # must never inherit this confirmation automatically.
+    return {
+        "market": market, "article_no": article_no,
+        "article_name": promotion.article_name,
+        "quantity": str(promotion.quantity),
+        "unit": promotion.unit,
+        "price_label": promotion.price_label,
+    }
+
+
+def selection_matches_promotion(selection, promotion):
+    """Ensure an exact previously selected product identity still matches.
+
+    Legacy 0.4.0 selections have only article_name. Keep them persisted
+    but require explicit re-selection before displaying another price.
+    """
+    return (
+        isinstance(selection, dict)
+        and selection.get("article_name") == promotion.article_name
+        and selection.get("quantity") == str(promotion.quantity)
+        and selection.get("unit") == promotion.unit
+        and selection.get("price_label") == promotion.price_label
+    )
+
+
+def clear_selection(choices, name):
+    """Remove one remembered per-item choice without touching other names."""
+    key = selection_key(name)
+    if not key:
+        raise ValueError("Produktname fehlt")
+    return choices.pop(key, None) is not None
 
 
 def selected_price(selection, promotions, *, checked_at, now):
@@ -83,6 +115,8 @@ def selected_price(selection, promotions, *, checked_at, now):
     if len(matches) != 1:
         return None
     p = matches[0]
+    if not selection_matches_promotion(selection, p):
+        return None
     if not p.valid_from <= now.date() <= p.valid_to:
         return None
     return {

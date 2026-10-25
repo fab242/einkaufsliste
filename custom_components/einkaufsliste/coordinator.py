@@ -16,7 +16,8 @@ from .price_feed import parse_offers
 from .product_catalog import DEFAULT_CATALOG, normalize
 from .shopping_planner import choose_offer
 from .shopping_planner import choose_markets
-from .product_picker import selection_key, selected_price
+from .product_picker import (selection_key, selected_price,
+                             selection_matches_promotion)
 from .off_catalog import CatalogSearch
 from .open_prices import valid_ean
 from .open_prices import fetch_open_prices
@@ -311,6 +312,15 @@ class EinkaufslisteCoordinator(DataUpdateCoordinator):
                             if picked_market not in selected_markets:
                                 confirmed = None
                             reason = "selected_offer_unavailable"
+                            if not confirmed and selected.get("article_no"):
+                                matches = [
+                                    promotion for promotion in self.kaufland_promotions
+                                    if promotion.article_no == selected["article_no"]
+                                ]
+                                if (len(matches) == 1 and
+                                        not selection_matches_promotion(
+                                            selected, matches[0])):
+                                    reason = "selected_article_changed"
                         if confirmed:
                             line = {**line, **confirmed}
                         else:
