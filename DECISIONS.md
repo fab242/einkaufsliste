@@ -21,3 +21,8 @@
 - 2026-10-25: Parse.bot `GET get_offers_by_store` als Drittanbieterquelle für **Aktionsangebote** von `DE5233` anbinden. Der persönliche API-Schlüssel bleibt ausschließlich in Home Assistant; keine sensiblen Daten in GitHub, Logs oder Sensoren.
 - 2026-10-25: Angebote nur mit gültigem Datum, Preis und messbarer Menge; Verknüpfung ausschließlich nach manueller Auswahl einer konkreten Kaufland-`kl_nr` zu einer internen Produktvariante. Kein automatischer Händler-Textabgleich als Preisnachweis.
 - 2026-10-25: Erfolgreiche API-Aufrufe während der HA-Laufzeit 24h cachen, Fehlversuche frühestens stündlich wiederholen; Neustart kann weitere API-Kosten verursachen. Bestehende To-do-Checkboxen unverändert lassen.
+
+
+- 2026-10-25: `todo.wocheneinkauf` ist die aktuelle Einkaufsliste; `todo.einkauf_favoriten` ist der unveränderte Favoritenspeicher. Die Preisintegration erhält ein änderbares `todo_entity`-Optionsfeld, damit der lokale Parse.bot-Key beim Wechsel erhalten bleibt.
+- 2026-10-25: Markt und konkrete Händler-Artikelnummer werden **pro normalisiertem Listennamen** gespeichert, auch für freie Suchartikel. Nur explizit ausgewählte, noch gültige und eindeutig identifizierte Kaufland-Filialaktionen dürfen Preise anzeigen. Händler ohne angebundene Quelle speichern zunächst nur die Präferenz. Suche erfolgt nur im bereits bezahlten Cache (keine zusätzlichen API-Credits je Tastendruck).
+- 2026-10-25: Vorhandene Einkauf-Flex-Karte wird aus HA als private, versionierte JS-Quelldatei in das Ziel-Repository übernommen; bestehende Einkaufstätigkeiten und eigene Favoriten bleiben bei Aktualisierung erhalten.
