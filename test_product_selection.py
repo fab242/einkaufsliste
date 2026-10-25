@@ -56,6 +56,19 @@ class SelectionTests(unittest.TestCase):
         self.assertNotIn("price_eur", missing)
         self.assertEqual(missing["selected_article_no"], "01192993")
 
+    def test_saved_article_invalidated_if_pack_or_name_changes(self):
+        lib, _ = get_modules()
+        egg = eggs()
+        remembered = lib.validate_selection("kaufland", egg.article_no, [egg])
+        changed = replace(egg, article_name="Anderer Artikel")
+        current = lib.selected_price_line(remembered, [changed])
+        self.assertEqual(current["status"], "no_price")
+        self.assertEqual(current["price_reason"], "selected_article_changed")
+        self.assertNotIn("price_eur", current)
+        changed_pack = replace(egg, quantity=Decimal(6))
+        self.assertEqual(
+            lib.selected_price_line(remembered, [changed_pack])["status"], "no_price")
+
     def test_market_switch_does_not_invent_prices(self):
         lib, _ = get_modules()
         dm = lib.validate_selection("dm", "", [])
