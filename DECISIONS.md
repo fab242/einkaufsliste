@@ -26,3 +26,8 @@
 - 2026-10-25: `todo.wocheneinkauf` ist die aktuelle Einkaufsliste; `todo.einkauf_favoriten` ist der unveränderte Favoritenspeicher. Die Preisintegration erhält ein änderbares `todo_entity`-Optionsfeld, damit der lokale Parse.bot-Key beim Wechsel erhalten bleibt.
 - 2026-10-25: Markt und konkrete Händler-Artikelnummer werden **pro normalisiertem Listennamen** gespeichert, auch für freie Suchartikel. Nur explizit ausgewählte, noch gültige und eindeutig identifizierte Kaufland-Filialaktionen dürfen Preise anzeigen. Händler ohne angebundene Quelle speichern zunächst nur die Präferenz. Suche erfolgt nur im bereits bezahlten Cache (keine zusätzlichen API-Credits je Tastendruck).
 - 2026-10-25: Vorhandene Einkauf-Flex-Karte wird aus HA als private, versionierte JS-Quelldatei in das Ziel-Repository übernommen; bestehende Einkaufstätigkeiten und eigene Favoriten bleiben bei Aktualisierung erhalten.
+
+
+- 2026-10-25: Freie Produktauswahl via Open Food Facts ist **kein** Kaufland-Vollsortiment; Name/Marke/Menge/EAN werden nur nach expliziter Auswahl je Einkaufsname lokal gespeichert. Keine automatische Ähnlichkeitszuordnung.
+- 2026-10-25: Open Prices ausschließlich nach manuell bestätigter EAN; deutsche, aktuelle und belegte Händlerketten-Beobachtungen tragen ein Warnlabel, auch wenn sie zur Marke Kaufland passen. Individuelle Filialverfügbarkeit und Kassentagespreis werden nicht behauptet.
+- 2026-10-25: Nur aktive Suche sendet Suchbegriff an OFF; Rate-Limit sieben Sekunden je Integration, sechs Stunden Cache mit begrenzter Paginierung. Anbieter-ODbL und bestehende separate Parse.bot-Quelle beachten.
