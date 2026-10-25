@@ -214,6 +214,7 @@ async def async_setup_entry(hass, entry):
                 vol.Required("entry_id"): str,
                 vol.Required("query"): vol.All(str, vol.Length(max=160)),
                 vol.Required("market"): vol.In(tuple(MARKET_LABELS)),
+                vol.Optional("source", default="offers"): vol.In(("catalog", "offers")),
             }), supports_response=SupportsResponse.ONLY)
         hass.services.async_register(
             DOMAIN, SERVICE_PRODUCT_CHOICE, _async_choose_product,
