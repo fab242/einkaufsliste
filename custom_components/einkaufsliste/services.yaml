@@ -93,3 +93,58 @@ unlink_kaufland_offer:
       required: true
       selector:
         text: {}
+
+search_products:
+  name: Gespeicherte Angebote durchsuchen
+  description: Nur aktuelle, gecachte Händlerangebote. Bei Kaufland kein zusätzlicher API-Aufruf.
+  fields:
+    entry_id:
+      name: Konfigurationseintrag
+      required: true
+      selector:
+        text: {}
+    query:
+      name: Produktname oder Marke
+      required: true
+      selector:
+        text: {}
+    market:
+      name: Händler
+      required: true
+      selector:
+        select:
+          options:
+            - kaufland
+            - dm
+            - aldi
+            - nahkauf
+
+choose_product:
+  name: Einkaufsprodukt und Markt speichern
+  description: Merkt die manuell bestätigte Filialaktion und den bevorzugten Markt zum Einkaufsnamen.
+  fields:
+    entry_id:
+      name: Konfigurationseintrag
+      required: true
+      selector:
+        text: {}
+    product:
+      name: Name auf der Einkaufsliste
+      required: true
+      selector:
+        text: {}
+    market:
+      name: Markt
+      required: true
+      selector:
+        select:
+          options:
+            - kaufland
+            - dm
+            - aldi
+            - nahkauf
+    article_no:
+      name: Bestätigte Kaufland-Artikelnummer
+      required: false
+      selector:
+        text: {}

@@ -49,3 +49,14 @@
 - [ ] Nach Merge aktualisierte HA-Integration und Kachel installieren (separate Freigabe), vorhandene `todo.einkauf_favoriten` erhalten.
 - [ ] Persönlichen Key nur lokal in HA-Optionen setzen, `DE5233` kontrollieren, Live-Preise und Produktvariantenzuordnung in HA testen.
 - [ ] Nutzungsbedingungen, API-Kontingente und mögliche laufende Kosten beurteilen; eventuelle zusätzliche reguläre Preisquelle getrennt erschließen.
+
+
+## Integration Preis- und Marktauswahl (2026-10-25)
+
+- [x] Ursache leerer Preisübersicht gefunden: `todo.einkauf_favoriten` statt `todo.wocheneinkauf`.
+- [x] Branch mit wiederverwendbarer lokaler Artikel-/Marktpräferenz, Kaufland-Cache-Suche, freier Namenszuordnung und vorhandener Flex-Karte 1.9.0.
+- [ ] CI (Python + Node) prüfen, Fehler beheben, PR zur Abnahme bereitstellen.
+- [ ] Merge nach `main` nur nach separater ausdrücklicher Freigabe.
+- [ ] Nach Merge und separater HA-Freigabe Backend 0.4.0 + Einkauf-Flex-Karte 1.9.0 installieren; `todo_entity` auf `todo.wocheneinkauf` umstellen; bestehende HA-Favoriten und API-Schlüssel erhalten.
+- [ ] Eier/Wasser live testen, manuelle Auswahl/Änderung, Wiederverwendung beim erneuten Hinzufügen, Filialangebote und Ablauf prüfen.
+- [ ] Später dm und weitere Märkte mit eigenen verifizierten Anbietern integrieren, ohne Fantasiepreise und ohne globale Quellenverwechslungen.

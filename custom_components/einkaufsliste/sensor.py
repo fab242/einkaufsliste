@@ -4,6 +4,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import (
     CONF_FEED, CONF_PARSEBOT_KEY, CONF_KAUFLAND_STORE, DEFAULT_KAUFLAND_STORE,
+    CONF_TODO,
 )
 
 
@@ -28,7 +29,8 @@ class EinkaufslistePricesSensor(CoordinatorEntity, SensorEntity):
         data = self.coordinator.data or []
         return {
             "markets": list(self.coordinator.markets()),
-            "todo_entity": self.coordinator.entry.data["todo_entity"],
+            "todo_entity": self.coordinator.entry.options.get(
+                CONF_TODO, self.coordinator.entry.data[CONF_TODO]),
             "entry_id": self.coordinator.entry.entry_id,
             "items": data,
             "kaufland_store_id": self.coordinator.entry.options.get(

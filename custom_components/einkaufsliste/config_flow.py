@@ -22,6 +22,10 @@ def _schema(defaults: dict, include_todo: bool) -> vol.Schema:
         fields[vol.Required(CONF_TODO)] = selector.EntitySelector(
             selector.EntitySelectorConfig(domain="todo")
         )
+    if not include_todo:
+        fields[vol.Required(CONF_TODO, default=defaults.get(
+            CONF_TODO, "todo.wocheneinkauf"))] = selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="todo"))
     fields[vol.Required(CONF_MARKETS, default=",".join(defaults.get(CONF_MARKETS, DEFAULT_MARKETS)))] = str
     fields[vol.Optional(CONF_FEED, default=defaults.get(CONF_FEED, ""))] = str
     if not include_todo:
@@ -36,7 +40,7 @@ def _schema(defaults: dict, include_todo: bool) -> vol.Schema:
 def _validate(data: dict, include_todo: bool) -> tuple[dict, dict]:
     errors = {}
     values = dict(data)
-    if include_todo and (not isinstance(values.get(CONF_TODO), str)
+    if (not isinstance(values.get(CONF_TODO), str)
                          or not values[CONF_TODO].startswith("todo.")):
         errors[CONF_TODO] = "invalid_todo"
     try:

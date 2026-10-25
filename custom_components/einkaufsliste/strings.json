@@ -25,7 +25,8 @@
           "markets": "Märkte (maximal zwei)",
           "offer_feed_url": "HTTPS-Preisfeed (optional)",
           "kaufland_store_id": "Kaufland-Filial-ID (Erfurt T.E.C.: DE5233)",
-          "parsebot_key": "Parse.bot API-Schlüssel (optional; leer lassen zum Beibehalten)"
+          "parsebot_key": "Parse.bot API-Schlüssel (optional; leer lassen zum Beibehalten)",
+          "todo_entity": "Aktuelle Einkaufsliste (z. B. Wocheneinkauf)"
         }
       }
     },

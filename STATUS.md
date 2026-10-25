@@ -45,3 +45,11 @@
 - Nutzer hat Parse.bot-Angebotsabfrage für **DE5233 Erfurt T.E.C.** erfolgreich ausgeführt (711 Produktdatensätze, Aktionszeitraum mit Datumsfeldern). Keine Zugangsdaten erhalten oder nach GitHub übertragen.
 - Branch `feature/kaufland-parsebot-promotions`: Parse.bot-Adapter für Filialaktionen, HA-Optionsfelder, 24h-Abfragecache, strikt datumsgebundene Angebote, nur manuell bestätigte Produkt-/Artikelnummer-Zuordnung und Kennzeichnung in bestehender Karte.
 - Noch offen: CI-Abnahme, separater Merge, HA-Installation mit lokalem API-Key und Live-Test der Automatik. **Keine Aussage zu regulären Kassenpreisen.**
+
+
+## Einkauf-Flex mit artikelgenauer Marktwahl – 2026-10-25
+
+- Read-only geprüft: reale Einkaufsartikel „Eier“ und „Wasser“ liegen in `todo.wocheneinkauf` (2 offen), während der Preisübersichtssensor der bisherigen Integration `todo.einkauf_favoriten` (0 offen) liest. Dies ist die Ursache für die leere Preiskachel.
+- Neue Version 0.4.0 auf Branch `feature/product-market-picker`: konfigurierbare Todo-Datenquelle, persistent gespeicherte Händler- und Artikelwahl pro normalisiertem Einkaufsnamen, servicegestützte Suche im vorhandenen Kaufland-Angebotscache, Preisgültigkeitsprüfung, versionierte bestehende Einkauf-Flex-Karte 1.9.0 mit kleinem Auswahlbutton und Dialog.
+- Die originale Flex-Karte wird nur in das private Projekt-Repository übernommen; die derzeit aktive HA-Karte und vorhandene Favoriten, Mengen, Kategorien, Symbole, To-do-Elemente werden **nicht** verändert.
+- Kein Merge nach main und keine HA-Installation ohne gesonderte Freigabe.

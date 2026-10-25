@@ -16,6 +16,7 @@ from .price_feed import parse_offers
 from .product_catalog import DEFAULT_CATALOG, normalize
 from .shopping_planner import choose_offer
 from .shopping_planner import choose_markets
+from .product_picker import selection_key, selected_price
 from .open_prices import fetch_open_prices
 from .dm_mcp import fetch_dm_mcp
 from .kaufland_parsebot import (
@@ -120,7 +121,7 @@ class EinkaufslisteCoordinator(DataUpdateCoordinator):
         return matches
 
     async def _async_update_data(self):
-        entity = self.entry.data[CONF_TODO]
+        entity = self.entry.options.get(CONF_TODO, self.entry.data[CONF_TODO])
         if self.hass.states.get(entity) is None:
             raise UpdateFailed(
                 f"Einkaufsliste '{entity}' ist in Home Assistant nicht vorhanden. "
@@ -241,6 +242,31 @@ class EinkaufslisteCoordinator(DataUpdateCoordinator):
                         )
                 elif line["status"] == "unknown":
                     line["price_reason"] = "unknown_product"
+                # A saved per-shopping-name market/product takes precedence.
+                # This is the only path allowing arbitrary user-entered names
+                # (such as brand-specific products) without a catalogue alias.
+                selected = self.store.data.get("item_selections", {}).get(
+                    selection_key(name))
+                if isinstance(selected, dict):
+                    picked_market = selected.get("market")
+                    if picked_market in {"kaufland", "dm", "aldi", "nahkauf"}:
+                        local_now = datetime.now(
+                            ZoneInfo(self.hass.config.time_zone))
+                        confirmed = selected_price(
+                            selected, self.kaufland_promotions,
+                            checked_at=self.kaufland_last_checked,
+                            now=local_now)
+                        if confirmed and picked_market in selected_markets:
+                            line = {**line, **confirmed}
+                        else:
+                            line = {
+                                "status": "no_price",
+                                "price_reason": "selected_offer_unavailable",
+                                "article_name": selected.get("article_name", ""),
+                            }
+                        line["selected_market"] = picked_market
+                        line["selected_article_no"] = selected.get("article_no", "")
+                        line["selected_article_name"] = selected.get("article_name", "")
                 result.append({"name": name, **line})
             return result
         except Exception as err:
