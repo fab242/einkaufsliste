@@ -21,3 +21,9 @@
 - 2026-10-25: Parse.bot `GET get_offers_by_store` als Drittanbieterquelle für **Aktionsangebote** von `DE5233` anbinden. Der persönliche API-Schlüssel bleibt ausschließlich in Home Assistant; keine sensiblen Daten in GitHub, Logs oder Sensoren.
 - 2026-10-25: Angebote nur mit gültigem Datum, Preis und messbarer Menge; Verknüpfung ausschließlich nach manueller Auswahl einer konkreten Kaufland-`kl_nr` zu einer internen Produktvariante. Kein automatischer Händler-Textabgleich als Preisnachweis.
 - 2026-10-25: Erfolgreiche API-Aufrufe während der HA-Laufzeit 24h cachen, Fehlversuche frühestens stündlich wiederholen; Neustart kann weitere API-Kosten verursachen. Bestehende To-do-Checkboxen unverändert lassen.
+
+
+- 2026-10-25: Die Produktpreisauswahl wird in die bestehende Einkauf-Flex-Bedienung integriert, ohne die ursprüngliche Karte zu überschreiben: neues benanntes Element `einkauf-flex-price-card` als sichere Upgrade- und Rückfalloption.
+- 2026-10-25: **Aktive** Einkaufslisten-Entität ist `todo.wocheneinkauf`, Favoriten-Entität `todo.einkauf_favoriten`. Der Backend-Preisvergleich muss dieselbe aktive Liste lesen, damit alle Einkaufswege (Favoriten und freie Suche) erscheinen.
+- 2026-10-25: Die explizite Markt-/Artikelentscheidung wird nach normalisiertem Einkaufsnamen lokal in HA gespeichert. Ändert sich ein Artikelname, die Packung oder seine Gültigkeit, bleibt die Entscheidung ohne Preis bestehen statt auf eine möglicherweise falsche Alternative zu wechseln.
+- 2026-10-25: Jeder Händler bekommt später eine eigene geprüfte Suchquelle. Bis dahin können dm/Aldi/nahkauf zwar gewählt, aber nicht mit erfundenen Preisen bestückt werden. Kaufland-Dialogsuche verursacht keine zusätzlichen kostenpflichtigen Parse.bot-Aufrufe.
