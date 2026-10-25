@@ -1,6 +1,7 @@
 """Offline contract tests for manual per-item product and market selection."""
 import importlib
 import unittest
+from dataclasses import replace
 from datetime import date, datetime, timezone, timedelta
 from decimal import Decimal
 from test_ha_price_feed import import_pure_module
@@ -37,6 +38,9 @@ class ProductPickerTests(unittest.TestCase):
         selected = mod.validate_selection(
             "Eier", "kaufland", "01192993", [sample()], current_market="kaufland")
         self.assertEqual(selected["article_no"], "01192993")
+        self.assertEqual(selected["quantity"], "10")
+        self.assertEqual(selected["unit"], "stück")
+        self.assertEqual(selected["price_label"], "je 10-St.-Packg.")
         self.assertEqual(mod.selection_key(" EIER "), mod.selection_key("Eier"))
         deal = mod.selected_price(selected, [sample()], checked_at=NOW, now=NOW)
         self.assertEqual(deal["price_eur"], "3.39")
@@ -71,7 +75,9 @@ class ProductPickerTests(unittest.TestCase):
 
     def test_expiration_and_freshness(self):
         mod = picker()
-        chosen = {"market": "kaufland", "article_no": "01192993"}
+        chosen = mod.validate_selection(
+            "Eier", "kaufland", "01192993", [sample()],
+            current_market="kaufland")
         self.assertIsNone(mod.selected_price(chosen, [sample()],
                             checked_at=NOW - timedelta(hours=25), now=NOW))
         self.assertIsNone(mod.selected_price(chosen, [sample()],
@@ -79,6 +85,55 @@ class ProductPickerTests(unittest.TestCase):
         self.assertIsNone(mod.selected_price(chosen, [], checked_at=NOW, now=NOW))
         self.assertIsNone(mod.selected_price(chosen, [sample(), sample()],
                                             checked_at=NOW, now=NOW))
+
+    def test_reused_article_number_cannot_inherit_old_price(self):
+        mod = picker()
+        original = sample()
+        selected = mod.validate_selection(
+            "Eier", "kaufland", original.article_no, [original],
+            current_market="kaufland")
+        for changed in (
+            replace(original, article_name="Anderes Produkt"),
+            replace(original, quantity=Decimal("6")),
+            replace(original, unit="g"),
+            replace(original, price_label="je 6-St.-Packg."),
+        ):
+            with self.subTest(changed=changed):
+                self.assertFalse(mod.selection_matches_promotion(selected, changed))
+                self.assertIsNone(mod.selected_price(
+                    selected, [changed], checked_at=NOW, now=NOW))
+        # A new verified price for the SAME confirmed packaging may still
+        # be displayed as an action price while fresh and valid.
+        repriced = replace(original, price_eur=Decimal("2.99"))
+        self.assertEqual(mod.selected_price(
+            selected, [repriced], checked_at=NOW, now=NOW)["price_eur"], "2.99")
+
+    def test_legacy_choice_requires_reconfirmation_without_data_loss(self):
+        mod = picker()
+        older_choice = {
+            "market": "kaufland", "article_no": "01192993",
+            "article_name": sample().article_name,
+        }
+        self.assertIsNone(mod.selected_price(
+            older_choice, [sample()], checked_at=NOW, now=NOW))
+        self.assertEqual(older_choice["article_no"], "01192993")
+        # OFF EAN choices remain separate and have no Kaufland article price.
+        ean_choice = {"market": "kaufland", "product_code": "4006381333931"}
+        self.assertIsNone(mod.selected_price(
+            ean_choice, [sample()], checked_at=NOW, now=NOW))
+
+    def test_reset_only_named_selection(self):
+        mod = picker()
+        choices = {
+            mod.selection_key(" Eier "): {"market": "kaufland", "article_no": "01192993"},
+            mod.selection_key("Wasser"): {"market": "dm", "product_code": "4006381333931"},
+        }
+        self.assertTrue(mod.clear_selection(choices, "EIER"))
+        self.assertEqual(list(choices), ["wasser"])
+        self.assertFalse(mod.clear_selection(choices, "Eier"))
+        self.assertIn("wasser", choices)
+        with self.assertRaises(ValueError):
+            mod.clear_selection(choices, "   ")
 
 
 if __name__ == "__main__":
