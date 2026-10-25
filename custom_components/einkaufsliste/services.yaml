@@ -93,3 +93,66 @@ unlink_kaufland_offer:
       required: true
       selector:
         text: {}
+
+
+search_product_offers:
+  name: Filialangebote suchen
+  description: Sucht nur in den bereits zwischengespeicherten gültigen Händlerangeboten. Löst keine zusätzlichen API-Anfragen aus.
+  fields:
+    entry_id:
+      name: Preisvergleichs-Eintrag
+      required: true
+      selector:
+        text: {}
+    market:
+      name: Händler
+      required: true
+      selector:
+        select:
+          options: ["kaufland", "dm", "aldi", "nahkauf"]
+    query:
+      name: Suchbegriff
+      required: false
+      selector:
+        text: {}
+
+set_product_choice:
+  name: Händler und Produkt merken
+  description: Merkt je Einkaufsartikel einen Händler sowie optional eine ausdrücklich ausgewählte, aktuell gültige Kaufland-Artikelnummer.
+  fields:
+    entry_id:
+      name: Preisvergleichs-Eintrag
+      required: true
+      selector:
+        text: {}
+    product:
+      name: Einkaufsartikel
+      required: true
+      selector:
+        text: {}
+    market:
+      name: Händler
+      required: true
+      selector:
+        select:
+          options: ["kaufland", "dm", "aldi", "nahkauf"]
+    article_no:
+      name: Kaufland-Artikelnummer (nur bei konkreter Kaufland-Auswahl)
+      required: false
+      selector:
+        text: {}
+
+clear_product_choice:
+  name: Gespeicherte Produktauswahl zurücksetzen
+  description: Entfernt die persönliche Zuordnung von Händler und Artikel für einen Einkaufsbegriff.
+  fields:
+    entry_id:
+      name: Preisvergleichs-Eintrag
+      required: true
+      selector:
+        text: {}
+    product:
+      name: Einkaufsartikel
+      required: true
+      selector:
+        text: {}
