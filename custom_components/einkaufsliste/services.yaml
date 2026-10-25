@@ -163,3 +163,18 @@ choose_product:
       required: false
       selector:
         text: {}
+
+clear_product_choice:
+  name: Gespeicherte Produktauswahl zurücksetzen
+  description: Entfernt nur die persönliche Produkt- und Marktzuordnung zu einem Einkaufseintrag. Die Todo-Liste und Favoriten bleiben erhalten.
+  fields:
+    entry_id:
+      name: Konfigurationseintrag
+      required: true
+      selector:
+        text: {}
+    product:
+      name: Einkaufsartikelname
+      required: true
+      selector:
+        text: {}
