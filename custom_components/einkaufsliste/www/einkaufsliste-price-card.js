@@ -94,12 +94,61 @@ class EinkaufslistePriceCard extends HTMLElement {
       const val=document.createElement("strong");
       val.textContent=p?.status==="priced" ? Number(p.price_eur).toLocaleString("de-DE",{style:"currency",currency:"EUR"}) : "–";
       const details=document.createElement("small");
-      details.textContent=p?.status==="priced" ? (p.price_origin==="crowdsourced_observation" ? p.market+" · gemeldet" : p.price_origin==="dm_official_catalogue" ? "dm · online" : p.market) :
+      const promo = p?.price_origin==="parsebot_store_promotion";
+      const promoDate = /^\d{4}-\d{2}-\d{2}$/.test(p?.valid_to||"")
+        ? p.valid_to.slice(8,10)+"."+p.valid_to.slice(5,7)+"."
+        : "";
+      details.textContent=p?.status==="priced" ? (promo
+        ? "Kaufland · Aktion"+(promoDate?" bis "+promoDate:"")+" · Parse.bot"
+        : p.price_origin==="crowdsourced_observation" ? p.market+" · gemeldet"
+        : p.price_origin==="dm_official_catalogue" ? "dm · online" : p.market) :
         p?.status==="ambiguous" ? "Variante klären" :
-        p?.status==="no_price" ? (p?.price_reason==="no_confirmed_source" ? "EAN oder Preisfeed fehlt" : "Kein bestätigter Preis") :
+        p?.status==="no_price" ? (p?.price_reason==="no_confirmed_source" ? "EAN oder Preisfeed fehlt"
+          : p?.price_reason==="no_kaufland_link" ? "Kaufland-Produkt auswählen"
+          : "Kein bestätigter Preis") :
         p?.status==="incomparable" ? "Preise nicht vergleichbar" :
         p?.status==="unknown" ? "Produkt nicht erkannt" : "Preis unbekannt";
       info.append(val,details);
+      if (promo) {
+        const quantity=document.createElement("small");
+        quantity.textContent=p.price_unit_label||"";
+        info.append(quantity);
+      }
+      // A suggestion never assigns a price without an explicit selection.
+      if (p?.status==="no_price" && p.variant_id
+          && Array.isArray(p.kaufland_candidates)
+          && p.kaufland_candidates.length && sensor?.attributes?.entry_id) {
+        const offerSelect=document.createElement("select");
+        offerSelect.setAttribute("aria-label", "Kaufland-Angebot für "+item.summary);
+        const first=document.createElement("option");
+        first.value="";first.textContent="Kaufland-Angebot wählen";
+        offerSelect.append(first);
+        for (const offer of p.kaufland_candidates) {
+          const option=document.createElement("option");
+          option.value=offer.article_no;
+          option.textContent=offer.article_name+" · "+
+            Number(offer.price_eur).toLocaleString("de-DE",{
+              style:"currency",currency:"EUR"
+            })+" · "+offer.unit;
+          offerSelect.append(option);
+        }
+        offerSelect.addEventListener("change",async()=>{
+          if(!offerSelect.value)return;
+          offerSelect.disabled=true;
+          try {
+            await this._hass.callService("einkaufsliste","link_kaufland_offer",{
+              entry_id:sensor.attributes.entry_id,
+              variant_id:p.variant_id,article_no:offerSelect.value
+            });
+            this._lastTodo=0;
+            await this._refresh(true);
+          } catch(_error) {
+            details.textContent="Kaufland-Zuordnung fehlgeschlagen";
+            offerSelect.disabled=false;
+          }
+        });
+        info.append(offerSelect);
+      }
       if (p?.status==="ambiguous" && Array.isArray(p.candidate_labels) &&
           sensor?.attributes?.entry_id) {
         const selector=document.createElement("select");

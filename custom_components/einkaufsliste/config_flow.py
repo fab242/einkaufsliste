@@ -1,11 +1,13 @@
 """UI configuration of Einkaufsliste."""
-from urllib.parse import urlsplit
-
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.helpers import selector
 
-from .const import CONF_TODO, CONF_MARKETS, CONF_FEED, DEFAULT_MARKETS, DOMAIN
+from .const import (
+    CONF_TODO, CONF_MARKETS, CONF_FEED, DEFAULT_MARKETS, DOMAIN,
+    CONF_PARSEBOT_KEY, CONF_KAUFLAND_STORE, DEFAULT_KAUFLAND_STORE,
+)
+from .kaufland_parsebot import valid_store_id
 from .shopping_planner import choose_markets
 from .price_feed import validate_feed_url
 
@@ -22,6 +24,12 @@ def _schema(defaults: dict, include_todo: bool) -> vol.Schema:
         )
     fields[vol.Required(CONF_MARKETS, default=",".join(defaults.get(CONF_MARKETS, DEFAULT_MARKETS)))] = str
     fields[vol.Optional(CONF_FEED, default=defaults.get(CONF_FEED, ""))] = str
+    if not include_todo:
+        fields[vol.Required(CONF_KAUFLAND_STORE, default=defaults.get(
+            CONF_KAUFLAND_STORE, DEFAULT_KAUFLAND_STORE))] = str
+        # The saved key is never pre-filled into the form.
+        fields[vol.Optional(CONF_PARSEBOT_KEY)] = selector.TextSelector(
+            selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD))
     return vol.Schema(fields)
 
 
@@ -39,6 +47,17 @@ def _validate(data: dict, include_todo: bool) -> tuple[dict, dict]:
         values[CONF_FEED] = validate_feed_url(values.get(CONF_FEED, ""))
     except ValueError:
         errors[CONF_FEED] = "invalid_feed"
+    if not include_todo:
+        if not valid_store_id(values.get(CONF_KAUFLAND_STORE)):
+            errors[CONF_KAUFLAND_STORE] = "invalid_store"
+        secret = values.get(CONF_PARSEBOT_KEY)
+        if secret is not None:
+            if not isinstance(secret, str):
+                errors[CONF_PARSEBOT_KEY] = "invalid_key"
+            elif secret.strip():
+                values[CONF_PARSEBOT_KEY] = secret.strip()
+            else:
+                values.pop(CONF_PARSEBOT_KEY, None)
     return values, errors
 
 
@@ -69,6 +88,11 @@ class EinkaufslisteOptionsFlow(config_entries.OptionsFlow):
         if user_input is not None:
             values, errors = _validate(user_input, False)
             if not errors:
+                # Empty input preserves the existing secret; never echo it.
+                if CONF_PARSEBOT_KEY not in values:
+                    old_key = self.config_entry.options.get(CONF_PARSEBOT_KEY)
+                    if old_key:
+                        values[CONF_PARSEBOT_KEY] = old_key
                 return self.async_create_entry(title="", data=values)
             return self.async_show_form(step_id="init", data_schema=_schema(user_input, False),
                                         errors=errors)

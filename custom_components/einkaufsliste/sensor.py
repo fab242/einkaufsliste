@@ -2,7 +2,9 @@
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import CONF_FEED
+from .const import (
+    CONF_FEED, CONF_PARSEBOT_KEY, CONF_KAUFLAND_STORE, DEFAULT_KAUFLAND_STORE,
+)
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -29,6 +31,17 @@ class EinkaufslistePricesSensor(CoordinatorEntity, SensorEntity):
             "todo_entity": self.coordinator.entry.data["todo_entity"],
             "entry_id": self.coordinator.entry.entry_id,
             "items": data,
+            "kaufland_store_id": self.coordinator.entry.options.get(
+                CONF_KAUFLAND_STORE, DEFAULT_KAUFLAND_STORE),
+            "kaufland_api_configured": bool(
+                self.coordinator.entry.options.get(CONF_PARSEBOT_KEY)),
+            "kaufland_offer_count": len(self.coordinator.kaufland_promotions),
+            "kaufland_last_checked": (
+                self.coordinator.kaufland_last_checked.isoformat()
+                if self.coordinator.kaufland_last_checked else None),
+            "kaufland_fetch_error": self.coordinator.kaufland_fetch_error,
+            "kaufland_article_links_count": len(
+                self.coordinator.store.data.get("kaufland_offer_links", {})),
             "priced_count": sum(x["status"] == "priced" for x in data),
             "ambiguous_count": sum(x["status"] == "ambiguous" for x in data),
             "unknown_count": sum(x["status"] == "unknown" for x in data),

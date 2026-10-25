@@ -13,6 +13,8 @@ from .open_prices import valid_ean
 SERVICE_MARKETS = "set_markets"
 SERVICE_VARIANT = "choose_variant"
 SERVICE_BARCODE = "link_barcode"
+SERVICE_KAUFLAND = "link_kaufland_offer"
+SERVICE_KAUFLAND_UNLINK = "unlink_kaufland_offer"
 
 
 class PreferenceStore:
@@ -68,6 +70,34 @@ async def _async_link_barcode(call: ServiceCall):
     await coordinator.async_request_refresh()
 
 
+async def _async_link_kaufland_offer(call: ServiceCall):
+    coordinator = _find_entry(call.hass, call.data["entry_id"])
+    variant_id = call.data["variant_id"]
+    article_no = call.data["article_no"]
+    if variant_id not in {v.id for v in DEFAULT_CATALOG.variants}:
+        raise vol.Invalid("Unbekannte Produktvariante")
+    matches = [
+        promotion for promotion in coordinator.kaufland_promotions
+        if promotion.article_no == article_no
+    ]
+    if len(matches) != 1:
+        raise vol.Invalid("Artikelnummer nicht eindeutig in aktuellen Kaufland-Angeboten")
+    coordinator.store.data.setdefault("kaufland_offer_links", {})[
+        variant_id] = article_no
+    await coordinator.store.async_save()
+    await coordinator.async_request_refresh()
+
+
+async def _async_unlink_kaufland_offer(call: ServiceCall):
+    coordinator = _find_entry(call.hass, call.data["entry_id"])
+    if call.data["variant_id"] not in {v.id for v in DEFAULT_CATALOG.variants}:
+        raise vol.Invalid("Unbekannte Produktvariante")
+    coordinator.store.data.setdefault("kaufland_offer_links", {}).pop(
+        call.data["variant_id"], None)
+    await coordinator.store.async_save()
+    await coordinator.async_request_refresh()
+
+
 async def async_setup_entry(hass, entry):
     storage = Store(hass, 1, DOMAIN + "_" + entry.entry_id)
     store = PreferenceStore(storage, await storage.async_load() or {"choices": {}})
@@ -100,6 +130,22 @@ async def async_setup_entry(hass, entry):
                 vol.Required("barcode"): str,
             }),
         )
+    if not hass.services.has_service(DOMAIN, SERVICE_KAUFLAND):
+        hass.services.async_register(
+            DOMAIN, SERVICE_KAUFLAND, _async_link_kaufland_offer,
+            schema=vol.Schema({
+                vol.Required("entry_id"): str,
+                vol.Required("variant_id"): str,
+                vol.Required("article_no"): vol.Match(r"^[0-9]{4,12}$"),
+            }),
+        )
+        hass.services.async_register(
+            DOMAIN, SERVICE_KAUFLAND_UNLINK, _async_unlink_kaufland_offer,
+            schema=vol.Schema({
+                vol.Required("entry_id"): str,
+                vol.Required("variant_id"): str,
+            }),
+        )
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
@@ -117,4 +163,6 @@ async def async_unload_entry(hass, entry):
             hass.services.async_remove(DOMAIN, SERVICE_MARKETS)
             hass.services.async_remove(DOMAIN, SERVICE_VARIANT)
             hass.services.async_remove(DOMAIN, SERVICE_BARCODE)
+            hass.services.async_remove(DOMAIN, SERVICE_KAUFLAND)
+            hass.services.async_remove(DOMAIN, SERVICE_KAUFLAND_UNLINK)
     return unloaded

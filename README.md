@@ -62,3 +62,53 @@ Der neue `dm_mcp.py`-Adapter fragt den offiziellen dm-MCP-Server über das Tool 
 Die Preis-Karte bietet bei mehrdeutigen Begriffen ein Dropdown direkt am Artikel. Das Dropdown wird erst nutzbar, wenn die Backendintegration installiert ist und den passenden Preisübersichtssensor samt Variantenkandidaten bereitstellt. Entscheidungen werden per `einkaufsliste.choose_variant` lokal gespeichert. Die in Home Assistant angelegte separate Ansicht `/einkaufsliste-test/preise` verwendet weiterhin die bestehende Liste `todo.einkauf_favoriten` und bleibt auch ohne Backend als Preisplatzhalter nutzbar.
 
 Das offene **Datenproblem** bleibt: Ohne identifizierte Einzelartikel/EAN bzw. überprüfte Händlerfeeds keine verlässlichen Preise. Für Aldi, Kaufland und Nahkauf liefert Open Prices punktuelle belegte Beobachtungen, jedoch keine vollständigen tagesaktuellen Filialpreiskataloge. Preisquelle und Aktualität immer anzeigen; keine fehlenden Preise erfinden.
+
+
+## Kaufland Erfurt T.E.C.: Parse.bot-Filialaktionen (Integration 0.3.0)
+
+**Filiale:** Kaufland Erfurt-Daberstedt (T.E.C.), Hermsdorfer Straße 4, 99099 Erfurt, ID **DE5233**.
+
+Der Drittanbieter [Parse.bot Kaufland API](https://parse.bot/marketplace/d8526014-c2b3-4d59-914b-be4f815adab5/kaufland-de-api) stellt mit dem GET-Endpunkt
+`https://api.parse.bot/scraper/e55f8db6-78ff-4b7c-ab09-dcea5a2e8b37/get_offers_by_store?store_id=DE5233`
+strukturierte **Filialaktionsangebote** bereit. Dies sind keine bestätigten Kassenzettelpreise oder regulären Regalpreise. Eine eigenständig über Parse.bot getestete Antwort für DE5233 enthielt am 25.10.2026 **711** Angebotspositionen. Ein automatischer Abruf aus Home Assistant ist noch nicht live abgenommen.
+
+### Einrichten nach gesonderter Merge- und HA-Installationsfreigabe
+
+1. Integration und JS-Kartendatei aktualisieren; vor einer HA-Installation die bestehende Version sichern.
+2. Unter **Einstellungen → Geräte & Dienste → Einkaufsliste Preisvergleich → Konfigurieren** den Markt `kaufland` wählen; für `kaufland_store_id` `DE5233` eintragen.
+3. Im Passwortfeld `parsebot_key` den **persönlichen Parse.bot-API-Key** direkt in Home Assistant hinterlegen. Feld bei späteren Änderungen leer lassen, um den gespeicherten Schlüssel zu behalten. Niemals Schlüssel per Chat oder GitHub übertragen.
+4. Aktualisierten Preisübersichtssensor und Karte prüfen. Die Karte zeigt Vorschläge zu einzelnen Einkaufsartikeln, wenn eine eindeutige Produktvariante feststeht. **Erst nach manuellem Auswählen einer konkreten Kaufland-Artikelnummer** wird ein Aktionspreis angezeigt. Mehrdeutige Einkaufsbegriffe zuerst über die bereits vorhandene Variantenauswahl klären.
+
+Die Liste `todo.einkauf_favoriten` und die Checkboxen bleiben erhalten. Die Automatik ändert keine Einkaufslisteneinträge.
+
+### Vollständiges Beispiel für manuelle Zuordnung
+
+Falls die Kartenauswahl nicht genutzt wird, kann eine **zuvor überprüfte** Artikelnummer über **Entwicklerwerkzeuge → Aktionen** zugeordnet werden. Die `entry_id` stammt aus dem HA-Preisübersichtssensor, dessen Attribut `entry_id` angezeigt wird.
+
+```yaml
+action: einkaufsliste.link_kaufland_offer
+data:
+  entry_id: "DEINE_TATSAECHLICHE_KONFIGURATIONS_ID"
+  variant_id: "eggs.ten"
+  article_no: "01192993"
+```
+
+Beispiel: `01192993` war am 25.10.2026 die vom Nutzer abgerufene Kaufland-`kl_nr` für zehn Freilandeier Größe L. Das ist nur eine **konkret zu bestätigende Zuordnung**, keine universelle Eier-Auswahl.
+
+Zuordnung entfernen:
+
+```yaml
+action: einkaufsliste.unlink_kaufland_offer
+data:
+  entry_id: "DEINE_TATSAECHLICHE_KONFIGURATIONS_ID"
+  variant_id: "eggs.ten"
+```
+
+### Verlässlichkeit, Ausgaben und Datenschutz
+
+- Der Key wird ausschließlich als Home-Assistant-Konfigurationseintrag gespeichert, nicht in Sensor-Attributen, Lovelace, GitHub oder Protokollen ausgegeben. Die HA-Konfigurationsspeicherung ist **nicht als verschlüsselt garantiert** zu betrachten; sichere Zugriffsrechte und HA-Backups.
+- Nur bei Markt `kaufland` und hinterlegtem Schlüssel wird der Drittanbieter aufgerufen. Erfolgreiche Abfragen werden während des laufenden HA-Prozesses für maximal 24 Stunden gecacht; bei Fehlern wird höchstens stündlich neu versucht. **Nach HA-Neustart kann sofort ein weiterer kostenpflichtiger API-Abruf erfolgen.**
+- Vor/nach Ablauf des vom API-Produkt gelieferten `valid_from`/`valid_to` wird es nicht angezeigt; Produkte ohne eindeutige Einheiten, Preis oder Artikelnummer werden ignoriert. Ein Artikel muss exakt einer manuell gespeicherten Variante zugeordnet sein; mehrdeutige Preise werden verworfen.
+- Nur Anzeigen: „Kaufland · Aktion bis … · Parse.bot“. Keine Filial-Verfügbarkeitsgarantie. Kein Verkaufspreis ohne verifizierte Zuordnung.
+- API-Limits, Preise, Nutzungserlaubnis und Drittanbieter-Ausfälle gesondert kontrollieren.
+- Sensor-Attribute zur Diagnose: `kaufland_store_id`, `kaufland_api_configured` (Boolean), `kaufland_offer_count`, `kaufland_last_checked`, `kaufland_fetch_error`, `kaufland_article_links_count`.

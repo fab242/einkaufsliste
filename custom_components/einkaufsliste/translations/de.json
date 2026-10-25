@@ -23,13 +23,17 @@
         "title": "Marktauswahl und Preisquelle",
         "data": {
           "markets": "Ein bis zwei Märkte",
-          "offer_feed_url": "HTTPS-Preisquelle (optional)"
+          "offer_feed_url": "HTTPS-Preisquelle (optional)",
+          "kaufland_store_id": "Kaufland-Filial-ID (Erfurt T.E.C.: DE5233)",
+          "parsebot_key": "Parse.bot API-Schlüssel (optional; leer lassen zum Beibehalten)"
         }
       }
     },
     "error": {
       "invalid_markets": "Ungültige Märkte",
-      "invalid_feed": "Nur HTTPS-URLs sind erlaubt"
+      "invalid_feed": "Nur HTTPS-URLs sind erlaubt",
+      "invalid_store": "Kaufland-Filial-ID muss DE gefolgt von Ziffern sein",
+      "invalid_key": "Ungültiger API-Schlüssel"
     }
   }
 }

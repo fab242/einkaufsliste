@@ -2,18 +2,26 @@
 import logging
 from datetime import datetime, timezone
 from datetime import timedelta
+from zoneinfo import ZoneInfo
 from urllib.parse import urlsplit
 
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import DOMAIN, CONF_TODO, CONF_MARKETS, CONF_FEED
+from .const import (
+    DOMAIN, CONF_TODO, CONF_MARKETS, CONF_FEED,
+    CONF_PARSEBOT_KEY, CONF_KAUFLAND_STORE, DEFAULT_KAUFLAND_STORE,
+)
 from .price_feed import parse_offers
 from .product_catalog import DEFAULT_CATALOG, normalize
 from .shopping_planner import choose_offer
 from .shopping_planner import choose_markets
 from .open_prices import fetch_open_prices
 from .dm_mcp import fetch_dm_mcp
+from .kaufland_parsebot import (
+    fetch_promotions, parse_promotions, linked_offers,
+    SOURCE_URL as KAUFLAND_SOURCE_URL,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -24,10 +32,92 @@ class EinkaufslisteCoordinator(DataUpdateCoordinator):
                          update_interval=timedelta(minutes=30), config_entry=entry)
         self.entry = entry
         self.store = store
+        self.kaufland_promotions = []
+        self.kaufland_last_checked = None
+        self.kaufland_fetch_error = False
+        self._kaufland_attempted_at = None
+        self._kaufland_payload = None
 
     def markets(self):
         return choose_markets(self.entry.options.get(
             CONF_MARKETS, self.entry.data[CONF_MARKETS]))
+
+    async def _get_kaufland_offers(self, session, selected_markets):
+        secret = self.entry.options.get(CONF_PARSEBOT_KEY, "")
+        store_id = self.entry.options.get(CONF_KAUFLAND_STORE, DEFAULT_KAUFLAND_STORE)
+        if "kaufland" not in selected_markets or not secret:
+            self.kaufland_promotions = []
+            self.kaufland_fetch_error = False
+            return [], {}
+
+        now = datetime.now(timezone.utc)
+        needs_update = (
+            self.kaufland_last_checked is None
+            or now - self.kaufland_last_checked >= timedelta(hours=24)
+        )
+        can_retry = (
+            self._kaufland_attempted_at is None
+            or now - self._kaufland_attempted_at >= timedelta(hours=1)
+        )
+        if needs_update and can_retry:
+            self._kaufland_attempted_at = now
+            try:
+                payload = await fetch_promotions(session, secret, store_id)
+                # Do not mark a call successful until the store data is valid.
+                parse_promotions(
+                    payload, store_id,
+                    today=now.astimezone(ZoneInfo(self.hass.config.time_zone)).date(),
+                )
+                self._kaufland_payload = payload
+                self.kaufland_last_checked = now
+                self.kaufland_fetch_error = False
+            except Exception:
+                # Never print exception text: HTTP exceptions can contain URLs.
+                self.kaufland_fetch_error = True
+                _LOGGER.warning("Kaufland Parse.bot-Abfrage fehlgeschlagen")
+
+        fresh = (
+            self.kaufland_last_checked is not None
+            and now - self.kaufland_last_checked < timedelta(hours=24)
+        )
+        if not fresh or self._kaufland_payload is None:
+            self.kaufland_promotions = []
+            return [], {}
+
+        try:
+            self.kaufland_promotions = parse_promotions(
+                self._kaufland_payload, store_id,
+                today=now.astimezone(ZoneInfo(self.hass.config.time_zone)).date(),
+            )
+        except ValueError:
+            self.kaufland_promotions = []
+            self.kaufland_fetch_error = True
+            return [], {}
+        stored = self.store.data.get("kaufland_offer_links", {})
+        if not isinstance(stored, dict):
+            return [], {}
+        return linked_offers(self.kaufland_promotions, stored,
+                             self.kaufland_last_checked)
+
+    def _matching_kaufland_candidates(self, product_name):
+        """Display candidate deals, never auto-select one as product price."""
+        needle = normalize(product_name)
+        if len(needle) < 3:
+            return []
+        matches = []
+        for promotion in self.kaufland_promotions:
+            if needle not in normalize(promotion.article_name):
+                continue
+            matches.append({
+                "article_no": promotion.article_no,
+                "article_name": promotion.article_name,
+                "price_eur": str(promotion.price_eur),
+                "unit": promotion.price_label,
+                "valid_to": promotion.valid_to.isoformat(),
+            })
+            if len(matches) >= 12:
+                break
+        return matches
 
     async def _async_update_data(self):
         entity = self.entry.data[CONF_TODO]
@@ -57,6 +147,8 @@ class EinkaufslisteCoordinator(DataUpdateCoordinator):
             community_offers = []
             dm_offers = []
             session = async_get_clientsession(self.hass)
+            kaufland_offers, kaufland_details = await self._get_kaufland_offers(
+                session, selected_markets)
             # Exact EAN links are user-confirmed; never guess from a product name.
             for variant_id, barcode in list(links.items())[:30]:
                 if not isinstance(barcode, str):
@@ -82,6 +174,21 @@ class EinkaufslisteCoordinator(DataUpdateCoordinator):
                 choice = self.store.data.get("choices", {}).get(normalize(name))
                 line = choose_offer(name, (*offers, *dm_offers), selected_markets,
                                     preferred_id=choice, catalog=DEFAULT_CATALOG)
+                # The Kaufland cache is good for 24h; other sources retain
+                # their existing 12h freshness rule.
+                if kaufland_offers:
+                    market_line = choose_offer(
+                        name, kaufland_offers, selected_markets,
+                        preferred_id=choice, catalog=DEFAULT_CATALOG,
+                        max_age=timedelta(hours=24))
+                    if market_line["status"] == "priced":
+                        if (line["status"] == "no_price" or
+                                (line["status"] == "priced" and
+                                 line["unit"] == market_line["unit"] and
+                                 float(market_line["price_per_unit"])
+                                 < float(line["price_per_unit"]))):
+                            line = market_line
+
                 if line["status"] == "ambiguous":
                     possibilities = DEFAULT_CATALOG.identify(name).candidates
                     line["candidate_labels"] = [{"id":p.id, "name":p.name}
@@ -95,6 +202,17 @@ class EinkaufslisteCoordinator(DataUpdateCoordinator):
                         line = {**from_observations,
                                 "price_origin": "crowdsourced_observation",
                                 "price_warning": "Gemeldeter Preis, kein Live-Filialpreis"}
+                if (line["status"] == "priced"
+                        and line.get("source") == KAUFLAND_SOURCE_URL):
+                    detail = kaufland_details.get(line.get("variant_id"))
+                    if detail is not None:
+                        line["price_origin"] = "parsebot_store_promotion"
+                        line["valid_to"] = detail.valid_to.isoformat()
+                        line["price_unit_label"] = detail.price_label
+                        line["kaufland_article_no"] = detail.article_no
+                        line["price_warning"] = (
+                            "Filialaktion laut Parse.bot, kein bestätigter Kassenpreis"
+                        )
                 if line["status"] == "priced" and "price_origin" not in line:
                     source_host = urlsplit(line.get("source", "")).hostname
                     line["price_origin"] = (
@@ -104,12 +222,23 @@ class EinkaufslisteCoordinator(DataUpdateCoordinator):
                     )
                 elif line["status"] == "no_price":
                     # Lack of a barcode/feed differs from a query with no verified offer.
-                    linked = bool(links.get(line.get("variant_id", "")))
+                    linked = bool(
+                        links.get(line.get("variant_id", "")) or
+                        self.store.data.get("kaufland_offer_links", {}).get(
+                            line.get("variant_id", ""))
+                    )
                     line["barcode_linked"] = linked
                     line["feed_configured"] = bool(url)
                     line["price_reason"] = (
-                        "no_verified_offer" if linked or url else "no_confirmed_source"
+                        "no_verified_offer" if linked or url else
+                        "no_kaufland_link" if "kaufland" in selected_markets
+                        and bool(self.entry.options.get(CONF_PARSEBOT_KEY))
+                        else "no_confirmed_source"
                     )
+                    if "kaufland" in selected_markets and self.kaufland_promotions:
+                        line["kaufland_candidates"] = (
+                            self._matching_kaufland_candidates(name)
+                        )
                 elif line["status"] == "unknown":
                     line["price_reason"] = "unknown_product"
                 result.append({"name": name, **line})
