@@ -501,6 +501,9 @@ class EinkaufFlexCard extends HTMLElement {
        this._priceTab === "catalog" && this._priceHasMore
        ? '<div class="prfoot"><button type="button" data-act="prmore">Weitere Produkte laden</button></div>' : '')+
       '<div class="prfoot"><button type="button" data-act="priceclose">Schließen</button>'+
+      (current?.selected_market
+        ? '<button type="button" data-act="priceclear">Auswahl zurücksetzen</button>'
+        : '')+
       '<button type="button" data-act="priceempty">Nur Markt merken</button></div>'+
       '<p class="prhelp">'+disclaimer+' · Daten: Open Food Facts / Open Prices (ODbL) bzw. Parse.bot.</p>';
   }
@@ -562,6 +565,23 @@ class EinkaufFlexCard extends HTMLElement {
       this._closePrice(); this._toast("Markt und Produkt gespeichert");
     } catch (err) {
       this._priceError = "Auswahl konnte nicht gespeichert werden";
+      this._drawPriceDialog();
+    }
+  }
+
+  async _clearPrice() {
+    if (!this._priceName || !this._priceEntry) return;
+    const name = this._priceName;
+    try {
+      await this._hass.callService("einkaufsliste", "clear_product_choice", {
+        entry_id: this._priceEntry, product: name
+      });
+      this._priceRows.delete(norm(name));
+      this._closePrice();
+      this._renderDyn();
+      this._toast("Gespeicherte Produktauswahl zurückgesetzt");
+    } catch (err) {
+      this._priceError = "Auswahl konnte nicht zurückgesetzt werden";
       this._drawPriceDialog();
     }
   }
@@ -932,6 +952,7 @@ class EinkaufFlexCard extends HTMLElement {
       case "prmore": return this._lookupPrice(true);
       case "prtab": return this._selectPriceTab(d.source);
       case "pricechoose": return this._savePrice(d.code, d.kind);
+      case "priceclear": return this._clearPrice();
       case "priceempty": return this._savePrice("");
       case "cat":
         this._openCat = this._openCat === d.cat ? null : d.cat; return this._renderDyn();
