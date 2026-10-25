@@ -1,0 +1,1113 @@
+/* Einkauf Flex Card – eine Einkaufsliste mit Favoriten in Kategorien, Neumorph-Stil (Home Flex) */
+const EFC_VERSION = "1.9.0";
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const norm = (s) => String(s || "").trim().toLowerCase();
+
+const EFC_DEFAULT_CATS = [
+  { name: "Obst & Gemüse", icon: "mdi:food-apple-outline" },
+  { name: "Backwaren", icon: "mdi:baguette" },
+  { name: "Milch, Käse & Eier", icon: "mdi:cheese" },
+  { name: "Fleisch & Fisch", icon: "mdi:food-drumstick-outline" },
+  { name: "Vorrat", icon: "mdi:pasta" },
+  { name: "Getränke", icon: "mdi:bottle-soda-outline" },
+  { name: "Drogerie & Haushalt", icon: "mdi:spray-bottle" },
+  { name: "Sonstiges", icon: "mdi:dots-horizontal-circle-outline" },
+];
+
+/* Symbol-Wörterbuch: "Emoji:stichwort,stichwort,…" – Treffer am Wortende (dt. Komposita) gewinnen */
+const EFC_ICON_SRC = [
+  "🍎:apfel,äpfel", "🍐:birne,birnen", "🍌:banane,bananen", "🍊:orange,orangen,mandarine,mandarinen,clementine,clementinen", "🍋:zitrone,zitronen,limette,limetten",
+  "🍇:traube,trauben,weintrauben", "🍓:erdbeere,erdbeeren", "🫐:heidelbeere,heidelbeeren,blaubeere,blaubeeren,beeren,himbeeren", "🍒:kirsche,kirschen", "🍑:pfirsich,pfirsiche,nektarine,nektarinen",
+  "🥭:mango,mangos", "🍍:ananas", "🥝:kiwi,kiwis", "🍉:melone,wassermelone", "🥥:kokos,kokosnuss", "🥑:avocado,avocados",
+  "🍅:tomate,tomaten,passata,tomatenmark", "🥒:gurke,gurken,zucchini", "🥕:karotte,karotten,möhre,möhren,mohrrübe", "🥔:kartoffel,kartoffeln", "🧅:zwiebel,zwiebeln,lauch,porree,schalotten",
+  "🧄:knoblauch", "🫑:paprika", "🌶️:chili,peperoni", "🥦:brokkoli,blumenkohl,kohl,rosenkohl", "🥬:salat,eisberg,rucola,spinat,mangold,feldsalat", "🌽:mais",
+  "🍄:pilze,champignons,champignon", "🍆:aubergine,auberginen", "🫛:erbsen,bohnen,kichererbsen,linsen", "🌿:petersilie,basilikum,schnittlauch,kräuter,dill,minze,koriander", "🫚:ingwer",
+  "🍞:brot,toast,toastbrot,vollkornbrot,baguette", "🥖:baguette,ciabatta", "🥐:croissant,croissants", "🥨:brezel,brezeln,laugen", "🥯:brötchen,semmel,semmeln,schrippen,bagel",
+  "🥛:milch,hafermilch,sojamilch,buttermilch", "🧈:butter,margarine", "🧀:käse,gouda,emmentaler,mozzarella,parmesan,feta,frischkäse,camembert,reibekäse,hüttenkäse", "🥚:ei,eier",
+  "🍶:joghurt,jogurt,quark,skyr,sahne,schmand,creme fraiche,kefir", "🍮:pudding,dessert",
+  "🥩:fleisch,hackfleisch,hack,steak,schnitzel,rind,schwein,gulasch,braten", "🍗:hähnchen,hühnchen,huhn,chicken,pute,putenbrust,hähnchenbrust", "🥓:speck,bacon,schinken", "🌭:würstchen,wurst,wiener,bratwurst,salami,aufschnitt",
+  "🐟:fisch,lachs,thunfisch,forelle,hering,fischstäbchen", "🦐:garnelen,shrimps,krabben",
+  "🍝:nudeln,spaghetti,pasta,penne,lasagne,maultaschen", "🍚:reis,risotto,couscous,bulgur,quinoa", "🌾:mehl,haferflocken,grieß,müsli,cornflakes,cerealien", "🥣:müsli,cornflakes,porridge",
+  "🧂:salz,pfeffer,gewürz,gewürze,brühe,paprikapulver", "🫒:olive,oliven,öl,olivenöl,sonnenblumenöl,rapsöl", "🍯:honig,marmelade,konfitüre,nutella,aufstrich", "🍬:zucker,süßstoff,bonbons",
+  "🥫:dose,konserve,konserven,suppe,soße,sauce,ketchup,senf,mayo,mayonnaise,essig,pesto", "🥜:nüsse,erdnüsse,mandeln,walnüsse,cashew,erdnussbutter",
+  "🍫:schokolade,schoko,kakao,riegel", "🍪:kekse,keks,plätzchen,cookies,waffeln", "🍰:kuchen,torte", "🍿:chips,popcorn,flips,salzstangen,knabberzeug,snacks", "🍦:eis,eiscreme",
+  "🍕:pizza,tiefkühlpizza", "🍟:pommes,kroketten", "🥟:knödel,klöße,gnocchi",
+  "☕:kaffee,espresso,kaffeebohnen,kaffeepads,kapseln", "🍵:tee,früchtetee,grüntee", "🧃:saft,apfelsaft,orangensaft,multivitamin,nektar,schorle", "💧:wasser,mineralwasser,sprudel,stilles wasser",
+  "🥤:cola,limo,limonade,fanta,sprite,eistee,energydrink", "🍺:bier,radler,weizen,pils", "🍷:wein,rotwein,weißwein,rosé,sekt,prosecco", "🥃:schnaps,whisky,wodka,rum,gin,likör",
+  "🧻:toilettenpapier,klopapier,küchenrolle,küchenpapier,taschentücher,servietten", "🧼:seife,handseife,flüssigseife", "🧴:shampoo,duschgel,spülung,lotion,creme,sonnencreme,deo,deodorant,bodylotion",
+  "🪥:zahnpasta,zahncreme,zahnbürste,zahnseide,mundspülung", "🪒:rasierer,rasierklingen,rasierschaum", "🧽:schwamm,schwämme,spülschwamm,spülmittel,spüli", "🧺:waschmittel,weichspüler,waschpulver",
+  "🫧:reiniger,putzmittel,allzweckreiniger,glasreiniger,badreiniger,wc-reiniger,entkalker,spültabs,tabs", "🗑️:müllbeutel,müllsäcke,mülltüten", "🧷:pflaster,binden,tampons,windeln,feuchttücher,wattepads,wattestäbchen",
+  "💊:tabletten,medikamente,vitamine,ibuprofen,paracetamol", "🔋:batterie,batterien,akku", "💡:glühbirne,lampe,leuchtmittel", "🕯️:kerzen,teelichter", "📜:backpapier,alufolie,frischhaltefolie,gefrierbeutel",
+  "🐱:katzenfutter,katzenstreu", "🐶:hundefutter", "🌸:blumen,strauß", "🍼:babynahrung,babymilch,brei",
+];
+const EFC_ICONS = (() => {
+  const m = new Map();
+  for (const line of EFC_ICON_SRC) {
+    const i = line.indexOf(":");
+    const emo = line.slice(0, i);
+    for (const k of line.slice(i + 1).split(",")) { const kk = k.trim(); if (kk && !m.has(kk)) m.set(kk, emo); }
+  }
+  return [...m.entries()].sort((a, b) => b[0].length - a[0].length);
+})();
+const EFC_CAT_EMOJI = { "Obst & Gemüse": "🥬", "Backwaren": "🍞", "Milch, Käse & Eier": "🧀", "Fleisch & Fisch": "🥩", "Vorrat": "🥫", "Getränke": "🥤", "Drogerie & Haushalt": "🧴", "Sonstiges": "🛒" };
+const efcEmojiFor = (name) => {
+  const n = String(name || "").trim().toLowerCase();
+  if (!n) return null;
+  for (const [k, e] of EFC_ICONS) if (n === k) return e;
+  for (const [k, e] of EFC_ICONS) if (k.length >= 3 && n.endsWith(k)) return e;
+  const words = n.split(/[\s\-\/,]+/);
+  for (const [k, e] of EFC_ICONS) if (words.includes(k)) return e;
+  for (const [k, e] of EFC_ICONS) if (k.length >= 4 && n.includes(k)) return e;
+  return null;
+};
+
+/* eigene Symbole: Emoji, mdi:… oder Bild-Link (https://… bzw. /local/…) */
+const EFC_SYM_SUGGEST = ["🛒","📜","🧻","🥡","🫙","📦","🧊","🍳","🥄","🍴","🧁","🍩","🥞","🧇","🥗","🥙","🌮","🍔","🍣","🍜","🥘","🫕","🧃","🍾","🧴","🧽","🪣","🧹","🪥","🧦","🎁","🐾"];
+const efcIsUpload = (v) => /^\/api\/image\/serve\//.test(String(v || "").trim());
+const efcIsImg = (v) => efcSymKind(v) === "img";
+const efcIsWord = (v) => { const t = String(v || "").trim(); return t.length >= 2 && /^[\p{L}][\p{L}\p{N}\s\-&.,'’]*$/u.test(t); };
+const EFC_ICON_SETS = "fluent-emoji-flat,noto,twemoji,openmoji,flat-color-icons,emojione,fxemoji,streamline-emojis,line-md,mdi";
+const efcGetJson = async (url) => {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 12000);
+  try {
+    const r = await fetch(url, { signal: ctl.signal, referrerPolicy: "no-referrer", credentials: "omit" });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return await r.json();
+  } finally { clearTimeout(t); }
+};
+/* Noto-Emoji-Zeichentabelle (Iconify) – Name <-> Codepoint, einmal pro Seite geladen */
+let EFC_NOTO = null;
+const efcNoto = () => EFC_NOTO || (EFC_NOTO = efcGetJson("https://api.iconify.design/collection?prefix=noto&chars=true")
+  .then((j) => { const c2n = {}; const n2c = {}; for (const [c, n] of Object.entries(j.chars || {})) { const k = efcCp(c); c2n[k] = c2n[k] || n; n2c[n] = n2c[n] || k; } return { c2n, n2c }; })
+  .catch(() => { EFC_NOTO = null; return { c2n: {}, n2c: {} }; }));
+const efcCp = (c) => String(c).toLowerCase().split(/[-_\s]+/).filter((x) => x && x !== "fe0f").join("_");
+const efcEmoCp = (e) => [...String(e || "")].map((ch) => ch.codePointAt(0).toString(16)).filter((x) => x !== "fe0f").join("_");
+const efcAnimUrl = (cp) => `https://fonts.gstatic.com/s/e/notoemoji/latest/${cp}/512.webp`;
+/* Onlinesuche: animierte Emoji (Google Noto Animated), animierte Linien-Icons (line-md), farbige Symbole (Iconify) */
+const efcSearchOnline = async (q) => {
+  const noto = await efcNoto();
+  const local = efcEmojiFor(q);
+  const terms = [q];
+  if (local) { const en = noto.c2n[efcEmoCp(local)]; if (en) terms.push(en.replace(/-/g, " ")); }
+  const found = await Promise.allSettled(terms.map((t) => efcGetJson(`https://api.iconify.design/search?query=${encodeURIComponent(t)}&limit=96&prefixes=${EFC_ICON_SETS}`)));
+  const ids = [];
+  for (const f of found) if (f.status === "fulfilled") for (const id of (f.value.icons || [])) if (!ids.includes(id)) ids.push(id);
+  const cps = [];
+  const addCp = (cp) => { if (cp && !cps.includes(cp)) cps.push(cp); };
+  if (local) addCp(efcEmoCp(local));
+  for (const id of ids) { const [pre, nm] = id.split(":"); if (/^(noto|fluent-emoji-flat|twemoji|openmoji|emojione|fxemoji)$/.test(pre)) addCp(noto.n2c[nm]); }
+  const anim = cps.slice(0, 16).map((cp) => ({ url: efcAnimUrl(cp), title: noto.c2n[cp] || cp }));
+  for (const id of ids.filter((x) => x.startsWith("line-md:")).slice(0, 8)) anim.push({ url: `https://api.iconify.design/line-md/${id.slice(8)}.svg?color=%23566c66`, title: id });
+  const icons = ids.filter((x) => !x.startsWith("line-md:")).slice(0, 24).map((id) => { const [pre, nm] = id.split(":"); return { url: `https://api.iconify.design/${pre}/${nm}.svg${pre === "mdi" ? "?color=%23566c66" : ""}`, title: id }; });
+  return { res: { anim, icons }, err: found.every((f) => f.status === "rejected") && !local };
+};
+/* optional: Produktfotos (Open Food Facts) und Fotos (Wikimedia Commons) */
+const efcSearchPhotos = async (q) => {
+  const enc = encodeURIComponent(q);
+  const jobs = await Promise.allSettled([
+    efcGetJson(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${enc}&search_simple=1&action=process&json=1&page_size=30&lc=de&fields=product_name,brands,image_front_small_url`)
+      .then((j) => (j.products || []).filter((x) => x.image_front_small_url).slice(0, 12).map((x) => ({ url: x.image_front_small_url, title: [x.product_name, x.brands].filter(Boolean).join(" – ") }))),
+    efcGetJson(`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=12&gsrsearch=${encodeURIComponent(q + " filetype:bitmap")}&prop=imageinfo&iiprop=url&iiurlwidth=256`)
+      .then((j) => Object.values((j.query && j.query.pages) || {}).sort((a, b) => (a.index || 0) - (b.index || 0))
+        .map((pg) => ({ i: pg.imageinfo && pg.imageinfo[0], t: String(pg.title || "").replace(/^Datei:|^File:/, "").replace(/\.[a-z0-9]+$/i, "") }))
+        .filter((x) => x.i && x.i.thumburl).map((x) => ({ url: x.i.thumburl, title: x.t }))),
+  ]);
+  const val = (k) => (jobs[k].status === "fulfilled" ? jobs[k].value : []);
+  return { prod: val(0), photo: val(1) };
+};
+const efcSymKind = (v) => {
+  v = String(v || "").trim();
+  if (!v) return null;
+  if (/^(https?:\/\/|\/)[^\s"'<>]+$/i.test(v)) return "img";
+  if (/^mdi:[a-z0-9-]+$/i.test(v)) return "mdi";
+  return "txt";
+};
+const efcSymHtml = (v, cls) => {
+  const k = efcSymKind(v);
+  if (k === "img") return `<img class="${cls} img" src="${esc(v.trim())}" alt="" referrerpolicy="no-referrer" loading="lazy">`;
+  if (k === "mdi") return `<ha-icon class="${cls} mdi" icon="${esc(v.trim().toLowerCase())}"></ha-icon>`;
+  return `<span class="${cls}">${esc(String(v).trim().slice(0, 16))}</span>`;
+};
+
+const EFC_CSS = `
+:host{--bg:#e9edf1;--hi:#ffffff;--lo:#c6cbd1;--tx:#3d4d48;--sub:#6f7c78;--ac:#566c66;--warn:#b85c5c;display:block}
+ha-card{background:var(--bg)!important;border:none!important;border-radius:24px!important;box-shadow:-6px -6px 12px var(--hi),6px 6px 12px var(--lo)!important;padding:16px;color:var(--tx);box-sizing:border-box}
+.raised{background:var(--bg);box-shadow:-4px -4px 8px var(--hi),4px 4px 8px var(--lo)}
+.inset{background:var(--bg);box-shadow:inset 3px 3px 7px var(--lo),inset -3px -3px 7px var(--hi)}
+.head{display:flex;align-items:center;gap:12px}
+.ico{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;color:var(--ac);flex:none}
+.ttl{flex:1;min-width:0}.t{font-size:17px;font-weight:700;line-height:1.2}.s{font-size:12.5px;color:var(--sub);margin-top:2px}
+button{font:inherit;color:inherit;border:none;cursor:pointer;-webkit-tap-highlight-color:transparent;background:none}
+.btn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--ac);flex:none;padding:0;transition:box-shadow .15s,color .15s}
+.btn:active,.chip:active,.cat:active{box-shadow:inset 3px 3px 6px var(--lo),inset -3px -3px 6px var(--hi)}
+.btn.on{box-shadow:inset 3px 3px 6px var(--lo),inset -3px -3px 6px var(--hi);color:#c9a227}
+.add{display:flex;gap:10px;margin:16px 0 4px;align-items:center}
+input{flex:1;min-width:0;height:44px;border:none;outline:none;border-radius:22px;padding:0 16px;font:inherit;font-size:15px;color:var(--tx);box-sizing:border-box}
+input::placeholder{color:var(--sub)}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin:12px 2px 0;align-items:center}
+.pick:empty{display:none}
+.pick .lbl{font-size:12px;color:var(--sub);margin-right:2px}
+.sec{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:18px 4px 10px;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--sub)}
+.sec:empty{display:none}
+.sech{display:inline-flex;align-items:center;gap:6px;padding:4px 2px;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--sub)}
+.sech ha-icon{--mdc-icon-size:20px;color:var(--ac);transition:transform .2s}
+.sech.closed ha-icon{transform:rotate(-90deg)}
+.fs{font-size:11.5px;letter-spacing:.02em;text-transform:none;font-weight:600;color:var(--ac)}
+#favwrap[hidden],.link[hidden]{display:none}
+.link{font-size:12.5px;font-weight:600;letter-spacing:.02em;text-transform:none;color:var(--ac);padding:4px 6px}
+.cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px}
+.cat{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:12px;border-radius:18px;text-align:left;min-height:76px;box-sizing:border-box;background:var(--bg);box-shadow:-4px -4px 8px var(--hi),4px 4px 8px var(--lo);transition:box-shadow .15s}
+.cat ha-icon{--mdc-icon-size:22px;color:var(--ac)}
+.cat .cn{font-size:13.5px;font-weight:600;line-height:1.2}
+.cat .cc{font-size:11.5px;color:var(--sub)}
+.cat.open{box-shadow:inset 3px 3px 6px var(--lo),inset -3px -3px 6px var(--hi)}
+.badge{position:absolute;top:10px;right:10px;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--ac);color:#fff;font-size:11.5px;font-weight:700;display:grid;place-items:center;box-sizing:border-box}
+.panel{margin-top:14px;border-radius:20px;padding:12px}
+.panel:empty{display:none}
+.ph{display:flex;align-items:center;gap:8px;margin:0 2px 12px;font-size:13px;font-weight:700;color:var(--ac)}
+.ph ha-icon{--mdc-icon-size:20px}
+.ph .sp{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.chip{height:38px;padding:0 14px;border-radius:19px;display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--tx);background:var(--bg);box-shadow:-4px -4px 8px var(--hi),4px 4px 8px var(--lo);transition:box-shadow .15s,color .15s}
+.chip ha-icon{--mdc-icon-size:18px;color:var(--ac)}
+.chip.sel{box-shadow:inset 3px 3px 6px var(--lo),inset -3px -3px 6px var(--hi);color:var(--ac)}
+.chip.del ha-icon{color:var(--warn)}
+.chip.sm{height:32px;padding:0 12px;font-size:12.5px;border-radius:16px}
+.list{border-radius:20px;padding:4px 6px}
+.list:empty{display:none}
+.grp{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--sub);padding:12px 8px 2px;display:flex;align-items:center;gap:6px}
+.grp ha-icon{--mdc-icon-size:16px;color:var(--ac)}
+.row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 8px;min-height:46px;box-sizing:border-box}
+.row + .row{border-top:1px solid rgba(166,178,192,.3)}
+.box{width:22px;height:22px;border-radius:50%;flex:none;display:grid;place-items:center;box-shadow:inset 2px 2px 4px var(--lo),inset -2px -2px 4px var(--hi);color:transparent}
+.box ha-icon{--mdc-icon-size:15px}
+.row:active .box{color:var(--ac)}
+.done .box{background:var(--ac);box-shadow:none;color:#fff}
+.nm{flex:1;min-width:0;font-size:15px;overflow-wrap:anywhere}
+.ds{display:block;font-size:12px;color:var(--sub);margin-top:1px}
+.done .nm{text-decoration:line-through;color:var(--sub)}
+.item{display:flex;align-items:center;gap:8px;padding:4px 4px 4px 0;min-height:50px;box-sizing:border-box}
+.item + .item{border-top:1px solid rgba(166,178,192,.3)}
+.item .row{flex:1;min-width:0;padding:8px}
+.qty{display:flex;align-items:center;gap:4px;flex:none}
+.qb{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--ac);background:var(--bg);box-shadow:-3px -3px 6px var(--hi),3px 3px 6px var(--lo);padding:0}
+.qb ha-icon{--mdc-icon-size:18px}
+.qb:active{box-shadow:inset 2px 2px 4px var(--lo),inset -2px -2px 4px var(--hi)}
+.qv{min-width:34px;height:32px;padding:0 8px;border-radius:16px;display:grid;place-items:center;font-size:14px;font-weight:700;color:var(--tx);box-shadow:inset 2px 2px 5px var(--lo),inset -2px -2px 5px var(--hi);box-sizing:border-box;white-space:nowrap}
+.qin{width:92px;height:32px;border-radius:16px;padding:0 10px;font-size:14px;box-shadow:inset 2px 2px 5px var(--lo),inset -2px -2px 5px var(--hi)}
+.emo{font-size:17px;line-height:1;flex:none;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.emo.big{font-size:22px;width:28px;text-align:center}
+.chip .emo{margin-left:-2px}
+.done .emo{opacity:.5}
+.emo.img{width:20px;height:20px;object-fit:cover;border-radius:6px;display:block}
+.emo.big.img{width:26px;height:26px;margin:0 1px}
+.emo.mdi{--mdc-icon-size:20px;color:var(--ac);display:block}
+.emo.big.mdi{--mdc-icon-size:26px;width:28px}
+.item .rb{flex:none;width:auto;padding:8px 2px 8px 8px}
+.symb{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;padding:0;transition:box-shadow .15s}
+.symb:active{box-shadow:inset 2px 2px 5px var(--lo),inset -2px -2px 5px var(--hi)}
+.item .row.nmb{padding-left:2px}
+.cg{display:inline-flex;align-items:center;gap:6px}
+.cg .qb ha-icon{color:var(--warn)}
+.chip .pen{--mdc-icon-size:15px;color:var(--sub)}
+.symrow{display:flex;align-items:center;gap:12px;margin:2px 2px 12px}
+.symprev{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;flex:none}
+.symprev .emo{font-size:28px}.symprev .emo.img{width:36px;height:36px}.symprev .emo.mdi{--mdc-icon-size:32px}
+.sugg{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
+.sugg .chip{width:40px;height:40px;padding:0;justify-content:center;font-size:20px}
+.symact{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
+.symact .chip[disabled]{opacity:.6;cursor:default}
+#symres:empty{display:none}
+.srh{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--sub);margin:2px 2px 8px}
+.srh.msg{text-transform:none;letter-spacing:0;font-weight:500;font-size:12.5px;line-height:1.4}
+.srg{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:10px;margin:0 0 14px}
+.sri{aspect-ratio:1;border-radius:14px;padding:6px;display:grid;place-items:center;background:var(--bg);box-shadow:-3px -3px 6px var(--hi),3px 3px 6px var(--lo);transition:box-shadow .15s}
+.sri img{width:100%;height:100%;object-fit:contain;border-radius:8px;display:block}
+.sri.sel{box-shadow:inset 3px 3px 6px var(--lo),inset -3px -3px 6px var(--hi),0 0 0 2px var(--ac)}
+.sri[hidden],.srg[hidden],.srh[hidden]{display:none}
+.symrow .btn{width:40px;height:40px}
+.srtog{display:flex;justify-content:center;margin:0 0 14px}
+.hint{font-size:12px;color:var(--sub);margin:0 2px 12px;line-height:1.4}
+.empty{padding:16px 10px;text-align:center;color:var(--sub);font-size:14px}
+.err{color:var(--warn);font-size:12px;margin-top:10px}.err:empty{display:none}
+
+/* Opt-in price selection, isolated from legacy symbols, quantities and favorites */
+.pr-chip{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:3px;max-width:135px}
+.pr-chip .pr-value{font-size:11px;color:var(--sub);max-width:135px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr-btn{min-width:36px;min-height:34px;border-radius:12px;padding:4px 7px;display:flex;align-items:center;gap:4px;color:var(--ac);background:var(--bg);box-shadow:-3px -3px 6px var(--hi),3px 3px 6px var(--lo);font-size:11px;cursor:pointer}
+.pr-btn ha-icon{--mdc-icon-size:17px}
+.pr-cover{position:fixed;inset:0;z-index:10000;background:rgba(12,18,20,.68);display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box}
+.pr-panel{background:var(--bg);color:var(--tx);border-radius:22px;width:min(520px,100%);max-height:85vh;overflow-y:auto;padding:19px;box-sizing:border-box;box-shadow:0 18px 55px rgba(0,0,0,.4)}
+.pr-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.pr-heading h3{font-size:18px;margin:0}
+.pr-market{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.pr-market select,.pr-query input{min-height:38px;border-radius:12px;background:var(--bg);color:var(--tx);border:1px solid var(--lo);padding:5px 10px;box-sizing:border-box}
+.pr-market select{flex:1}
+.pr-query{display:flex;gap:8px;margin-bottom:10px}
+.pr-query input{width:100%;min-width:0}
+.pr-msg{font-size:12px;color:var(--sub);margin:8px 0;line-height:1.5}
+.pr-offer{display:flex;align-items:center;gap:8px;width:100%;padding:12px 8px;text-align:left;color:var(--tx);border-bottom:1px solid var(--lo);background:transparent;cursor:pointer}
+.pr-offer:hover,.pr-offer:focus-visible{background:rgba(120,140,130,.13)}
+.pr-offer .pr-title{flex:1;min-width:0;font-size:13px;overflow-wrap:anywhere}
+.pr-offer .pr-meta{display:block;color:var(--sub);font-size:11px;margin-top:3px}
+.pr-offer strong{white-space:nowrap;font-size:14px;color:var(--ac)}
+.pr-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px;margin-top:14px}
+.pr-actions button{padding:8px 12px;border-radius:10px;color:var(--ac);background:var(--bg);border:1px solid var(--lo);cursor:pointer}
+@media(max-width:480px){.pr-chip{max-width:94px}.pr-chip .pr-value{max-width:94px}.item{gap:4px}.pr-panel{padding:14px}}
+
+`;
+
+class EinkaufFlexPriceCard extends HTMLElement {
+  setConfig(config) {
+    this._c = Object.assign({
+      entity: "todo.wocheneinkauf",
+      favorites: "todo.einkauf_favoriten",
+      symbols: "todo.einkauf_symbole",
+      title: "Einkaufsliste",
+      print_script: "script.einkaufszettel_drucken",
+      categories: EFC_DEFAULT_CATS,
+    }, config || {});
+    this._cats = (this._c.categories || EFC_DEFAULT_CATS).map((c) => (typeof c === "string" ? { name: c, icon: "mdi:tag-outline" } : c));
+    if (!this._cats.some((c) => c.name === "Sonstiges")) this._cats.push({ name: "Sonstiges", icon: "mdi:dots-horizontal-circle-outline" });
+    this._items = this._items || [];
+    this._favs = this._favs || [];
+    this._syms = this._syms || [];
+    this._symFor = null;
+    this._edit = false;
+    this._showDone = false;
+    this._favMode = false;
+    this._openCat = null;
+    this._newCat = null;
+    this._favCollapsed = false;
+    this._photos = false;
+    try { this._photos = window.localStorage.getItem("einkauf-flex-sym-photos") === "1"; } catch (e) { /* ignore */ }
+    try { this._favCollapsed = window.localStorage.getItem("einkauf-flex-favs-collapsed") === "1"; } catch (e) { /* ignore */ }
+    this._busy = new Set();
+    this._priceDialogItem = null;
+    this._priceRows = [];
+    this._priceMarket = "kaufland";
+    this._priceQuery = "";
+    this._priceStatus = "";
+    this._priceError = "";
+    this._priceReq = 0;
+    if (this.shadowRoot) { this._unsub(); this._build(); this._subscribe(); }
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    if (!this.shadowRoot || !this._built) this._build();
+    if (!this._subs) this._subscribe();
+    // Do not rerender the whole shopping card for every unrelated HA state.
+    const state = this._priceSensor();
+    const revision = state?.last_updated || state?.last_changed || "";
+    if (revision !== this._priceRevision) {
+      this._priceRevision = revision;
+      this._renderDyn();
+    }
+  }
+
+  connectedCallback() { if (this._hass && !this._subs) this._subscribe(); }
+  disconnectedCallback() { this._unsub(); }
+  getCardSize() { return 10; }
+  getGridOptions() { return { columns: "full", rows: "auto" }; }
+  static getStubConfig() { return { entity: "todo.wocheneinkauf", favorites: "todo.einkauf_favoriten", symbols: "todo.einkauf_symbole" }; }
+
+  _subscribe() {
+    if (this._subs || !this._hass || !this._c) return;
+    this._subs = [];
+    const subs = this._subs;
+    const conn = this._hass.connection;
+    const sub = (entityId, key) => conn.subscribeMessage((msg) => {
+      this[key] = (msg && msg.items) || [];
+      this._error = "";
+      this._renderDyn();
+    }, { type: "todo/item/subscribe", entity_id: entityId }).then((unsub) => {
+      if (this._subs === subs) subs.push(unsub); else unsub();
+    }).catch((err) => {
+      this._error = `${entityId}: ${(err && (err.message || err.code)) || err}`;
+      this._renderDyn();
+    });
+    sub(this._c.entity, "_items");
+    sub(this._c.favorites, "_favs");
+    if (this._c.symbols) sub(this._c.symbols, "_syms");
+  }
+
+  _unsub() {
+    (this._subs || []).forEach((u) => { try { u(); } catch (e) { /* ignore */ } });
+    this._subs = null;
+  }
+
+  _build() {
+    if (!this.shadowRoot) this.attachShadow({ mode: "open" });
+    const root = this.shadowRoot;
+    root.innerHTML = `<style>${EFC_CSS}</style>
+      <ha-card>
+        <div class="head">
+          <div class="ico raised"><ha-icon icon="mdi:cart-outline"></ha-icon></div>
+          <div class="ttl"><div class="t">${esc(this._c.title)}</div><div class="s" id="count">…</div></div>
+          <button class="btn raised" data-act="print" title="Einkaufszettel drucken" aria-label="Drucken"><ha-icon icon="mdi:printer-outline"></ha-icon></button>
+        </div>
+        <form class="add" id="form">
+          <input id="inp" class="inset" placeholder="Artikel hinzufügen, z. B. 3 Milch" autocomplete="off" enterkeyhint="done" aria-label="Artikel">
+          <button type="button" class="btn raised" id="star" data-act="star" title="Zusätzlich als Favorit speichern" aria-label="Als Favorit"><ha-icon icon="mdi:star-outline"></ha-icon></button>
+          <button type="submit" class="btn raised" title="Hinzufügen" aria-label="Hinzufügen"><ha-icon icon="mdi:plus"></ha-icon></button>
+        </form>
+        <div class="pick" id="pick"></div>
+        <div class="panel inset" id="symed"></div>
+        <input type="file" id="symfile" accept="image/*" hidden>
+        <div class="sec"><button class="sech" data-act="togglefav" aria-label="Favoriten ein- oder ausklappen"><ha-icon id="favchev" icon="mdi:chevron-down"></ha-icon><span>Favoriten</span><span class="fs" id="favsum"></span></button><button class="link" data-act="edit" id="editbtn">Bearbeiten</button></div>
+        <div id="favwrap">
+          <div class="cats" id="cats"></div>
+          <div class="panel inset" id="panel"></div>
+        </div>
+        <div class="sec"><span>Einkaufen</span></div>
+        <div class="list inset" id="list"></div>
+        <div class="sec" id="donehead"></div>
+        <div class="list inset" id="done"></div>
+        <div class="err" id="err"></div>
+      </ha-card><div id="pr-dialog"></div>`;
+    root.getElementById("form").addEventListener("submit", (ev) => { ev.preventDefault(); this._addTyped(); });
+    root.getElementById("symfile").addEventListener("change", (ev) => {
+      const f = ev.target.files && ev.target.files[0];
+      const name = this._upFor;
+      ev.target.value = "";
+      if (f && name) this._uploadSym(name, f);
+    });
+    root.addEventListener("input", (ev) => {
+      if (ev.target?.id === "pr-query") {
+        this._priceQuery = ev.target.value;
+        clearTimeout(this._priceTimer);
+        this._priceTimer = setTimeout(() => this._searchPriceOffers(), 400);
+        return;
+      }
+      if (ev.target && ev.target.id === "symin") {
+        const val = ev.target.value;
+        clearTimeout(this._srT);
+        if (efcIsWord(val)) {
+          if (val.trim().length >= 3) this._srT = setTimeout(() => this._search(val), 700);
+          return;
+        }
+        if (val.trim()) this._setPick(null);
+        this._updPrev(val);
+      }
+    });
+    root.addEventListener("error", (ev) => {
+      const b = ev.target && ev.target.closest && ev.target.closest(".sri");
+      if (!b) return;
+      b.hidden = true;
+      const g = b.parentElement;
+      if (g && ![...g.children].some((x) => !x.hidden)) { g.hidden = true; const h = g.previousElementSibling; if (h && h.classList.contains("srh")) h.hidden = true; }
+    }, true);
+    root.addEventListener("keydown", (ev) => {
+      if (this._priceDialogItem && ev.key === "Escape") {
+        this._priceDialogItem = null;
+        this._renderPriceDialog();
+        return;
+      }
+      if (ev.target?.id === "pr-query" && ev.key === "Enter") {
+        ev.preventDefault();
+        clearTimeout(this._priceTimer);
+        this._searchPriceOffers();
+        return;
+      }
+      if (ev.target && ev.target.id === "symin") {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          if (efcIsWord(ev.target.value) && !this._pick) { clearTimeout(this._srT); this._search(ev.target.value, true); }
+          else this._act("symsave", {});
+        }
+        else if (ev.key === "Escape") { this._symFor = null; this._renderDyn(); }
+        return;
+      }
+      if (ev.target && ev.target.id === "qin") {
+        if (ev.key === "Enter") { ev.preventDefault(); this._act("qsave", { uid: ev.target.dataset.uid }); }
+        else if (ev.key === "Escape") { this._editQty = null; this._renderDyn(); }
+      }
+    });
+    root.addEventListener("change", (ev) => {
+      if (ev.target?.id === "pr-market") {
+        this._priceMarket = ev.target.value;
+        this._priceRows = [];
+        this._priceError = "";
+        this._searchPriceOffers();
+      }
+    });
+    root.addEventListener("click", (ev) => {
+      const el = ev.target.closest("[data-act]");
+      if (el && root.contains(el)) this._act(el.dataset.act, el.dataset);
+    });
+    this._built = true;
+    this._renderDyn();
+  }
+
+  _openItems() { return this._items.filter((i) => i.status === "needs_action"); }
+  _doneItems() { return this._items.filter((i) => i.status === "completed"); }
+
+  _catOf(fav) {
+    const d = String(fav.description || "").trim();
+    return this._cats.some((c) => c.name === d) ? d : "Sonstiges";
+  }
+
+  _catIcon(name) {
+    const c = this._cats.find((x) => x.name === name);
+    return (c && c.icon) || "mdi:tag-outline";
+  }
+
+  _itemCat(item) {
+    const f = this._favs.find((x) => norm(x.summary) === norm(item.summary));
+    return f ? this._catOf(f) : "Sonstiges";
+  }
+
+  _renderDyn() {
+    const root = this.shadowRoot;
+    if (!root || !this._built) return;
+    const open = this._openItems();
+    const done = this._doneItems();
+    const sensorItems = this._priceSensor()?.attributes?.items || [];
+    this._priceRowsByName = new Map(sensorItems.map((row) => [norm(row.name), row]));
+    const openNames = new Set(open.map((i) => norm(i.summary)));
+
+    root.getElementById("count").textContent = open.length ? `${open.length} Artikel offen` : "Alles erledigt";
+
+    // Favoriten nach Kategorie
+    const byCat = new Map(this._cats.map((c) => [c.name, []]));
+    for (const f of this._favs) byCat.get(this._catOf(f)).push(f);
+    for (const list of byCat.values()) list.sort((a, b) => String(a.summary).localeCompare(String(b.summary), "de"));
+
+    root.getElementById("editbtn").textContent = this._edit ? "Fertig" : "Bearbeiten";
+    const favSel = this._favs.filter((f) => openNames.has(norm(f.summary))).length;
+    root.querySelector(".sech").classList.toggle("closed", this._favCollapsed);
+    root.getElementById("favwrap").hidden = this._favCollapsed;
+    root.getElementById("editbtn").hidden = this._favCollapsed;
+    root.getElementById("favsum").textContent = this._favCollapsed
+      ? (favSel ? `${favSel} auf der Liste` : "")
+      : "";
+    root.getElementById("cats").innerHTML = this._cats.map((c) => {
+      const favs = byCat.get(c.name);
+      const sel = favs.filter((f) => openNames.has(norm(f.summary))).length;
+      return `<button class="cat${this._openCat === c.name ? " open" : ""}" data-act="cat" data-cat="${esc(c.name)}">
+        ${sel ? `<span class="badge">${sel}</span>` : ""}
+        <ha-icon icon="${esc(c.icon)}"></ha-icon><span class="cn">${esc(c.name)}</span><span class="cc">${favs.length} Favorit${favs.length === 1 ? "" : "en"}</span></button>`;
+    }).join("");
+
+    const panel = root.getElementById("panel");
+    if (this._openCat && byCat.has(this._openCat)) {
+      const favs = byCat.get(this._openCat);
+      const chips = favs.length
+        ? favs.map((f) => {
+            if (this._edit) return `<span class="cg"><button class="chip" data-act="sym" data-name="${esc(f.summary)}" title="Symbol ändern">${this._sym(f.summary, this._catOf(f), "emo")}${esc(f.summary)}<ha-icon class="pen" icon="mdi:pencil-outline"></ha-icon></button><button class="qb" data-act="delfav" data-uid="${esc(f.uid)}" aria-label="Favorit löschen" title="Favorit löschen"><ha-icon icon="mdi:close"></ha-icon></button></span>`;
+            const sel = openNames.has(norm(f.summary));
+            return `<button class="chip${sel ? " sel" : ""}" data-act="fav" data-name="${esc(f.summary)}"><ha-icon icon="${sel ? "mdi:check" : "mdi:plus"}"></ha-icon>${this._sym(f.summary, this._catOf(f), "emo")}${esc(f.summary)}</button>`;
+          }).join("")
+        : `<div class="empty">Noch keine Favoriten hier – Artikel eintippen, Stern antippen und diese Kategorie wählen.</div>`;
+      panel.innerHTML = `<div class="ph"><ha-icon icon="${esc(this._catIcon(this._openCat))}"></ha-icon><span>${esc(this._openCat)}</span><span class="sp"></span><button class="link" data-act="closecat">Schließen</button></div><div class="chips">${chips}</div>`;
+    } else {
+      panel.innerHTML = "";
+    }
+
+    // Kategorie-Auswahl für neuen Favoriten
+    const pick = root.getElementById("pick");
+    if (this._favMode) {
+      const cur = this._newCat || this._openCat || "Sonstiges";
+      pick.innerHTML = `<span class="lbl">Kategorie:</span>` + this._cats.map((c) =>
+        `<button type="button" class="chip sm${c.name === cur ? " sel" : ""}" data-act="newcat" data-cat="${esc(c.name)}">${esc(c.name)}</button>`).join("");
+    } else {
+      pick.innerHTML = "";
+    }
+
+    // Offene Artikel, gruppiert nach Kategorie
+    const list = root.getElementById("list");
+    const prevIn = root.getElementById("qin");
+    const keep = prevIn ? { v: prevIn.value, f: root.activeElement === prevIn } : null;
+    if (this._editQty && !open.some((i) => i.uid === this._editQty)) this._editQty = null;
+    if (open.length) {
+      const groups = new Map(this._cats.map((c) => [c.name, []]));
+      for (const i of open) groups.get(this._itemCat(i)).push(i);
+      const multi = [...groups.values()].filter((g) => g.length).length > 1;
+      list.innerHTML = [...groups.entries()].filter(([, g]) => g.length).map(([name, g]) =>
+        (multi ? `<div class="grp"><ha-icon icon="${esc(this._catIcon(name))}"></ha-icon>${esc(name)}</div>` : "") +
+        g.map((i) => this._itemRow(i)).join("")
+      ).join("");
+    } else {
+      list.innerHTML = `<div class="empty">Nichts auf der Liste – öffne oben eine Kategorie und tippe auf einen Favoriten.</div>`;
+    }
+    const newIn = root.getElementById("qin");
+    if (newIn && keep) { newIn.value = keep.v; if (keep.f) newIn.focus(); }
+
+    root.getElementById("donehead").innerHTML = done.length
+      ? `<span>Erledigt (${done.length})</span><span><button class="link" data-act="toggledone">${this._showDone ? "Ausblenden" : "Anzeigen"}</button><button class="link" data-act="cleardone">Leeren</button></span>`
+      : "";
+    root.getElementById("done").innerHTML = done.length && this._showDone
+      ? done.map((i) => `<button class="row done" data-act="undo" data-uid="${esc(i.uid)}"><span class="box"><ha-icon icon="mdi:check"></ha-icon></span>${this._sym(i.summary, this._itemCat(i), "emo big")}<span class="nm">${esc(i.summary)}</span></button>`).join("")
+      : "";
+
+    const star = root.getElementById("star");
+    star.classList.toggle("on", this._favMode);
+    star.querySelector("ha-icon").setAttribute("icon", this._favMode ? "mdi:star" : "mdi:star-outline");
+    root.getElementById("err").textContent = this._error || "";
+    this._renderSymEd();
+    this._renderPriceDialog();
+  }
+
+
+  _priceSensor() {
+    if (!this._hass || !this._c) return null;
+    const states = this._hass.states || {};
+    const configured = states[this._c.price_sensor || ""];
+    if (configured && configured.attributes?.todo_entity === this._c.entity
+        && Array.isArray(configured.attributes?.items)) return configured;
+    return Object.values(states).find((state) =>
+      state.entity_id?.startsWith("sensor.einkaufsliste_preisubersicht") &&
+      state.attributes?.todo_entity === this._c.entity &&
+      Array.isArray(state.attributes?.items)) || null;
+  }
+
+  _startPriceDialog(uid) {
+    const item = this._items.find((entry) => entry.uid === uid
+                                     && entry.status === "needs_action");
+    if (!item) return;
+    const current = this._priceRowsByName?.get(norm(item.summary));
+    this._priceDialogItem = item;
+    this._priceMarket = current?.selected_market || "kaufland";
+    this._priceQuery = item.summary;
+    this._priceRows = [];
+    this._priceStatus = "loading";
+    this._priceError = "";
+    this._renderPriceDialog();
+    this._searchPriceOffers();
+  }
+
+  async _searchPriceOffers() {
+    if (!this._priceDialogItem) return;
+    const sensor = this._priceSensor();
+    this._priceQuery = this.shadowRoot.getElementById("pr-query")?.value ?? this._priceQuery;
+    const req = ++this._priceReq;
+    this._priceStatus = "loading";
+    this._priceError = "";
+    if (!sensor?.attributes?.entry_id) {
+      this._priceStatus = "integration_missing";
+      this._renderPriceDialog();
+      return;
+    }
+    const market = this._priceMarket;
+    const query = this._priceQuery;
+    try {
+      // Returns from HA's local 24-hour cache; NO new Parse.bot API request.
+      const res = await this._hass.callWS({
+        type: "call_service", domain: "einkaufsliste",
+        service: "search_product_offers",
+        service_data: {
+          entry_id: sensor.attributes.entry_id,
+          market, query
+        },
+        return_response: true
+      });
+      if (req !== this._priceReq || !this._priceDialogItem) return;
+      const data = res?.response || res;
+      this._priceRows = Array.isArray(data?.offers) ? data.offers : [];
+      this._priceStatus = data?.status || "unavailable";
+    } catch (_err) {
+      if (req !== this._priceReq || !this._priceDialogItem) return;
+      this._priceStatus = "unavailable";
+      this._priceError = "Angebotssuche konnte nicht geladen werden.";
+    }
+    this._renderPriceDialog();
+  }
+
+  async _savePriceChoice(number = "") {
+    if (!this._priceDialogItem) return;
+    const sensor = this._priceSensor();
+    if (!sensor?.attributes?.entry_id) return;
+    const item = this._priceDialogItem;
+    const market = this._priceMarket;
+    try {
+      await this._hass.callService("einkaufsliste", "set_product_choice", {
+        entry_id: sensor.attributes.entry_id,
+        product: item.summary,
+        market,
+        article_no: number
+      });
+      this._priceDialogItem = null;
+      ++this._priceReq;
+      this._renderPriceDialog();
+      this._toast("Produkt und Markt gespeichert.");
+    } catch (_err) {
+      this._priceError = "Auswahl konnte nicht gespeichert werden.";
+      this._renderPriceDialog();
+    }
+  }
+
+  async _clearPriceChoice() {
+    if (!this._priceDialogItem) return;
+    const sensor = this._priceSensor();
+    if (!sensor?.attributes?.entry_id) return;
+    try {
+      await this._hass.callService("einkaufsliste", "clear_product_choice", {
+        entry_id: sensor.attributes.entry_id,
+        product: this._priceDialogItem.summary
+      });
+      this._priceDialogItem = null;
+      ++this._priceReq;
+      this._renderPriceDialog();
+      this._toast("Gespeicherte Produktauswahl entfernt.");
+    } catch (_err) {
+      this._priceError = "Auswahl konnte nicht zurückgesetzt werden.";
+      this._renderPriceDialog();
+    }
+  }
+
+  _renderPriceDialog() {
+    const box = this.shadowRoot?.getElementById("pr-dialog");
+    if (!box) return;
+    const item = this._priceDialogItem;
+    if (!item) { box.replaceChildren(); return; }
+    const existing = this._priceRowsByName?.get(norm(item.summary));
+    const query = this.shadowRoot.getElementById("pr-query")?.value ?? this._priceQuery;
+    const markets = [
+      ["kaufland", "Kaufland"], ["dm", "dm (später)"],
+      ["aldi", "Aldi (später)"], ["nahkauf", "nahkauf (später)"]
+    ];
+    const label = {
+      loading: "Angebote werden aus dem lokalen Cache geladen …",
+      available: this._priceRows.length ? "" : "Keine passenden gültigen Angebote. Versuche einen anderen Suchbegriff.",
+      not_connected: "Dieser Händler ist noch nicht angebunden. Du kannst ihn bereits als bevorzugten Markt speichern.",
+      not_configured: "Kaufland-API noch nicht eingerichtet.",
+      disabled: "Kaufland ist in dieser Integration nicht aktiviert.",
+      unavailable: "Angebote sind derzeit nicht verfügbar.",
+      integration_missing: "Die Preis-Integration muss mit todo.wocheneinkauf verbunden werden."
+    }[this._priceStatus] || "";
+    const offers = (this._priceMarket === "kaufland" ? this._priceRows : []).map((row) =>
+      `<button class="pr-offer" data-act="prselect" data-number="${{esc(row.article_no)}"
+         title="Dieses konkrete Angebot übernehmen">
+        <span class="pr-title">${{esc(row.article_name)}
+          <span class="pr-meta">${{esc(row.price_label)} · gültig bis ${{esc(row.valid_to)} · Kaufland-Angebot</span>
+        </span>
+        <strong>${{Number(row.price_eur).toLocaleString("de-DE", {style:"currency",currency:"EUR"})}</strong>
+        <ha-icon icon="mdi:chevron-right"></ha-icon>
+      </button>`
+    ).join("");
+    box.innerHTML = `<div class="pr-cover">
+      <div class="pr-panel" role="dialog" aria-modal="true" aria-label="Produktsuche ${{esc(item.summary)}">
+        <div class="pr-heading"><h3>${{esc(item.summary)} · Produkt wählen</h3>
+          <button data-act="prclose" aria-label="Schließen"><ha-icon icon="mdi:close"></ha-icon></button>
+        </div>
+        ${{existing?.selected_market ? `<p class="pr-msg">Bisher: ${{esc(existing.selected_market)}
+          ${{existing.selected_article_name ? " · " + esc(existing.selected_article_name) : ""}
+          ${{existing.status === "priced" ? " · " + Number(existing.price_eur).toLocaleString("de-DE",{style:"currency",currency:"EUR"}) : " · aktuell ohne Preis"}</p>` : ""}
+        <label class="pr-market">Markt
+          <select id="pr-market" aria-label="Markt auswählen">
+            ${{markets.map(([id, label]) => `<option value="${{id}" ${{this._priceMarket === id ? "selected" : ""}>${{label}</option>`).join("")}
+          </select>
+        </label>
+        <label class="pr-query">
+          <input id="pr-query" value="${{esc(query)}" maxlength="120" aria-label="Angebote suchen" placeholder="Produktname oder Marke">
+          <button data-act="prsearch" title="Suchen"><ha-icon icon="mdi:magnify"></ha-icon></button>
+        </label>
+        <p class="pr-msg">${{esc(this._priceError || label)}</p>
+        <div class="pr-results">${{offers}</div>
+        <div class="pr-actions">
+          ${{existing?.selected_market ? `<button data-act="prclear">Auswahl zurücksetzen</button>` : ""}
+          <button data-act="prsetmarket">Nur Markt merken</button>
+          <button data-act="prclose">Abbrechen</button>
+        </div>
+        <p class="pr-msg">Preise sind zeitlich begrenzte Drittanbieter-Aktionen, keine garantierten Regalpreise. Die Produktauswahl wird für künftige Einkaufslisten gespeichert.</p>
+      </div>
+    </div>`;
+    const input = box.querySelector("#pr-query");
+    if (input && query !== this._priceQuery) this._priceQuery = query;
+  }
+
+  _qtyOf(item) {
+    const d = String(item.description || "").trim();
+    if (d === "") return { n: 1, text: null };
+    if (/^\d+$/.test(d)) return { n: parseInt(d, 10), text: null };
+    return { n: null, text: d };
+  }
+
+  _itemRow(i) {
+    const uid = esc(i.uid);
+    const q = this._qtyOf(i);
+    let ctl;
+    if (this._editQty === i.uid) {
+      ctl = `<input class="qin inset" id="qin" data-uid="${uid}" value="${esc(i.description || "")}" placeholder="z. B. 500 g" enterkeyhint="done" aria-label="Menge"><button class="qb" data-act="qsave" data-uid="${uid}" aria-label="Menge speichern"><ha-icon icon="mdi:check"></ha-icon></button>`;
+    } else if (q.text !== null) {
+      ctl = `<button class="qv" data-act="qedit" data-uid="${uid}" title="Menge ändern">${esc(q.text)}</button>`;
+    } else {
+      ctl = `<button class="qb" data-act="qminus" data-uid="${uid}" aria-label="Weniger"><ha-icon icon="mdi:minus"></ha-icon></button>`
+        + `<button class="qv" data-act="qedit" data-uid="${uid}" title="Menge frei eingeben">${q.n}</button>`
+        + `<button class="qb" data-act="qplus" data-uid="${uid}" aria-label="Mehr"><ha-icon icon="mdi:plus"></ha-icon></button>`;
+    }
+    const price = this._priceRowsByName?.get(norm(i.summary));
+    const priced = price?.status === "priced";
+    const chosen = price?.selected_market;
+    const shown = priced ? Number(price.price_eur).toLocaleString("de-DE", {
+      style:"currency", currency:"EUR"
+    }) : chosen ? "Preis unbekannt" : "Produkt wählen";
+    const place = chosen ? ({kaufland:"Kaufland",dm:"dm",aldi:"Aldi",nahkauf:"nahkauf"}[chosen] || chosen)
+                         : priced ? price.market : "";
+    const priceNote = place ? place + " · " + shown : shown;
+    return `<div class="item"><button class="row rb" data-act="check" data-uid="${uid}" aria-label="Abhaken"><span class="box"><ha-icon icon="mdi:check"></ha-icon></span></button><button class="symb" data-act="sym" data-name="${esc(i.summary)}" title="Symbol ändern" aria-label="Symbol ändern">${this._sym(i.summary, this._itemCat(i), "emo big")}</button><button class="row nmb" data-act="check" data-uid="${uid}"><span class="nm">${esc(i.summary)}</span></button><span class="pr-chip"><span class="pr-value" title="${esc(priceNote)}">${esc(priceNote)}</span><button class="pr-btn" data-act="prlaunch" data-uid="${uid}" title="Markt oder Artikel ändern" aria-label="Markt oder Artikel für ${esc(i.summary)} ändern"><ha-icon icon="mdi:tag-outline"></ha-icon></button></span><span class="qty">${ctl}</span></div>`;
+  }
+
+  _emoji(name, cat) {
+    return efcEmojiFor(name) || EFC_CAT_EMOJI[cat] || "🛒";
+  }
+
+  _customSym(name) {
+    const s = this._syms.find((x) => norm(x.summary) === norm(name));
+    return s && String(s.description || "").trim() ? { uid: s.uid, v: String(s.description).trim() } : null;
+  }
+
+  _defEmoji(name) {
+    const f = this._favs.find((x) => norm(x.summary) === norm(name));
+    return this._emoji(name, f ? this._catOf(f) : "Sonstiges");
+  }
+
+  _sym(name, cat, cls) {
+    const c = this._customSym(name);
+    return efcSymHtml(c ? c.v : this._emoji(name, cat), cls);
+  }
+
+  _renderSymEd() {
+    const box = this.shadowRoot.getElementById("symed");
+    if (!this._symFor) { box.innerHTML = ""; return; }
+    if (box.dataset.for === this._symFor && box.innerHTML) return;   // offen lassen, Eingabe nicht überschreiben
+    box.dataset.for = this._symFor;
+    const name = this._symFor;
+    const cur = this._customSym(name);
+    const missing = !this._c.symbols || !this._hass || !this._hass.states[this._c.symbols];
+    box.innerHTML = `<div class="ph"><ha-icon icon="mdi:emoticon-outline"></ha-icon><span>Symbol für „${esc(name)}“</span><span class="sp"></span><button class="link" data-act="symclose">Schließen</button></div>
+      <div class="symrow"><div class="symprev raised" id="symprev">${efcSymHtml(this._pick || (cur ? cur.v : this._defEmoji(name)), "emo")}</div>
+        <input id="symin" class="inset" value="${esc(cur && !efcIsImg(cur.v) ? cur.v : "")}" placeholder="${cur && efcIsImg(cur.v) ? "Eigenes Bild – Suchbegriff oder Emoji" : "Suchbegriff, Emoji oder mdi:…"}" autocomplete="off" enterkeyhint="search" aria-label="Symbol oder Suchbegriff">
+        <button class="btn raised" data-act="symsearch" title="Online suchen" aria-label="Online suchen"><ha-icon icon="mdi:magnify"></ha-icon></button></div>
+      <div id="symres"></div>
+      <div class="hint">Schlagwort eintippen – passende animierte und farbige Icons aus dem Internet erscheinen oben, antippen und <b>Speichern</b>. Alternativ ein Emoji, ein Home-Assistant-Symbol wie <b>mdi:paper-roll</b>, ein Bild-Link oder <b>Bild hochladen</b>. Gilt auf allen Geräten.${missing ? ` <b style="color:var(--warn)">Liste ${esc(this._c.symbols || "symbols")} fehlt.</b>` : ""}</div>
+      <div class="sugg">${EFC_SYM_SUGGEST.map((e) => `<button class="chip" data-act="symq" data-v="${e}">${e}</button>`).join("")}</div>
+      <div class="symact"><button class="chip sm" data-act="symupload"${this._uploading ? " disabled" : ""}><ha-icon icon="mdi:image-plus-outline"></ha-icon>${this._uploading ? "Lädt hoch …" : "Bild hochladen"}</button>${cur ? `<button class="chip sm" data-act="symreset"><ha-icon icon="mdi:backup-restore"></ha-icon>Standard</button>` : ""}<button class="chip sm sel" data-act="symsave"><ha-icon icon="mdi:check"></ha-icon>Speichern</button></div>`;
+    this._renderSearch();
+  }
+
+  _updPrev(val) {
+    const p = this.shadowRoot && this.shadowRoot.getElementById("symprev");
+    if (!p || !this._symFor) return;
+    const c = this._customSym(this._symFor);
+    const keepImg = c && efcIsImg(c.v) ? c.v : null;
+    const v = this._pick || (val && !efcIsWord(val) ? val : "") || (c ? (keepImg || c.v) : "") || this._defEmoji(this._symFor);
+    p.innerHTML = efcSymHtml(v, "emo");
+  }
+
+  _setPick(url) {
+    this._pick = url || null;
+    const root = this.shadowRoot;
+    if (!root) return;
+    root.querySelectorAll(".sri").forEach((b) => b.classList.toggle("sel", !!url && b.dataset.v === url));
+    const inp = root.getElementById("symin");
+    this._updPrev(inp ? inp.value : "");
+  }
+
+  async _search(q, force) {
+    q = String(q || "").trim();
+    if (q.length < 2 || !this._symFor) return;
+    if (!force && this._sr && this._sr.q.toLowerCase() === q.toLowerCase()) return;
+    const seq = (this._srSeq = (this._srSeq || 0) + 1);
+    this._sr = { q, loading: true, res: {} };
+    this._renderSearch();
+    let out;
+    try { out = await efcSearchOnline(q); } catch (e) { out = { res: {}, err: true }; }
+    if (seq !== this._srSeq || !this._symFor) return;
+    this._sr = { q, loading: false, res: out.res, err: out.err };
+    this._renderSearch();
+    if (this._photos) this._loadPhotos();
+  }
+
+  async _loadPhotos() {
+    const s = this._sr;
+    if (!s || s.loading || s.photosLoading || s.res.prod) return;
+    const seq = this._srSeq;
+    s.photosLoading = true; this._renderSearch();
+    let out;
+    try { out = await efcSearchPhotos(s.q); } catch (e) { out = { prod: [], photo: [] }; }
+    if (seq !== this._srSeq || this._sr !== s) return;
+    s.photosLoading = false; s.res.prod = out.prod; s.res.photo = out.photo;
+    this._renderSearch();
+  }
+
+  _renderSearch() {
+    const box = this.shadowRoot && this.shadowRoot.getElementById("symres");
+    if (!box) return;
+    const s = this._sr;
+    if (!s) { box.innerHTML = ""; return; }
+    if (s.loading) { box.innerHTML = `<div class="srh msg">Suche nach „${esc(s.q)}“ …</div>`; return; }
+    const sec = (label, arr) => (arr && arr.length
+      ? `<div class="srh">${label}</div><div class="srg">${arr.map((r) => `<button class="sri${this._pick === r.url ? " sel" : ""}" data-act="sympick" data-v="${esc(r.url)}" title="${esc(r.title || "")}"><img src="${esc(r.url)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join("")}</div>`
+      : "");
+    let html = sec("Animiert", s.res.anim) + sec("Symbole", s.res.icons);
+    if (!html) html = `<div class="srh msg">${s.err ? "Die Onlinesuche ist gerade nicht erreichbar." : `Keine Symbole für „${esc(s.q)}“ – anderes Schlagwort versuchen (auch auf Englisch).`}</div>`;
+    if (this._photos) {
+      html += s.photosLoading ? `<div class="srh msg">Fotos werden gesucht …</div>` : (sec("Produkte", s.res.prod) + sec("Fotos", s.res.photo));
+      if (s.res.prod && !s.photosLoading && !(s.res.prod.length || s.res.photo.length)) html += `<div class="srh msg">Keine Fotos gefunden.</div>`;
+    }
+    html += `<div class="srtog"><button class="chip sm${this._photos ? " sel" : ""}" data-act="symphotos"><ha-icon icon="mdi:image-multiple-outline"></ha-icon>${this._photos ? "Fotos ausblenden" : "Auch Fotos & Produkte zeigen"}</button></div>`;
+    box.innerHTML = html;
+  }
+
+  async _uploadSym(name, file) {
+    if (!/^image\//.test(file.type || "")) { this._toast("Bitte eine Bilddatei wählen."); return; }
+    if (file.size > 10 * 1024 * 1024) { this._toast("Das Bild ist zu groß (max. 10 MB)."); return; }
+    this._uploading = true; this._rerenderSymEd();
+    try {
+      const fd = new FormData();
+      fd.append("file", file, file.name || "symbol.jpg");
+      const res = await this._hass.fetchWithAuth("/api/image/upload", { method: "POST", body: fd });
+      if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? "keine Berechtigung" : `HTTP ${res.status}`);
+      const j = await res.json();
+      if (!j || !j.id) throw new Error("keine Bild-ID erhalten");
+      const url = `/api/image/serve/${j.id}/256x256`;
+      this._uploading = false;
+      if (this._symFor === name) this._symFor = null;
+      this._renderDyn();
+      await this._saveSym(name, url);
+      this._toast(`Bild für „${name}“ gespeichert.`);
+    } catch (err) {
+      this._uploading = false; this._rerenderSymEd();
+      this._toast(`Hochladen fehlgeschlagen: ${(err && err.message) || err}`);
+    }
+  }
+
+  _rerenderSymEd() {
+    const box = this.shadowRoot && this.shadowRoot.getElementById("symed");
+    if (!box) return;
+    const inp = this.shadowRoot.getElementById("symin");
+    const keep = inp ? inp.value : null;
+    box.dataset.for = "";
+    this._renderSymEd();
+    const n = this.shadowRoot.getElementById("symin");
+    if (n && keep) { n.value = keep; n.dispatchEvent(new Event("input", { bubbles: true })); }
+  }
+
+  async _dropUpload(v) {
+    const m = String(v || "").match(/^\/api\/image\/serve\/([A-Za-z0-9]+)\//);
+    if (!m) return;
+    if (this._syms.some((x) => String(x.description || "").includes(`/api/image/serve/${m[1]}/`))) return;
+    try { await this._hass.callWS({ type: "image/delete", image_id: m[1] }); } catch (e) { /* ignore */ }
+  }
+
+  _saveSym(name, v) {
+    const cur = this._customSym(name);
+    const ent = this._c.symbols;
+    return this._guard(`sym:${norm(name)}`, async () => {
+      const any = this._syms.find((x) => norm(x.summary) === norm(name));
+      const old = any ? String(any.description || "").trim() : "";
+      if (!v) {
+        if (any) await this._call("todo", "remove_item", { item: [any.uid] }, ent);
+        if (old) { this._syms = this._syms.filter((x) => x !== any); await this._dropUpload(old); }
+        return;
+      }
+      if (any) await this._call("todo", "update_item", { item: any.uid, description: v }, ent);
+      else await this._call("todo", "add_item", { item: name.trim(), description: v }, ent);
+      if (old && old !== v) { this._syms = this._syms.map((x) => (x === any ? { ...x, description: v } : x)); await this._dropUpload(old); }
+      if (!cur) this._toast(`Symbol für „${name}“ gespeichert.`);
+    });
+  }
+
+  _setQty(uid, desc) {
+    return this._guard(`qty:${uid}`, () => this._call("todo", "update_item", { item: uid, description: desc }, this._c.entity));
+  }
+
+  _toast(message) {
+    this.dispatchEvent(new CustomEvent("hass-notification", { detail: { message }, bubbles: true, composed: true }));
+  }
+
+  async _call(domain, service, data, entityId) {
+    return this._hass.callService(domain, service, data, entityId ? { entity_id: entityId } : undefined);
+  }
+
+  async _guard(key, fn) {
+    if (this._busy.has(key)) return;
+    this._busy.add(key);
+    try { await fn(); } catch (err) {
+      this._toast(`Fehler: ${(err && (err.message || err.code)) || err}`);
+    } finally { this._busy.delete(key); }
+  }
+
+  async _addName(name, qty) {
+    const n = norm(name);
+    if (!n) return;
+    const desc = qty && qty !== "1" ? qty : "";
+    const open = this._openItems().find((i) => norm(i.summary) === n);
+    if (open) {
+      if (qty) await this._call("todo", "update_item", { item: open.uid, description: desc }, this._c.entity);
+      return;
+    }
+    const old = this._doneItems().find((i) => norm(i.summary) === n);
+    if (old) await this._call("todo", "update_item", { item: old.uid, status: "needs_action", description: desc }, this._c.entity);
+    else await this._call("todo", "add_item", desc ? { item: name.trim(), description: desc } : { item: name.trim() }, this._c.entity);
+  }
+
+  _addTyped() {
+    const inp = this.shadowRoot.getElementById("inp");
+    let name = inp.value.trim();
+    if (!name) return;
+    let qty = null;
+    const m = name.match(/^(\d+)\s*x?\s+(.+)$/i) || name.match(/^(\d+)x(\S.*)$/i);
+    if (m) { qty = m[1]; name = m[2].trim(); }
+    inp.value = "";
+    const asFav = this._favMode;
+    const cat = this._newCat || this._openCat || "Sonstiges";
+    this._guard(`add:${norm(name)}`, async () => {
+      await this._addName(name, qty);
+      if (asFav) {
+        const existing = this._favs.find((f) => norm(f.summary) === norm(name));
+        if (existing) {
+          if (this._catOf(existing) !== cat) await this._call("todo", "update_item", { item: existing.uid, description: cat }, this._c.favorites);
+        } else {
+          await this._call("todo", "add_item", { item: name, description: cat }, this._c.favorites);
+        }
+        this._toast(`„${name}“ als Favorit unter ${cat} gespeichert.`);
+      }
+    });
+    if (asFav) { this._favMode = false; this._newCat = null; this._openCat = cat; this._renderDyn(); }
+  }
+
+  _act(act, d) {
+    switch (act) {
+      case "prlaunch":
+        return this._startPriceDialog(d.uid);
+      case "prclose":
+        this._priceDialogItem = null; ++this._priceReq;
+        clearTimeout(this._priceTimer);
+        return this._renderPriceDialog();
+      case "prsearch":
+        clearTimeout(this._priceTimer);
+        return this._searchPriceOffers();
+      case "prselect":
+        return this._savePriceChoice(d.number);
+      case "prsetmarket":
+        return this._savePriceChoice();
+      case "prclear":
+        return this._clearPriceChoice();
+      case "cat":
+        this._openCat = this._openCat === d.cat ? null : d.cat; return this._renderDyn();
+      case "qplus":
+      case "qminus": {
+        const it = this._items.find((x) => x.uid === d.uid);
+        if (!it) return undefined;
+        const q = this._qtyOf(it);
+        const n = (q.n || 1) + (act === "qplus" ? 1 : -1);
+        if (n < 1) return undefined;
+        return this._setQty(d.uid, n === 1 ? "" : String(n));
+      }
+      case "qedit":
+        this._editQty = d.uid; this._renderDyn();
+        { const el = this.shadowRoot.getElementById("qin"); if (el) { el.focus(); el.select(); } }
+        return undefined;
+      case "qsave": {
+        const el = this.shadowRoot.getElementById("qin");
+        const val = el ? el.value.trim().replace(/^(\d+)\s*x$/i, "$1") : "";
+        this._editQty = null; this._renderDyn();
+        return this._setQty(d.uid, val === "1" ? "" : val);
+      }
+      case "sym":
+        clearTimeout(this._srT); this._pick = null; this._sr = null; this._srSeq = (this._srSeq || 0) + 1;
+        this._symFor = d.name; this.shadowRoot.getElementById("symed").dataset.for = ""; this._renderDyn();
+        this._search(d.name);
+        { const el = this.shadowRoot.getElementById("symed"); if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+        return undefined;
+      case "symq": {
+        const el = this.shadowRoot.getElementById("symin");
+        if (el) { el.value = d.v; el.dispatchEvent(new Event("input", { bubbles: true })); }
+        return undefined;
+      }
+      case "symphotos":
+        this._photos = !this._photos;
+        try { window.localStorage.setItem("einkauf-flex-sym-photos", this._photos ? "1" : "0"); } catch (e) { /* ignore */ }
+        this._renderSearch();
+        if (this._photos) this._loadPhotos();
+        return undefined;
+      case "sympick":
+        return this._setPick(d.v);
+      case "symsearch": {
+        const el = this.shadowRoot.getElementById("symin");
+        const v = el ? el.value.trim() : "";
+        clearTimeout(this._srT);
+        return this._search(efcIsWord(v) ? v : this._symFor, true);
+      }
+      case "symsave": {
+        const el = this.shadowRoot.getElementById("symin");
+        const name = this._symFor;
+        const v = el ? el.value.trim() : "";
+        if (!name) return undefined;
+        if (this._pick) { const pk = this._pick; this._pick = null; this._symFor = null; this._renderDyn(); return this._saveSym(name, pk); }
+        if (efcIsWord(v)) { clearTimeout(this._srT); this._search(v); return this._toast("Bitte ein Bild aus den Treffern antippen."); }
+        { const c = this._customSym(name); if (!v && c && efcIsImg(c.v)) { this._symFor = null; return this._renderDyn(); } }
+        if (/^[a-z]+:/i.test(v) && !/^(https?:|mdi:)/i.test(v)) return this._toast("Nur Emoji, mdi:… oder https://-Links sind erlaubt.");
+        this._symFor = null; this._renderDyn();
+        return this._saveSym(name, v);
+      }
+      case "symreset": {
+        const name = this._symFor; this._symFor = null; this._renderDyn();
+        return this._saveSym(name, "");
+      }
+      case "symupload": {
+        if (this._uploading) return undefined;
+        this._upFor = this._symFor;
+        const fi = this.shadowRoot.getElementById("symfile");
+        if (fi) fi.click();
+        return undefined;
+      }
+      case "symclose":
+        this._symFor = null; return this._renderDyn();
+      case "togglefav":
+        this._favCollapsed = !this._favCollapsed;
+        if (this._favCollapsed) this._edit = false;
+        try { window.localStorage.setItem("einkauf-flex-favs-collapsed", this._favCollapsed ? "1" : "0"); } catch (e) { /* ignore */ }
+        return this._renderDyn();
+      case "closecat":
+        this._openCat = null; return this._renderDyn();
+      case "newcat":
+        this._newCat = d.cat; this._renderDyn();
+        return this.shadowRoot.getElementById("inp").focus();
+      case "fav":
+        return this._guard(`fav:${norm(d.name)}`, async () => {
+          const onList = this._openItems().find((i) => norm(i.summary) === norm(d.name));
+          if (onList) await this._call("todo", "remove_item", { item: [onList.uid] }, this._c.entity);
+          else await this._addName(d.name);
+        });
+      case "delfav":
+        return this._guard(`delfav:${d.uid}`, () => this._call("todo", "remove_item", { item: [d.uid] }, this._c.favorites));
+      case "check":
+        return this._guard(`item:${d.uid}`, () => this._call("todo", "update_item", { item: d.uid, status: "completed" }, this._c.entity));
+      case "undo":
+        return this._guard(`item:${d.uid}`, () => this._call("todo", "update_item", { item: d.uid, status: "needs_action" }, this._c.entity));
+      case "cleardone":
+        return this._guard("cleardone", () => this._call("todo", "remove_completed_items", {}, this._c.entity));
+      case "toggledone":
+        this._showDone = !this._showDone; return this._renderDyn();
+      case "edit":
+        this._edit = !this._edit; return this._renderDyn();
+      case "star":
+        this._favMode = !this._favMode; if (!this._favMode) this._newCat = null; this._renderDyn();
+        return this.shadowRoot.getElementById("inp").focus();
+      case "print":
+        if (!this._openItems().length) return this._toast("Die Liste ist leer.");
+        return this._guard("print", async () => {
+          const [domain, name] = String(this._c.print_script).split(".");
+          try {
+            await this._call(domain, name, { liste: this._c.entity });
+            this._toast("Einkaufszettel wird gedruckt.");
+          } catch (err) {
+            this._toast("Drucken fehlgeschlagen – ist der Bondrucker eingerichtet?");
+          }
+        });
+      default:
+        return undefined;
+    }
+  }
+}
+
+if (!customElements.get("einkauf-flex-price-card")) customElements.define("einkauf-flex-price-card", EinkaufFlexPriceCard);
+window.customCards = window.customCards || [];
+if (!window.customCards.some((c) => c.type === "einkauf-flex-price-card")) {
+  window.customCards.push({ type: "einkauf-flex-price-card", name: "Einkauf Flex mit Preisen", description: `Favoriten, Einkaufsliste und individuell gewählte Händlerpreise (v${EFC_VERSION})` });
+}
