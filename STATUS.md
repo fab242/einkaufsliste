@@ -38,3 +38,10 @@
 - Im Feature-Branch `feature/catalog-coverage-and-price-diagnostics` sind häufige Lebensmittel- und Haushaltsbegriffe durch sichere Varianten ergänzt. Die Oberfläche unterscheidet nach Installation dieser Version zwischen unbekanntem Produkt, unklarer Variante und fehlender Preisquelle.
 - dm-MCP wird weiterhin nur mit bestätigten GTINs aufgerufen; Kaufland hat keinen integrierten offiziellen Filialpreisadapter. Die Kaufland-Seller-API bedient den Online-Marktplatz, nicht die Filialpreise.
 - Die Codeänderungen dieses Branches sind ohne Merge und erneute Installation noch nicht live in Home Assistant.
+
+
+## Kaufland Parse.bot (Feature-Branch, 2026-10-25)
+
+- Nutzer hat Parse.bot-Angebotsabfrage für **DE5233 Erfurt T.E.C.** erfolgreich ausgeführt (711 Produktdatensätze, Aktionszeitraum mit Datumsfeldern). Keine Zugangsdaten erhalten oder nach GitHub übertragen.
+- Branch `feature/kaufland-parsebot-promotions`: Parse.bot-Adapter für Filialaktionen, HA-Optionsfelder, 24h-Abfragecache, strikt datumsgebundene Angebote, nur manuell bestätigte Produkt-/Artikelnummer-Zuordnung und Kennzeichnung in bestehender Karte.
+- Noch offen: CI-Abnahme, separater Merge, HA-Installation mit lokalem API-Key und Live-Test der Automatik. **Keine Aussage zu regulären Kassenpreisen.**
