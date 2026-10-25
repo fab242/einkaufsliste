@@ -53,3 +53,11 @@
 - Neue Version 0.4.0 auf Branch `feature/product-market-picker`: konfigurierbare Todo-Datenquelle, persistent gespeicherte Händler- und Artikelwahl pro normalisiertem Einkaufsnamen, servicegestützte Suche im vorhandenen Kaufland-Angebotscache, Preisgültigkeitsprüfung, versionierte bestehende Einkauf-Flex-Karte 1.9.0 mit kleinem Auswahlbutton und Dialog.
 - Die originale Flex-Karte wird nur in das private Projekt-Repository übernommen; die derzeit aktive HA-Karte und vorhandene Favoriten, Mengen, Kategorien, Symbole, To-do-Elemente werden **nicht** verändert.
 - Kein Merge nach main und keine HA-Installation ohne gesonderte Freigabe.
+
+
+## Breiter Katalog – Planung/Umsetzung auf Branch 2026-10-25
+
+- Branch feature/broad-product-catalog: Open-Food-Facts-Produktsuche mit Rate-Limit, Cache, Paginierung und bestätigter EAN-Auswahl neben Kaufland-Aktionsangeboten.
+- Flex-Karte 1.10.0: Standardtab Alle Produkte, separater Tab Angebote. Open Prices meldet allenfalls belegte Händlerpreisbeobachtungen, keine bestätigten Filialpreise.
+- Alte Favoriten, Einkaufslisten, Marktentscheidungen und Parse.bot-Angebotsverknüpfungen bleiben kompatibel.
+- Branch noch nicht gemergt und nicht in Home Assistant installiert; Tests/PR-Abnahme offen.

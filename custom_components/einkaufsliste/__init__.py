@@ -3,6 +3,7 @@ import voluptuous as vol
 
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.helpers.storage import Store
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import DOMAIN, PLATFORMS
 from .coordinator import EinkaufslisteCoordinator
@@ -10,7 +11,7 @@ from .product_catalog import DEFAULT_CATALOG, normalize
 from .shopping_planner import choose_markets
 from .open_prices import valid_ean
 from .product_picker import (selection_key, catalog_search, validate_selection,
-                             MARKET_LABELS)
+                             validate_catalog_selection, MARKET_LABELS)
 
 SERVICE_MARKETS = "set_markets"
 SERVICE_VARIANT = "choose_variant"
@@ -104,31 +105,54 @@ async def _async_unlink_kaufland_offer(call: ServiceCall):
 
 async def _async_search_products(call: ServiceCall):
     coordinator = _find_entry(call.hass, call.data["entry_id"])
-    market = call.data["market"]
-    name = call.data["query"]
+    market, query = call.data["market"], call.data["query"]
+    source = call.data.get("source", "offers")
     if market not in MARKET_LABELS:
         raise vol.Invalid("Unbekannter Markt")
-    if not isinstance(name, str) or len(name) > 160:
+    if not isinstance(query, str) or len(query) > 160:
         raise vol.Invalid("Suchbegriff zu lang")
-    # Do not trigger paid API requests on every keystroke. Search cached
-    # and date-filtered offers only; future providers can be added here.
-    matches = catalog_search(coordinator.kaufland_promotions, name) if (
+    if source == "catalog":
+        try:
+            search = await coordinator.catalog.search(
+                async_get_clientsession(call.hass), query,
+                page=call.data.get("page", 1))
+        except LookupError as err:
+            raise vol.Invalid(str(err)) from err
+        return {
+            "products": search["products"], "has_more": search["has_more"],
+            "market": market, "source": "catalog",
+            "available": True,
+            "source_label": "Open Food Facts (Community-Produktkatalog)",
+            "market_availability": "unknown",
+            "price_disclaimer": "Keine Filialverfügbarkeit oder Regalpreise bestätigt",
+        }
+    matches = catalog_search(coordinator.kaufland_promotions, query) if (
         market == "kaufland" and coordinator.entry.options.get("parsebot_key")
     ) else []
-    return {"products": matches, "market": market,
-            "available": bool(market == "kaufland" and
-                              coordinator.entry.options.get("parsebot_key"))}
+    return {
+        "products": [{**p, "product_source": "kaufland_promotion"}
+                     for p in matches],
+        "market": market, "source": "offers",
+        "available": bool(market == "kaufland" and
+                          coordinator.entry.options.get("parsebot_key")),
+    }
 
 
 async def _async_choose_product(call: ServiceCall):
     coordinator = _find_entry(call.hass, call.data["entry_id"])
-    name = call.data["product"]
-    market = call.data["market"]
+    name, market = call.data["product"], call.data["market"]
     article_no = call.data.get("article_no", "")
+    product_code = call.data.get("product_code", "")
+    if article_no and product_code:
+        raise vol.Invalid("EAN oder Kaufland-Aktionsnummer wählen, nicht beides")
     try:
-        selection = validate_selection(
-            name, market, article_no, coordinator.kaufland_promotions,
-            current_market="kaufland")
+        if product_code:
+            selection = validate_catalog_selection(
+                name, market, product_code, coordinator.catalog.selected_product)
+        else:
+            selection = validate_selection(
+                name, market, article_no, coordinator.kaufland_promotions,
+                current_market="kaufland")
     except ValueError as err:
         raise vol.Invalid(str(err)) from err
     coordinator.store.data.setdefault("item_selections", {})[
@@ -192,6 +216,8 @@ async def async_setup_entry(hass, entry):
                 vol.Required("entry_id"): str,
                 vol.Required("query"): vol.All(str, vol.Length(max=160)),
                 vol.Required("market"): vol.In(tuple(MARKET_LABELS)),
+                vol.Optional("source", default="offers"): vol.In(("catalog", "offers")),
+                vol.Optional("page", default=1): vol.All(int, vol.Range(min=1, max=25)),
             }), supports_response=SupportsResponse.ONLY)
         hass.services.async_register(
             DOMAIN, SERVICE_PRODUCT_CHOICE, _async_choose_product,
@@ -200,6 +226,7 @@ async def async_setup_entry(hass, entry):
                 vol.Required("product"): vol.All(str, vol.Length(min=1, max=160)),
                 vol.Required("market"): vol.In(tuple(MARKET_LABELS)),
                 vol.Optional("article_no", default=""): str,
+                vol.Optional("product_code", default=""): str,
             }))
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

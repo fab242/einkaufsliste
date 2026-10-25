@@ -1,5 +1,5 @@
 /* Einkauf Flex Card – eine Einkaufsliste mit Favoriten in Kategorien, Neumorph-Stil (Home Flex) */
-const EFC_VERSION = "1.9.0";
+const EFC_VERSION = "1.10.0";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const norm = (s) => String(s || "").trim().toLowerCase();
 
@@ -233,7 +233,7 @@ input::placeholder{color:var(--sub)}
 .err{color:var(--warn);font-size:12px;margin-top:10px}.err:empty{display:none}
 `;
 
-const EFC_PRICE_CSS = "\n.prbtn{display:inline-flex;align-items:center;gap:4px;border:0;background:var(--bg);color:var(--sub);border-radius:10px;padding:6px;cursor:pointer}\n.prbtn ha-icon{--mdc-icon-size:19px}.prbtn span{font-size:12px;font-weight:700}\n.prshade{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:15px}\n.prshade[hidden]{display:none}.prdialog{width:min(540px,100%);max-height:90vh;overflow:auto;background:var(--bg);color:var(--text);padding:20px;border-radius:20px}\n.prdialog h3{margin:0 0 14px}.prfields{display:flex;gap:8px;margin-bottom:10px}\n.prfields select,.prfields input{flex:1;min-width:0;padding:10px;border-radius:10px;color:var(--text);background:var(--bg);border:1px solid var(--sub)}\n.prfields button,.prfoot button{border:1px solid var(--sub);border-radius:10px;padding:10px;color:var(--text);background:var(--bg);cursor:pointer}\n.prline{display:flex;gap:10px;justify-content:space-between;width:100%;text-align:left;padding:12px;margin-bottom:6px;background:var(--bg);border:1px solid var(--sub);border-radius:12px;color:var(--text);cursor:pointer}\n.prline b{font-size:14px}.prline small{display:block;color:var(--sub);font-size:12px}\n.prline strong{white-space:nowrap}.prhelp{font-size:12px;color:var(--sub);line-height:1.5}.prfoot{display:flex;gap:8px;justify-content:flex-end;margin:12px 0}\n";
+const EFC_PRICE_CSS = "\n.prbtn{display:inline-flex;align-items:center;gap:4px;border:0;background:var(--bg);color:var(--sub);border-radius:10px;padding:6px;cursor:pointer}\n.prbtn ha-icon{--mdc-icon-size:19px}.prbtn span{font-size:12px;font-weight:700}\n.prshade{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:15px}\n.prshade[hidden]{display:none}.prdialog{width:min(540px,100%);max-height:90vh;overflow:auto;background:var(--bg);color:var(--text);padding:20px;border-radius:20px}\n.prdialog h3{margin:0 0 14px}.prfields{display:flex;gap:8px;margin-bottom:10px}\n.prfields select,.prfields input{flex:1;min-width:0;padding:10px;border-radius:10px;color:var(--text);background:var(--bg);border:1px solid var(--sub)}\n.prfields button,.prfoot button{border:1px solid var(--sub);border-radius:10px;padding:10px;color:var(--text);background:var(--bg);cursor:pointer}\n.prline{display:flex;gap:10px;justify-content:space-between;width:100%;text-align:left;padding:12px;margin-bottom:6px;background:var(--bg);border:1px solid var(--sub);border-radius:12px;color:var(--text);cursor:pointer}\n.prline b{font-size:14px}.prline small{display:block;color:var(--sub);font-size:12px}\n.prline strong{white-space:nowrap}.prhelp{font-size:12px;color:var(--sub);line-height:1.5}.prfoot{display:flex;gap:8px;justify-content:flex-end;margin:12px 0}\n" + ".prtabs{display:flex;gap:7px;margin:10px 0}.prtab{flex:1;padding:10px;border:1px solid var(--sub);border-radius:10px;background:var(--bg);color:var(--text);cursor:pointer}.prtab.active{font-weight:700;outline:2px solid var(--ac)}.prline strong{font-size:13px;text-align:right;max-width:135px;white-space:normal}";
 
 class EinkaufFlexCard extends HTMLElement {
   setConfig(config) {
@@ -252,6 +252,10 @@ class EinkaufFlexCard extends HTMLElement {
     this._priceName = null;
     this._priceMarket = "kaufland";
     this._priceResults = [];
+    this._priceTab = "catalog";
+    this._pricePage = 1;
+    this._priceHasMore = false;
+    this._priceRequestId = 0;
     this._priceQuery = "";
     this._priceError = "";
     this._priceLoading = false;
@@ -417,82 +421,144 @@ class EinkaufFlexCard extends HTMLElement {
 
 
   async _openPrice(name) {
+    this._priceRequestId++;
     this._priceName = name;
     this._priceMarket = this._priceRows.get(norm(name))?.selected_market || "kaufland";
+    this._priceTab = "catalog";
+    this._pricePage = 1;
+    this._priceHasMore = false;
     this._priceQuery = name;
     this._priceResults = [];
     this._priceError = "";
+    this._priceLoading = false;
     this.shadowRoot.getElementById("prshade").hidden = false;
     this._drawPriceDialog();
     await this._lookupPrice();
   }
   _closePrice() {
+    this._priceRequestId++;
     this._priceName = null;
     this.shadowRoot.getElementById("prshade").hidden = true;
+  }
+  _selectPriceTab(source) {
+    if (!["catalog","offers"].includes(source) || source === this._priceTab) return;
+    this._priceTab = source;
+    this._pricePage = 1;
+    this._priceHasMore = false;
+    this._priceResults = [];
+    this._priceError = "";
+    this._lookupPrice();
   }
   _drawPriceDialog() {
     if (!this._priceName) return;
     const body = this.shadowRoot.getElementById("prbody");
-    const markets = [["kaufland","Kaufland"],["dm","dm (später)"],
-                     ["aldi","Aldi (später)"],["nahkauf","nahkauf (später)"]];
+    const markets = [["kaufland","Kaufland"],["dm","dm"],
+                     ["aldi","Aldi"],["nahkauf","nahkauf"]];
     const options = markets.map(p =>
       '<option value="'+p[0]+'"'+(this._priceMarket===p[0]?' selected':'')+
       '>'+esc(p[1])+'</option>').join("");
     const current = this._priceRows.get(norm(this._priceName));
-    const products = this._priceResults.map(p =>
-      '<button class="prline" data-act="pricechoose" data-code="'+esc(p.article_no)+
-      '"><span><b>'+esc(p.article_name)+'</b><small>'+esc(p.unit)+
-      ' · gültig bis '+esc(p.valid_to)+'</small></span><strong>'+
-      Number(p.price_eur).toLocaleString("de-DE",{style:"currency",currency:"EUR"})+
-      '</strong></button>').join("");
+    const tabs = [["catalog","Alle Produkte"],["offers","Angebote"]].map(
+      ([k,label]) => '<button type="button" class="prtab'+
+      (k === this._priceTab?' active':'')+
+      '" data-act="prtab" data-source="'+k+'">'+label+'</button>').join("");
+    const products = this._priceResults.map(p => {
+      const isCatalog = !!p.product_code;
+      const descriptor = isCatalog
+        ? [p.brand, p.quantity, "EAN: "+p.product_code].filter(Boolean).join(" · ")
+        : [p.unit, "Aktion gültig bis "+p.valid_to].filter(Boolean).join(" · ");
+      const price = p.price_eur != null && Number.isFinite(Number(p.price_eur))
+        ? Number(p.price_eur).toLocaleString("de-DE",{
+            style:"currency",currency:"EUR"
+          }) : "Preis nicht verfügbar";
+      const code = isCatalog ? p.product_code : p.article_no;
+      return '<button type="button" class="prline" data-act="pricechoose" '+
+        'data-kind="'+(isCatalog?'catalog':'offer')+'" data-code="'+esc(code)+
+        '"><span><b>'+esc(p.article_name)+'</b><small>'+esc(descriptor)+
+        '</small></span><strong>'+esc(price)+'</strong></button>';
+    }).join("");
+    const disclaimer = this._priceTab === "catalog"
+      ? "Open Food Facts ist ein unabhängiger Community-Katalog. Die Artikel sind nicht als Sortiment dieses Marktes bestätigt. Preise werden nicht geschätzt. Für eine gewählte EAN können später einzelne, nach Datum und Händler gekennzeichnete Open-Prices-Belege erscheinen."
+      : "Kaufland-Angebote via Parse.bot sind Filialaktionen, keine garantierten Kassenpreise. Nur bestätigte, gültige Angebote zeigen Preise.";
+    const empty = this._priceTab === "catalog"
+      ? "Keine passenden Katalogartikel gefunden. Anderen Suchbegriff oder Marke eingeben. Es gibt keine Vollständigkeitsgarantie."
+      : "Keine passenden aktuellen Angebote. Anderen Suchbegriff eingeben oder zum Produktkatalog wechseln.";
     body.innerHTML = '<h3>Produkt auswählen: '+esc(this._priceName)+'</h3>'+
-      '<div class="prfields"><select id="prmarket" aria-label="Markt">'+options+
-      '</select></div><div class="prfields"><input id="prquery" aria-label="Produkt suchen" '+
-      'placeholder="Produkt oder Marke" value="'+esc(this._priceQuery)+
-      '"><button data-act="pricesearch">Suchen</button></div>'+
+      '<div class="prfields"><select id="prmarket" aria-label="Bevorzugter Markt">'+
+      options+'</select></div>'+
+      '<div class="prtabs" role="group" aria-label="Produktquelle">'+tabs+'</div>'+
+      '<div class="prfields"><input id="prquery" aria-label="Produkt suchen" '+
+      'placeholder="Kategorie, Produkt oder Marke" value="'+esc(this._priceQuery)+
+      '"><button type="button" data-act="pricesearch">Suchen</button></div>'+
       (current?.selected_market?'<p class="prhelp">Gemerkte Auswahl: '+
-       esc(current.selected_article_name||current.selected_market)+'</p>':'')+
+        esc(current.selected_article_name || current.selected_market)+
+        (current.selected_quantity_label?' · '+esc(current.selected_quantity_label):'')+
+        ' · '+esc(current.selected_market)+'</p>':'')+
       (this._priceLoading?'<p class="prhelp">Suche läuft…</p>':
        this._priceError?'<p class="prhelp">'+esc(this._priceError)+'</p>':
-       products||'<p class="prhelp">Kein passendes gültiges Angebot. Andere Suchbegriffe ausprobieren oder nur den Markt merken.</p>')+
-      '<div class="prfoot"><button data-act="priceclose">Schließen</button>'+
-      '<button data-act="priceempty">Nur Markt merken</button></div>'+
-      '<p class="prhelp">Kaufland-Angebote via Parse.bot sind nicht als Kassenpreise bestätigt. Die Zuordnung bleibt gespeichert, abgelaufene Preise werden ausgeblendet.</p>';
+       products||'<p class="prhelp">'+empty+'</p>')+
+      (!this._priceLoading && !this._priceError &&
+       this._priceTab === "catalog" && this._priceHasMore
+       ? '<div class="prfoot"><button type="button" data-act="prmore">Weitere Produkte laden</button></div>' : '')+
+      '<div class="prfoot"><button type="button" data-act="priceclose">Schließen</button>'+
+      '<button type="button" data-act="priceempty">Nur Markt merken</button></div>'+
+      '<p class="prhelp">'+disclaimer+' · Daten: Open Food Facts / Open Prices (ODbL) bzw. Parse.bot.</p>';
   }
-  async _lookupPrice() {
-    if (!this._priceName) return;
+  async _lookupPrice(more = false) {
+    if (!this._priceName || (more && (this._priceLoading || !this._priceHasMore))) return;
     const field = this.shadowRoot.getElementById("prquery");
     if (field) this._priceQuery = field.value.trim();
-    const item = this._priceName, market = this._priceMarket;
+    const item = this._priceName, market = this._priceMarket, tab = this._priceTab;
+    const query = this._priceQuery;
+    const page = more ? this._pricePage + 1 : 1;
+    const requestId = ++this._priceRequestId;
+    if (!more) {
+      this._priceResults = [];
+      this._priceHasMore = false;
+      this._pricePage = 1;
+    }
     this._priceLoading = true; this._priceError = ""; this._drawPriceDialog();
     try {
       if (!this._priceEntry) throw Error("Preissensor nicht eingerichtet");
       const res = await this._hass.callWS({
         type:"call_service",domain:"einkaufsliste",service:"search_products",
-        service_data:{entry_id:this._priceEntry,query:this._priceQuery,market},
+        service_data:{entry_id:this._priceEntry,query,market,source:tab,page},
         return_response:true
       });
-      if (item !== this._priceName || market !== this._priceMarket) return;
+      if (requestId !== this._priceRequestId || item !== this._priceName ||
+          market !== this._priceMarket || tab !== this._priceTab) return;
       const data = res?.response || res;
-      this._priceResults = Array.isArray(data?.products) ? data.products : [];
-      if (!data?.available) this._priceError =
-        "Für diesen Markt ist derzeit keine Produktsuche verfügbar.";
+      const incoming = Array.isArray(data?.products) ? data.products : [];
+      this._priceResults = more ? this._priceResults.concat(
+        incoming.filter(p => !this._priceResults.some(old =>
+          (old.product_code || old.article_no) === (p.product_code || p.article_no)))
+      ) : incoming;
+      this._priceHasMore = !!data?.has_more;
+      this._pricePage = page;
+      if (!data?.available) this._priceError = tab === "offers"
+        ? "Für diesen Markt sind aktuell keine bestätigten Aktionsangebote angebunden."
+        : "Produktkatalog derzeit nicht verfügbar.";
     } catch (err) {
-      this._priceResults = [];
-      this._priceError = "Produktsuche nicht erreichbar";
+      if (requestId === this._priceRequestId) {
+        this._priceResults = [];
+        this._priceError = "Produktsuche nicht erreichbar; bitte später erneut suchen.";
+      }
     } finally {
-      if (item === this._priceName && market === this._priceMarket) {
+      if (requestId === this._priceRequestId && item === this._priceName) {
         this._priceLoading = false; this._drawPriceDialog();
       }
     }
   }
-  async _savePrice(articleNo) {
+  async _savePrice(code, kind) {
     if (!this._priceName || !this._priceEntry) return;
+    const data = {
+      entry_id:this._priceEntry,product:this._priceName,
+      market:this._priceMarket
+    };
+    if (kind === "catalog") data.product_code = code;
+    else data.article_no = code;
     try {
-      await this._hass.callService("einkaufsliste","choose_product",{
-        entry_id:this._priceEntry,product:this._priceName,
-        market:this._priceMarket,article_no:articleNo
-      });
+      await this._hass.callService("einkaufsliste","choose_product",data);
       this._closePrice(); this._toast("Markt und Produkt gespeichert");
     } catch (err) {
       this._priceError = "Auswahl konnte nicht gespeichert werden";
@@ -628,7 +694,8 @@ class EinkaufFlexCard extends HTMLElement {
     }
     const pr = this._priceRows?.get(norm(i.summary));
     const value = pr?.status === "priced"
-      ? Number(pr.price_eur).toLocaleString("de-DE", {style:"currency", currency:"EUR"})
+      ? (pr.price_origin === "crowdsourced_observation" ? "≈ " : "") +
+        Number(pr.price_eur).toLocaleString("de-DE", {style:"currency", currency:"EUR"})
       : pr?.selected_market || "";
     const prButton = '<button class="prbtn" data-act="priceopen" data-name="'+
       esc(i.summary)+'" title="Produkt und Markt wählen" aria-label="Produkt und Markt für '+
@@ -862,7 +929,9 @@ class EinkaufFlexCard extends HTMLElement {
       case "priceopen": return this._openPrice(d.name);
       case "priceclose": return this._closePrice();
       case "pricesearch": return this._lookupPrice();
-      case "pricechoose": return this._savePrice(d.code);
+      case "prmore": return this._lookupPrice(true);
+      case "prtab": return this._selectPriceTab(d.source);
+      case "pricechoose": return this._savePrice(d.code, d.kind);
       case "priceempty": return this._savePrice("");
       case "cat":
         this._openCat = this._openCat === d.cat ? null : d.cat; return this._renderDyn();

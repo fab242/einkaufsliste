@@ -136,3 +136,20 @@ Die vorhandene, aus Home Assistant gesicherte Flex-Karte v1.8.0 liegt jetzt vers
 5. Einkaufseintrag entfernen/erneut hinzufügen, um die gespeicherte Auswahl zu verifizieren; eine Zuordnung ändern und im nächsten Tagesangebot auf abgelaufene Preise prüfen.
 
 **Wichtig:** Diese Schritte sind noch nicht in Home Assistant durchgeführt; der Branch wird vor dem Merge und vor HA-Installation nur im privaten Projekt-Repository geprüft.
+
+
+## Freie Produktsuche: Open Food Facts und Open Prices (Version 0.5.0)
+
+**Kein Kaufland-Filialvollsortiment:** Open Food Facts liefert Community-Produktdaten mit EAN, Marke und Packungsgröße, jedoch keine Gewähr, dass sie in einer bestimmten Filiale geführt werden oder welchen Regalpreis sie haben.
+
+Die bestehende Flex-Karte 1.10.0 erhält zwei getrennte Reiter: **Alle Produkte** (Standard, inklusive Suche und Weitere-Produkte-Paginierung) und **Angebote** (bestehende Parse.bot-Kaufland-Filialaktionen). Bei fehlendem Preis steht ausdrücklich „Preis nicht verfügbar“. Eine EAN-Wahl wird zusammen mit Produktbezeichnung, Marke, Packungsgröße und Marktpräferenz lokal pro Einkaufsnamen gespeichert. Alte Artikel- und Angebotszuordnungen bleiben kompatibel.
+
+**Open Prices:** Nur für eine bewusst ausgewählte EAN fragt der Koordinator nach belegten, höchstens einen Tag alten deutschen EUR-Preisbeobachtungen bei der gewählten Händlerkette. Er kann **nicht** bestätigen, dass der genannte Preis in der konkret konfigurierten Kaufland-Filiale gilt. Ein Beleg erscheint als **≈ gemeldeter Preis** mit Herkunftshinweis, nicht als garantierter Regalpreis. Ergebnisse werden sechs Stunden gecacht, Preislosigkeit ist erlaubt.
+
+**API- und Datenschutzgrenzen:** Die OFF-Volltextsuche nutzt derzeit die ältere dokumentierte /cgi/search.pl-API, da /api/v2/search nur strukturierte Filter bietet. Pro HA-Eintrag wird mindestens 7 Sekunden zwischen Fremdabfragen gewartet (maximal 10 OFF-Suchanfragen/Minute/IP laut Betreiber), Suchergebnisse werden sechs Stunden lang mit max. 50 Suchseiten gecacht, maximal 25 Seiten à 80 rohe Ergebnisse unterstützt. Suchen starten nur beim bewussten Öffnen des Produktdialogs sowie beim Klick auf Suchen / Weitere Produkte; kein Anfrageversand je Taste. Der aktuelle Suchbegriff wird an Open Food Facts übertragen, **niemals die gesamte Todo-Liste**. Open Prices erhält nur eine zuvor explizit gewählte EAN. Es entstehen keine neuen kostenpflichtigen Parse.bot-Anfragen pro Katalogsuche.
+
+Datenherkunft: Open Food Facts und Open Prices unter Open Database License (ODbL); Aktionsangebote über Parse.bot sind separat. Anbieter- und Lizenzbedingungen beachten.
+
+**Freigaben:** Dieser Branch ist weder automatisch gemergt noch in Home Assistant installiert. Nach separatem Merge und separater HA-Freigabe aktuelle Integration 0.4.0 und Flex-Karte 1.9.0 sichern, Backend auf 0.5.0 und Flex-Karte auf 1.10.0 aktualisieren; Home Assistant-Konfigurationscheck und Browser-Hard-Reload durchführen. Vorhandene Todo-Liste, API-Schlüssel, Favoriten, Kategorien, Mengen, Symbolauswahl und Druckfunktionen erhalten.
+
+**Tests:** Wasser, Milch und Eier; Kategorien/Marken/Packungsgrößen, Weitere-Produkte-Seiten, EAN-Auswahl ohne Preis, Marken- und Marktwechsel, Wiederverwendung bei erneutem Hinzufügen sowie Ablauf von Preisbelegen. Die Abdeckung von Community-Daten wird nicht garantiert.

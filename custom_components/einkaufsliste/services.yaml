@@ -95,8 +95,8 @@ unlink_kaufland_offer:
         text: {}
 
 search_products:
-  name: Gespeicherte Angebote durchsuchen
-  description: Nur aktuelle, gecachte Händlerangebote. Bei Kaufland kein zusätzlicher API-Aufruf.
+  name: Produktkatalog oder Angebote durchsuchen
+  description: Explizite Katalogsuche bei Open Food Facts (Rate Limit und Cache) oder bereits gespeicherte Kaufland-Aktionen.
   fields:
     entry_id:
       name: Konfigurationseintrag
@@ -118,6 +118,15 @@ search_products:
             - dm
             - aldi
             - nahkauf
+    source:
+      name: Suchbereich
+      description: "catalog = Alle Produkte (Open Food Facts); offers = Kaufland-Angebote"
+      required: false
+      selector:
+        select:
+          options:
+            - catalog
+            - offers
 
 choose_product:
   name: Einkaufsprodukt und Markt speichern
@@ -145,6 +154,12 @@ choose_product:
             - nahkauf
     article_no:
       name: Bestätigte Kaufland-Artikelnummer
+      required: false
+      selector:
+        text: {}
+    product_code:
+      name: Barcode (EAN) aus Open Food Facts
+      description: Nur ein zuvor in der Suche bestätigter Barcode wird gespeichert.
       required: false
       selector:
         text: {}
