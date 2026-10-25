@@ -5,6 +5,7 @@ completing/removing list items. No similar product is silently selected.
 """
 from datetime import datetime, timedelta
 from .product_catalog import normalize
+from .open_prices import valid_ean
 
 MARKET_LABELS = {"kaufland": "Kaufland", "dm": "dm",
                  "aldi": "Aldi", "nahkauf": "nahkauf"}
@@ -92,4 +93,36 @@ def selected_price(selection, promotions, *, checked_at, now):
         "valid_to": p.valid_to.isoformat(),
         "price_origin": "parsebot_store_promotion",
         "price_warning": "Filialaktion via Parse.bot, kein garantierter Kassenpreis",
+    }
+
+
+
+def validate_catalog_selection(name, market, product_code, product_lookup):
+    """Store only an exact EAN returned by a prior Open Food Facts search.
+
+    The product identity is NOT proof of assortment, price, or store stock.
+    """
+    key = selection_key(name)
+    if not key or len(key) > 160:
+        raise ValueError("Produktname fehlt")
+    if market not in MARKET_LABELS:
+        raise ValueError("Unbekannter Markt")
+    if not valid_ean(product_code):
+        raise ValueError("Ungültige Produkt-EAN")
+    product = product_lookup(product_code)
+    if not isinstance(product, dict) or product.get("product_code") != product_code:
+        raise ValueError("Produkt nicht in der aktuellen Suche bestätigt")
+    if product.get("product_source") != "open_food_facts":
+        raise ValueError("Unbestätigte Produktquelle")
+    title = product.get("article_name")
+    if not isinstance(title, str) or not title.strip() or len(title) > 160:
+        raise ValueError("Ungültiger Produktname")
+    return {
+        "market": market,
+        "article_no": "",
+        "product_code": product_code,
+        "article_name": title,
+        "brand": str(product.get("brand") or "")[:120],
+        "quantity_label": str(product.get("quantity") or "")[:70],
+        "product_source": "open_food_facts",
     }
