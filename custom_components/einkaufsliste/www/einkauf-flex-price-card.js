@@ -678,36 +678,36 @@ class EinkaufFlexPriceCard extends HTMLElement {
       integration_missing: "Die Preis-Integration muss mit todo.wocheneinkauf verbunden werden."
     }[this._priceStatus] || "";
     const offers = (this._priceMarket === "kaufland" ? this._priceRows : []).map((row) =>
-      `<button class="pr-offer" data-act="prselect" data-number="${{esc(row.article_no)}"
+      `<button class="pr-offer" data-act="prselect" data-number="${esc(row.article_no)}"
          title="Dieses konkrete Angebot übernehmen">
-        <span class="pr-title">${{esc(row.article_name)}
-          <span class="pr-meta">${{esc(row.price_label)} · gültig bis ${{esc(row.valid_to)} · Kaufland-Angebot</span>
+        <span class="pr-title">${esc(row.article_name)}
+          <span class="pr-meta">${esc(row.price_label)} · gültig bis ${esc(row.valid_to)} · Kaufland-Angebot</span>
         </span>
-        <strong>${{Number(row.price_eur).toLocaleString("de-DE", {style:"currency",currency:"EUR"})}</strong>
+        <strong>${Number(row.price_eur).toLocaleString("de-DE", {style:"currency",currency:"EUR"})}</strong>
         <ha-icon icon="mdi:chevron-right"></ha-icon>
       </button>`
     ).join("");
     box.innerHTML = `<div class="pr-cover">
-      <div class="pr-panel" role="dialog" aria-modal="true" aria-label="Produktsuche ${{esc(item.summary)}">
-        <div class="pr-heading"><h3>${{esc(item.summary)} · Produkt wählen</h3>
+      <div class="pr-panel" role="dialog" aria-modal="true" aria-label="Produktsuche ${esc(item.summary)}">
+        <div class="pr-heading"><h3>${esc(item.summary)} · Produkt wählen</h3>
           <button data-act="prclose" aria-label="Schließen"><ha-icon icon="mdi:close"></ha-icon></button>
         </div>
-        ${{existing?.selected_market ? `<p class="pr-msg">Bisher: ${{esc(existing.selected_market)}
-          ${{existing.selected_article_name ? " · " + esc(existing.selected_article_name) : ""}
-          ${{existing.status === "priced" ? " · " + Number(existing.price_eur).toLocaleString("de-DE",{style:"currency",currency:"EUR"}) : " · aktuell ohne Preis"}</p>` : ""}
+        ${existing?.selected_market ? `<p class="pr-msg">Bisher: ${esc(existing.selected_market)}
+          ${existing.selected_article_name ? " · " + esc(existing.selected_article_name) : ""}
+          ${existing.status === "priced" ? " · " + Number(existing.price_eur).toLocaleString("de-DE",{style:"currency",currency:"EUR"}) : " · aktuell ohne Preis"}</p>` : ""}
         <label class="pr-market">Markt
           <select id="pr-market" aria-label="Markt auswählen">
-            ${{markets.map(([id, label]) => `<option value="${{id}" ${{this._priceMarket === id ? "selected" : ""}>${{label}</option>`).join("")}
+            ${markets.map(([id, label]) => `<option value="${id}" ${this._priceMarket === id ? "selected" : ""}>${label}</option>`).join("")}
           </select>
         </label>
         <label class="pr-query">
-          <input id="pr-query" value="${{esc(query)}" maxlength="120" aria-label="Angebote suchen" placeholder="Produktname oder Marke">
+          <input id="pr-query" value="${esc(query)}" maxlength="120" aria-label="Angebote suchen" placeholder="Produktname oder Marke">
           <button data-act="prsearch" title="Suchen"><ha-icon icon="mdi:magnify"></ha-icon></button>
         </label>
-        <p class="pr-msg">${{esc(this._priceError || label)}</p>
-        <div class="pr-results">${{offers}</div>
+        <p class="pr-msg">${esc(this._priceError || label)}</p>
+        <div class="pr-results">${offers}</div>
         <div class="pr-actions">
-          ${{existing?.selected_market ? `<button data-act="prclear">Auswahl zurücksetzen</button>` : ""}
+          ${existing?.selected_market ? `<button data-act="prclear">Auswahl zurücksetzen</button>` : ""}
           <button data-act="prsetmarket">Nur Markt merken</button>
           <button data-act="prclose">Abbrechen</button>
         </div>
