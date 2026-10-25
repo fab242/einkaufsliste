@@ -112,14 +112,36 @@ class BroadCatalogTests(unittest.TestCase):
             first = await search.search(session, "Wasser")
             second = await search.search(session, "  WASSER ")
             self.assertEqual(first, second)
+            self.assertEqual(len(first["products"]), 2)
+            self.assertFalse(first["has_more"])
             self.assertEqual(len(session.calls), 1)
             url, kwargs = session.calls[0]
             self.assertEqual(url, mod.SEARCH_URL)
             self.assertEqual(kwargs["params"]["search_terms"], "Wasser")
+            self.assertEqual(kwargs["params"]["page"], 1)
             self.assertFalse(kwargs["allow_redirects"])
             self.assertTrue(kwargs["headers"]["User-Agent"])
             self.assertEqual(search.selected_product(A)["product_code"], A)
             self.assertIsNone(search.selected_product("invalid"))
+
+        asyncio.run(run())
+
+    def test_pagination_and_source_has_more(self):
+        mod = adapter()
+        payload = {**items(), "count": 850}
+
+        async def run():
+            search = mod.CatalogSearch()
+            session = FakeSession(payload)
+            with patch.object(mod, "MIN_REQUEST_INTERVAL", 0):
+                page1 = await search.search(session, "Wasser", page=1)
+                page2 = await search.search(session, "Wasser", page=2)
+            self.assertTrue(page1["has_more"])
+            self.assertTrue(page2["has_more"])
+            self.assertEqual(session.calls[1][1]["params"]["page"], 2)
+            self.assertEqual(len(session.calls), 2)
+            self.assertEqual((await search.search(session, "Wasser", page=2)),
+                             page2)
 
         asyncio.run(run())
 
