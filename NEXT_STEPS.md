@@ -49,3 +49,14 @@
 - [ ] Nach Merge aktualisierte HA-Integration und Kachel installieren (separate Freigabe), vorhandene `todo.einkauf_favoriten` erhalten.
 - [ ] Persönlichen Key nur lokal in HA-Optionen setzen, `DE5233` kontrollieren, Live-Preise und Produktvariantenzuordnung in HA testen.
 - [ ] Nutzungsbedingungen, API-Kontingente und mögliche laufende Kosten beurteilen; eventuelle zusätzliche reguläre Preisquelle getrennt erschließen.
+
+
+## PR #11: Artikelauswahl pro Produkt und Markt (2026-10-25)
+
+- [x] Fehlende Preisansicht auf falsche Todo-Entität zurückgeführt (aktive Liste `todo.wocheneinkauf`, Favoriten `todo.einkauf_favoriten`).
+- [x] Neue unabhängige Flex-Preiskarte mit Button, Dialog, Suche, Händler- und Produktauswahl sowie gespeicherter Änderung vorbereitet.
+- [x] Lokale Backend-Services zur Auswahl, Speicherung und zum Zurücksetzen von Einkaufsartikel-Präferenzen angelegt; nur aus dem Kaufland-Cache gültige Angebote verwenden.
+- [ ] CI, JavaScript-Syntax und Regressionstests für PR #11 erfolgreich abschließen; PR überprüfen.
+- [ ] Nach gesonderter Merge-Freigabe und Installationsfreigabe HA-Integration `0.4.0` installieren, alte Kartenressource als Backup belassen, zweite Integration für `todo.wocheneinkauf` einrichten.
+- [ ] Karten-Dialog in HA manuell mit `Eier`, `Wasser`, freiem Suchartikel und Favoriten testen; gespeicherte Zuordnung nach erneutem Einkauf und Händlerwechsel prüfen.
+- [ ] Nächste Marktadapter (dm etc.) separat planen, einschließlich valider Livepreisquelle und Filialgenauigkeit.
