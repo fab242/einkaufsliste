@@ -1,5 +1,5 @@
 /* Einkauf Flex Card – eine Einkaufsliste mit Favoriten in Kategorien, Neumorph-Stil (Home Flex) */
-const EFC_VERSION = "1.11.3";
+const EFC_VERSION = "1.12.0";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const norm = (s) => String(s || "").trim().toLowerCase();
 
@@ -261,6 +261,9 @@ class EinkaufFlexCard extends HTMLElement {
     this._priceError = "";
     this._priceLoading = false;
     this._priceSensorId = null;
+    this._receiptPdf = null;
+    this._receiptPdfLoading = false;
+    this._receiptPdfError = "";
     this._priceFingerprint = null;
     this._favs = this._favs || [];
     this._syms = this._syms || [];
@@ -344,6 +347,8 @@ class EinkaufFlexCard extends HTMLElement {
           <button type="submit" class="btn raised" title="Hinzufügen" aria-label="Hinzufügen"><ha-icon icon="mdi:plus"></ha-icon></button>
         </form>
         <div class="pick" id="pick"></div>
+        <div class="sec"><button type="button" class="link" data-act="receiptpdfopen">Kaufland-Bon (PDF) importieren</button></div>
+        <input type="file" id="receiptpdffile" accept="application/pdf,.pdf" hidden>
         <div class="panel inset" id="symed"></div>
         <input type="file" id="symfile" accept="image/*" hidden>
         <div class="sec"><button class="sech" data-act="togglefav" aria-label="Favoriten ein- oder ausklappen"><ha-icon id="favchev" icon="mdi:chevron-down"></ha-icon><span>Favoriten</span><span class="fs" id="favsum"></span></button><button class="link" data-act="edit" id="editbtn">Bearbeiten</button></div>
@@ -357,13 +362,19 @@ class EinkaufFlexCard extends HTMLElement {
         <div class="list inset" id="done"></div>
         <div class="err" id="err"></div>
       </ha-card>
-      <div id="prshade" class="prshade" hidden><div class="prdialog" role="dialog" aria-modal="true" aria-label="Produkt und Markt auswählen"><div id="prbody"></div></div></div>`;
+      <div id="prshade" class="prshade" hidden><div class="prdialog" role="dialog" aria-modal="true" aria-label="Produkt und Markt auswählen"><div id="prbody"></div></div></div>
+      <div id="receiptshade" class="prshade" hidden><div class="prdialog" role="dialog" aria-modal="true" aria-label="Kaufland-Bon importieren"><div id="receiptbody"></div></div></div>`;
     root.getElementById("form").addEventListener("submit", (ev) => { ev.preventDefault(); this._addTyped(); });
     root.getElementById("symfile").addEventListener("change", (ev) => {
       const f = ev.target.files && ev.target.files[0];
       const name = this._upFor;
       ev.target.value = "";
       if (f && name) this._uploadSym(name, f);
+    });
+    root.getElementById("receiptpdffile").addEventListener("change", (ev) => {
+      const file = ev.target.files?.[0];
+      ev.target.value = "";
+      if (file) this._previewKauflandReceipt(file);
     });
     root.addEventListener("input", (ev) => {
       if (ev.target && ev.target.id === "symin") {
@@ -412,6 +423,7 @@ class EinkaufFlexCard extends HTMLElement {
     });
     root.addEventListener("click", (ev) => {
       if (ev.target?.id === "prshade") { this._closePrice(); return; }
+      if (ev.target?.id === "receiptshade") { this._closeKauflandReceipt(); return; }
       const el = ev.target.closest("[data-act]");
       if (el && root.contains(el)) this._act(el.dataset.act, el.dataset);
     });
@@ -1051,6 +1063,9 @@ class EinkaufFlexCard extends HTMLElement {
 
   _act(act, d) {
     switch (act) {
+      case "receiptpdfopen": return this.shadowRoot.getElementById("receiptpdffile")?.click();
+      case "receiptpdfclose": return this._closeKauflandReceipt();
+      case "receiptpdfconfirm": return this._confirmKauflandReceipt();
       case "priceopen": return this._openPrice(d.name);
       case "priceclose": return this._closePrice();
       case "pricesearch": return this._lookupPrice();
