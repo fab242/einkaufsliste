@@ -88,6 +88,9 @@ async function run() {
   }];
   paging.card._drawPriceDialog();
   assert.match(paging.body.innerHTML, /Weitere dm-Sorten suchen/);
+  assert.ok(paging.body.innerHTML.indexOf("Weitere dm-Sorten suchen") <
+            paging.body.innerHTML.indexOf("Proteinriegel 50%"),
+            "additional-search button must be visible above the results");
   const dmRequests = [];
   paging.card._hass = { callWS: async msg => {
     dmRequests.push(msg);
@@ -101,10 +104,55 @@ async function run() {
   assert.equal(dmRequests[0].service_data.page, 2);
   assert.equal(paging.card._pricePage, 2);
   assert.equal(paging.card._priceResults.length, 2);
-  assert.equal(paging.card._priceResults[1].product_code, "4066447319637");
+  assert.equal(paging.card._priceResults[0].product_code, "4066447319637",
+    "newly discovered varieties appear at the top of the result list");
   assert.equal(paging.card._priceHasMore, false);
   paging.card._drawPriceDialog();
   assert.doesNotMatch(paging.body.innerHTML, /Weitere dm-Sorten suchen/);
-  console.log("Einkauf Flex: dm online and receipt contracts passed");
+  assert.match(paging.body.innerHTML, /1 zusätzliche dm-Sorte/);
+  assert.match(paging.body.innerHTML, /role="status"/);
+
+  // A stored dm choice opens directly at dm Online rather than OFF.
+  const opened = setup(), openWs = [];
+  opened.card._priceTab = "catalog";
+  opened.card._hass = { callWS: async msg => {
+    openWs.push(msg);
+    return { response: { products: [], available: true, has_more: true } };
+  } };
+  await opened.card._openPrice("Wasser");
+  assert.equal(opened.card._priceMarket, "dm");
+  assert.equal(opened.card._priceTab, "offers");
+  assert.equal(openWs[0].service_data.source, "offers");
+  assert.equal(openWs[0].service_data.market, "dm");
+  assert.match(opened.body.innerHTML, /Weitere dm-Sorten suchen/);
+
+  // Manually changing the market to dm also selects its online tab and
+  // resets pagination. The other markets' initial catalog tab is unchanged.
+  const switched = setup(), switchedWs = [];
+  switched.card._priceMarket = "kaufland";
+  switched.card._priceTab = "catalog";
+  switched.card._pricePage = 3;
+  switched.card._priceHasMore = true;
+  switched.card._hass = { callWS: async msg => {
+    switchedWs.push(msg);
+    return { response: { products: [], available: true, has_more: true } };
+  } };
+  await switched.card._changePriceMarket("dm");
+  assert.equal(switched.card._priceTab, "offers");
+  assert.equal(switched.card._pricePage, 1);
+  assert.equal(switchedWs.length, 1);
+  assert.equal(switchedWs[0].service_data.market, "dm");
+  assert.equal(switchedWs[0].service_data.source, "offers");
+
+  const defaultMarket = setup(), defaultWs = [];
+  defaultMarket.card._priceRows.get("wasser").selected_market = "kaufland";
+  defaultMarket.card._hass = { callWS: async msg => {
+    defaultWs.push(msg);
+    return { response: { products: [], available: true, has_more: false } };
+  } };
+  await defaultMarket.card._openPrice("Wasser");
+  assert.equal(defaultMarket.card._priceTab, "catalog");
+  assert.equal(defaultWs[0].service_data.source, "catalog");
+  console.log("Einkauf Flex: dm online, typo UX and receipt contracts passed");
 }
 run().catch(err => { console.error(err); process.exitCode = 1; });
