@@ -165,3 +165,17 @@ Hinweis: Frühere offene Installationsaufgaben sind als historische Planungsstä
 - [ ] **Merge nur mit erneuter ausdrücklicher Freigabe**.
 - [ ] **HA-Deployment nur mit eigener ausdrücklicher Freigabe**, Sicherung der betroffenen Dateien/Ressource, Konfigurationsprüfung und kontrolliertem Neustart.
 - [ ] Nach späterem HA-Rollout praktische UI-Erstsuche am Endgerät testen; EAN `4066447319637` direkt in den ersten Ergebnissen, Onlinepreis klar gekennzeichnet, Kaufland, Einkaufsliste und Favoriten unverändert.
+
+
+## Kaufland-Card-XTRA-Bonimport – Entwicklungs-PR
+
+- [x] Sicheren lokalen Kaufland-PDF-Pfad mit begrenzter pypdf-Textextraktion und striktem Gesamtbetragsabgleich vorbereiten.
+- [x] Vorschau und Bestätigungsdienst mit EAN-, Preis-, Rabatt-, Pfand-, Rückgabe- und Dublettenprüfung entwickeln.
+- [x] Flex-Karte: PDF-Dateiauswahl, sichere HTML-Vorschau, gezielte EAN-Eingabe, expliziter Importbutton.
+- [x] API-Adapter standardmäßig deaktiviert, ausschließlich Offline-Verarbeitung synthetischer Antworten, keine Login- oder Netzwerkkommunikation.
+- [x] Synthetic PDF-/API-/Session-/Frontend-Tests, Abhängigkeit und CI konfigurieren.
+- [ ] PR-CI und Tests abwarten; gegebenenfalls Korrekturen auf Feature-Branch.
+- [ ] PR-Review und **separat freigegebener Merge**.
+- [ ] HA-Update nur nach **separat ausdrücklicher Installationsfreigabe**, Backup, Config-Check, Neustart und Bestandskontrolle.
+- [ ] Mit eigenem deutschen Kaufland-Card-XTRA-PDF vom Endgerät prüfen, welche Zeilen das tatsächliche Layout liefert; bei Änderungen ohne personenbezogene Testfixtures nachbessern.
+- [ ] Inoffiziellen API-Abruf erst nach nachgewiesener DE-Funktion, verbindlich geklärtem Nutzungsrecht und separater Sicherheits-/Login-/Rollout-Freigabe evaluieren.
