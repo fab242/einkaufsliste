@@ -1,4 +1,5 @@
 """Home Assistant polling coordinator; never changes shopping-list items."""
+import asyncio
 import logging
 from datetime import datetime, timezone
 from datetime import timedelta
@@ -24,6 +25,7 @@ from .open_prices import fetch_open_prices
 from .dm_mcp import fetch_dm_mcp
 from .receipt_prices import latest_receipt_price
 from .dm_mcp import fetch_dm_mcp
+from .kaufland_receipt_import import ReceiptImportSession
 from .kaufland_parsebot import (
     fetch_promotions, parse_promotions, linked_offers,
     SOURCE_URL as KAUFLAND_SOURCE_URL,
@@ -46,6 +48,8 @@ class EinkaufslisteCoordinator(DataUpdateCoordinator):
         self.catalog = CatalogSearch()
         self.dm_catalog_products = {}  # only explicit dm search results; bounded
         self.dm_search_cache = {}  # bounded public catalog page cache, not personal data
+        self.kaufland_receipt_session = ReceiptImportSession()  # RAM only, never raw PDFs
+        self.kaufland_receipt_import_lock = asyncio.Lock()
         self._selected_price_cache = {}
 
     def markets(self):
