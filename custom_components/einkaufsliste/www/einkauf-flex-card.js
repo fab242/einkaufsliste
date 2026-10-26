@@ -663,6 +663,10 @@ class EinkaufFlexCard extends HTMLElement {
     const body = this.shadowRoot?.getElementById("receiptbody");
     if (!shade || !body) return;
     shade.hidden = false;
+    const retained = new Map();
+    if (typeof body.querySelectorAll === "function")
+      for (const input of body.querySelectorAll(".receipt-code, .receipt-price"))
+        retained.set(input.className+"-"+input.dataset.index, input.value);
     const preview = this._receiptPdf;
     const title = '<h3>Kaufland-Bon lokal importieren</h3>';
     const note = '<p class="prhelp">Die PDF-Datei wird nur zur Vorschau an Home Assistant übertragen; '+
@@ -693,6 +697,11 @@ class EinkaufFlexCard extends HTMLElement {
       : '<p class="prhelp">PDF wird lokal ausgewertet…</p>';
     body.innerHTML = title + note + error + content +
       '<div class="prfoot"><button type="button" data-act="receiptpdfclose">Schließen</button></div>';
+    if (typeof body.querySelectorAll === "function")
+      for (const input of body.querySelectorAll(".receipt-code, .receipt-price")) {
+        const key = input.className+"-"+input.dataset.index;
+        if (retained.has(key)) input.value = retained.get(key);
+      }
   }
   async _previewKauflandReceipt(file) {
     this._receiptPdf = null;
