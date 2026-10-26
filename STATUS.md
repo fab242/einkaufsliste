@@ -133,3 +133,12 @@
 - Nur auf `feature/dm-proteinbars-initial-results-20261026`: Bei expliziter dm-Kategoriesuche einmalig höchstens zwei Provider-Aufrufe (normal + `Toffee Crisp`), valide zusätzliche EANs vor der normalen Liste, Deduplizierung/Marken- und Kategoriefilter. Folgeseiten überspringen bereits verwendete Suchfacette; bei einem isolierten Fehler der Erst-Ergänzung bleibt die Grundsuche verfügbar und das Nachladen ermöglicht erneuten Versuch.
 - Cache: fünf Minuten, höchstens zwölf Suchbegriffe, pro Abfrage ein asynchrones Lock; gleiche kanonisierte Schreibweisen teilen den Cache. UI macht automatisch ergänzte Sorten als solche sichtbar, ohne Produkt- oder Preisauswahl.
 - Backend 0.6.4, Flex-Karte 1.11.3, Tests und README auf Feature-Branch. **Kein Merge und kein HA-Rollout** ohne gesonderte Freigabe; keine Einkaufslisten-, Favoriten- oder Kaufland-Daten geändert.
+
+
+## 2026-10-26 – Kaufland-PDF-Bonimport + deaktivierter API-Adapter (Feature-Branch)
+
+- Ausgangsbasis: `main` Commit `3b69d35bd3ea0cddd2199d18b49b914d00925b7e`; HA Backend 0.6.4 / Flex-Karte 1.11.3 nach gesondertem Rollout bestätigt.
+- Entwicklungs-Branch `feature/kaufland-receipt-pdf-safe-api-20261026`: Backend **0.7.0**, Flex **1.12.0**, neue lokale Kaufland-PDF-Vorschau (pypdf 6.20.0), explizite EAN-/Preis-Auswahl, serverseitige Plausibilität/Bon-Summenprüfung, in RAM befristetes Vorschau-Token und lokale SHA-256-Dublettenprüfung. Keine vollständigen Bons als gespeicherte Dateien.
+- Zahlungen, Rabatte, Pfand und Rückgaben bleiben getrennt; ohne eindeutige Zuordnung und bestätigte EAN wird kein Artikelpreis gespeichert. Keine externen Kundendaten/Passwörter/Tokens in GitHub, keine Änderung an Einkaufsliste/Favoriten.
+- API-Modul ist **nur eine gesperrte, offline testbare JSON-Normalisierung** ohne Kaufland-Konto, Login, Token, Netzclient oder Live-API-Abfrage. Deutschland-Unterstützung und Nutzungserlaubnis sind weiterhin nicht bestätigt.
+- **Nur GitHub-Feature-Branch/PR; kein Merge und keine HA-Installation**. Prüfung an echten privaten PDFs erst nach eigenständigem Rollout und ohne Hochladen nach GitHub.
