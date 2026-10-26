@@ -26,7 +26,7 @@ def valid_ean(code: str) -> bool:
 
 def parse_open_prices(data: dict, *, barcode: str, variant_id: str,
                       markets: tuple[str, ...], today=None,
-                      *, max_age_days: int = 1,
+                      max_age_days: int = 1,
                       regular_only: bool = False) -> list[Offer]:
     if not valid_ean(barcode) or not isinstance(data, dict):
         return []
