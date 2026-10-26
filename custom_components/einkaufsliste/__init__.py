@@ -10,7 +10,7 @@ from .coordinator import EinkaufslisteCoordinator
 from .product_catalog import DEFAULT_CATALOG, normalize
 from .shopping_planner import choose_markets
 from .open_prices import valid_ean
-from .dm_mcp import fetch_dm_products
+from .dm_mcp import fetch_dm_product_page
 from .receipt_prices import (
     validate_receipt_line, parse_receipt_import, append_receipts,
     remove_receipt, list_receipt_prices,
@@ -140,8 +140,11 @@ async def _async_search_products(call: ServiceCall):
         # Only a manual search sends this search term to dm. Do not infer prices
         # from a similar product or attach them before an exact EAN choice.
         try:
-            products = await fetch_dm_products(
-                async_get_clientsession(call.hass), query)
+            result = await fetch_dm_product_page(
+                async_get_clientsession(call.hass), query,
+                page=call.data.get("page", 1),
+                cache=coordinator.dm_search_cache)
+            products = result["products"]
         except Exception:
             return {"products": [], "market": market, "source": "offers",
                     "available": False,
@@ -154,7 +157,7 @@ async def _async_search_products(call: ServiceCall):
             }
         return {
             "products": products, "market": market, "source": "offers",
-            "available": True,
+            "available": True, "has_more": result["has_more"],
             "source_label": "Offizieller dm Online-Katalog",
             "price_disclaimer": "Onlinepreis, kein bestätigter Regalpreis",
         }
