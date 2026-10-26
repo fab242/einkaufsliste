@@ -149,6 +149,31 @@ for package, directory in (("custom_components", root),
 adapter = importlib.import_module("custom_components.einkaufsliste.dm_mcp")
 results = adapter.parse_dm_products(name_call)
 print("BRANCH_ADAPTER_COUNT", len(results))
+import csv, io, collections
+if isinstance(nameval, str):
+    try:
+        chunks = json.loads(nameval)
+    except ValueError:
+        chunks = [nameval]
+    if isinstance(chunks, list) and chunks and isinstance(chunks[0], str):
+        table = chunks[0]
+        header, _, data_body = table.partition("\n")
+        import re
+        shape = re.fullmatch(r"products\[(\d{1,2})\]\{([A-Za-z][A-Za-z0-9_,]*)\}:", header.strip())
+        print("TOON_HEADER_MATCH", bool(shape))
+        if shape:
+            cols = shape.group(2).split(",")
+            print("TOON_DECLARED_ROWS", shape.group(1), "TOON_COLUMNS", len(cols))
+            print("TOON_REQUIRED_FIELDS", set(("gtin", "title", "price", "appLink")) <= set(cols))
+            try:
+                csvrows = list(csv.reader(io.StringIO(data_body), strict=True, skipinitialspace=True))
+                print("TOON_CSV_ROW_COUNT", len(csvrows))
+                print("TOON_CSV_LENGTHS", sorted(collections.Counter(len(row) for row in csvrows).items()))
+                print("TOON_FIRST_IDENT_LEN", len(csvrows[0][0]) if csvrows and csvrows[0] else 0)
+                print("TOON_FIRST_PRICE_REPR", repr(csvrows[0][cols.index("price")])[:70] if csvrows and len(csvrows[0]) == len(cols) else "not-aligned")
+            except csv.Error as err:
+                print("TOON_CSV_ERROR", repr(str(err))[:130])
+
 exact = [r for r in results if r["product_code"] == "4070765017526"]
 print("BRANCH_ADAPTER_EXACT_GTIN", len(exact))
 if exact:
