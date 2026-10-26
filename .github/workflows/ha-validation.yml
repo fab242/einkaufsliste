@@ -13,6 +13,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m compileall -q custom_components
+      - run: python -m pip install pypdf==6.20.0
       - run: python -m unittest discover -v
       - run: node --check custom_components/einkaufsliste/www/einkaufsliste-price-card.js
       - run: node --check custom_components/einkaufsliste/www/einkauf-flex-card.js
