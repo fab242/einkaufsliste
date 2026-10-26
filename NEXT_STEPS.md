@@ -165,3 +165,16 @@ Hinweis: Frühere offene Installationsaufgaben sind als historische Planungsstä
 - [ ] **Merge nur mit erneuter ausdrücklicher Freigabe**.
 - [ ] **HA-Deployment nur mit eigener ausdrücklicher Freigabe**, Sicherung der betroffenen Dateien/Ressource, Konfigurationsprüfung und kontrolliertem Neustart.
 - [ ] Nach späterem HA-Rollout praktische UI-Erstsuche am Endgerät testen; EAN `4066447319637` direkt in den ersten Ergebnissen, Onlinepreis klar gekennzeichnet, Kaufland, Einkaufsliste und Favoriten unverändert.
+
+
+## Kaufland-Kassenbons sicher importieren
+
+- [x] Lokalen Parser deutscher, textbasierter Kaufland-PDFs mit strengen Größenlimits und centgenauer Bon-Abstimmung auf Feature-Branch erstellen.
+- [x] Manuelle EAN- und tatsächlich-bezahlter-Preis-Bestätigung, Konsolen-Vorschau, explizites Export-Bestätigungswort und privaten lokalen Export-Dublettenindex ergänzen.
+- [x] Netzwerklosen, standardmäßig gesperrten Adapter für synthetische API-Transaktionsantworten hinzufügen.
+- [x] Regressionstests und Dokumentation zu Grenzen und Datenschutz auf Branch anlegen.
+- [ ] PR und CI abnehmen. Merge nach main nur mit gesonderter ausdrücklicher Freigabe.
+- [ ] Optional später eigener HA-Dashboard-PDF-Upload und serverseitige Import-Dublettenprüfung auf Basis eines neu freizugebenden Plans (aktuell erfolgt JSON-Import ausdrücklich manuell).
+- [ ] Vor echtem Import einen anonymisierten deutschen Kaufland-Text-PDF-Bon lokal gegen den Parser testen; Bonlayouts abweichender Versionen scheitern absichtlich.
+- [ ] Separater HA-Rollout nur nach ausdrücklicher Freigabe und Backup.
+- [ ] Live-Kaufland-API und Kontoanmeldung bleiben aus, bis DE-Card-XTRA-Kompatibilität, sicherer Login und Nutzungsrecht geklärt sind; dafür eigene Freigabe.
