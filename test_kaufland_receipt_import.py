@@ -1,5 +1,6 @@
 """Fully offline synthetic German Kaufland PDF and API safety regressions."""
 import importlib
+import importlib.util
 import io
 import json
 import pathlib
@@ -187,6 +188,74 @@ class KauflandApiTests(unittest.TestCase):
                            "gtin": "wrong", "unitPrice": 150, "total": 150}],
         }]})
         self.assertIsNone(result[0]["positions"][0]["product_code"])
+
+
+class KauflandCliTests(unittest.TestCase):
+    def _cli(self):
+        spec = importlib.util.spec_from_file_location(
+            "kaufland_cli_local",
+            pathlib.Path(__file__).resolve().parent /
+            "tools" / "kaufland_receipt_import.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def test_explicit_confirmation_private_export_and_duplicate_ledger(self):
+        cli = self._cli()
+        with tempfile.TemporaryDirectory() as folder:
+            pdf = pathlib.Path(folder) / "synthetischer-bon.pdf"
+            pdf.write_bytes(b"%PDF-synthetic-test")
+            out = pathlib.Path(folder) / "import.json"
+            ledger = pathlib.Path(folder) / "dedup.json"
+            answers = iter(("4006381333931", "1.49", "", "IMPORTIEREN"))
+            with patch.object(cli.parser, "parse_kaufland_pdf",
+                              return_value=decoded(NO_DISCOUNT)):
+                self.assertTrue(cli.process(
+                    pdf, out, ledger, input_fn=lambda prompt: next(answers),
+                    print_fn=lambda *args: None))
+                rows = json.loads(out.read_text(encoding="utf-8"))
+                self.assertEqual(len(rows), 1)
+                self.assertEqual(rows[0]["product_code"], "4006381333931")
+                self.assertNotIn("Kartennummer", out.read_text())
+                self.assertNotIn("Wasser Still", out.read_text())
+                self.assertEqual(len(json.loads(ledger.read_text())), 1)
+                with self.assertRaisesRegex(ValueError, "bereits exportiert"):
+                    cli.process(pdf, pathlib.Path(folder) / "another.json",
+                                ledger, input_fn=lambda p: "X",
+                                print_fn=lambda *args: None)
+
+    def test_no_export_without_exact_confirmation(self):
+        cli = self._cli()
+        with tempfile.TemporaryDirectory() as folder:
+            pdf = pathlib.Path(folder) / "test.pdf"
+            pdf.write_bytes(b"%PDF-synthetic-test")
+            out = pathlib.Path(folder) / "import.json"
+            ledger = pathlib.Path(folder) / "ledger.json"
+            answers = iter(("4006381333931", "1.49", "", "nein"))
+            with patch.object(cli.parser, "parse_kaufland_pdf",
+                              return_value=decoded(NO_DISCOUNT)):
+                self.assertFalse(cli.process(
+                    pdf, out, ledger, input_fn=lambda p: next(answers),
+                    print_fn=lambda *args: None))
+            self.assertFalse(out.exists())
+            self.assertFalse(ledger.exists())
+
+    def test_no_export_without_valid_code(self):
+        cli = self._cli()
+        with tempfile.TemporaryDirectory() as folder:
+            pdf = pathlib.Path(folder) / "test.pdf"
+            pdf.write_bytes(b"%PDF-synthetic-test")
+            out = pathlib.Path(folder) / "import.json"
+            ledger = pathlib.Path(folder) / "ledger.json"
+            answers = iter(("invalid", "1.49", "", "IMPORTIEREN"))
+            with patch.object(cli.parser, "parse_kaufland_pdf",
+                              return_value=decoded(NO_DISCOUNT)):
+                with self.assertRaises(ValueError):
+                    cli.process(pdf, out, ledger,
+                                input_fn=lambda p: next(answers),
+                                print_fn=lambda *args: None)
+            self.assertFalse(out.exists())
+            self.assertFalse(ledger.exists())
 
 
 if __name__ == "__main__":
