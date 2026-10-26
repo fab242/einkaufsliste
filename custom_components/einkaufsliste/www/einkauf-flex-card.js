@@ -600,9 +600,9 @@ class EinkaufFlexCard extends HTMLElement {
     const raw = (root.getElementById("prreceiptprice")?.value || "").trim();
     const amount = raw.replace(",", ".");
     const purchased_on = root.getElementById("prreceiptdate")?.value || "";
-    if (!/^\\d{1,5}(?:\\.\\d{1,2})?$/.test(amount) ||
+    if (!/^\d{1,5}(?:\.\d{1,2})?$/.test(amount) ||
         Number(amount) <= 0 || Number(amount) > 10000 ||
-        !/^\\d{4}-\\d{2}-\\d{2}$/.test(purchased_on)) {
+        !/^\d{4}-\d{2}-\d{2}$/.test(purchased_on)) {
       this._priceError = "Preis oder Kaufdatum ungültig.";
       this._drawPriceDialog();
       return;
