@@ -133,3 +133,11 @@
 - Nur auf `feature/dm-proteinbars-initial-results-20261026`: Bei expliziter dm-Kategoriesuche einmalig höchstens zwei Provider-Aufrufe (normal + `Toffee Crisp`), valide zusätzliche EANs vor der normalen Liste, Deduplizierung/Marken- und Kategoriefilter. Folgeseiten überspringen bereits verwendete Suchfacette; bei einem isolierten Fehler der Erst-Ergänzung bleibt die Grundsuche verfügbar und das Nachladen ermöglicht erneuten Versuch.
 - Cache: fünf Minuten, höchstens zwölf Suchbegriffe, pro Abfrage ein asynchrones Lock; gleiche kanonisierte Schreibweisen teilen den Cache. UI macht automatisch ergänzte Sorten als solche sichtbar, ohne Produkt- oder Preisauswahl.
 - Backend 0.6.4, Flex-Karte 1.11.3, Tests und README auf Feature-Branch. **Kein Merge und kein HA-Rollout** ohne gesonderte Freigabe; keine Einkaufslisten-, Favoriten- oder Kaufland-Daten geändert.
+
+
+## 2026-10-26 – Sicherer Kaufland-Bonimport, Stufen 1/2 (Feature-Branch)
+
+- Auf Branch feature/kaufland-receipts-safe-import-20261026: lokales Konsolenwerkzeug für deutschen Kaufland-Text-PDF-Export. Vor JSON-Ausgabe werden Datum, Filiale/Kasse/Bonkennung, Mengen, Rabatte/Pfand/Retouren und centgenaue Summe geprüft; EAN und bezahlter Stückpreis müssen ausdrücklich bestätigt werden.
+- Keine vollständigen Bons, Einkaufslisten, Zahlungsdaten oder Zugangsdaten in GitHub. Private Ausgabe mit Modus 0600; SHA-256-basierter lokaler Export-Dublettenindex. Der separate HA-Importservice existiert bereits und muss **zusätzlich manuell** ausgeführt werden; eine neue Dashboard-Uploadfunktion oder serverseitige Dublettenerkennung für diese manuelle Übergabe wurde nicht implementiert.
+- Strikt deaktivierter, netzwerkfreier API-Antwortadapter mit synthetischer DE/EUR-Prüfung, keine Kaufland-Anmeldung, keine realen Transaktionsabfragen.
+- Unverändert auf main/HA: Backend 0.6.4, Flex-Karte 1.11.3. **Kein Merge, kein HA-Rollout.** CI- und Integrationstests im PR prüfen.

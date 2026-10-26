@@ -1,5 +1,30 @@
 # Einkaufsliste – Produktpreise direkt in Home Assistant
 
+
+## Kaufland: sicherer Offline-Bonimport / gesperrter API-Adapter – Feature-Branch
+
+**Stand:** Nur auf dem Feature-Branch feature/kaufland-receipts-safe-import-20261026. Auf main und in Home Assistant verbleiben Backend **0.6.4** und Flex-Karte **1.11.3**. Kein Merge und kein HA-Rollout im Rahmen dieser Umsetzung.
+
+**Stufe 1 – lokal und kontrolliert:** Ein offline ausführbares Werkzeug unter tools/kaufland_receipt_import.py liest einen zuvor selbst heruntergeladenen, textbasierten deutschen Kaufland-Bon als PDF. Es verlangt die exakte, extern am Produkt geprüfte EAN sowie den bezahlten Einzelpreis für jede gewünschte Position. Ohne ausdrücklich eingegebenes Bestätigungswort **IMPORTIEREN** entsteht keine Datei. Das resultierende JSON enthält ausschließlich die bereits unterstützten Felder EAN, Händler, historischer Preis, Kaufdatum und Rabattkennzeichen.
+
+Installation auf einem vertrauenswürdigen privaten Rechner mit Python 3.11 oder neuer:
+
+    python -m pip install pypdf==6.21.2
+    python tools/kaufland_receipt_import.py /privat/bon.pdf --out /privat/kaufland-import.json
+
+**Wichtig:** Dies ist ein lokales Kommandozeilenwerkzeug, **noch kein PDF-Upload im Home-Assistant-Dashboard**. Die erzeugte Datei muss anschließend über den vorhandenen HA-Dienst einkaufsliste.import_receipt_prices manuell als lines_json übertragen werden. Die Nutzung des Werkzeugs verbindet sich weder mit Kaufland noch mit Home Assistant. Der Dienst erfordert die bekannte entry_id. Bondatei und JSON nie in GitHub oder fremden Online-Systemen ablegen.
+
+**Parser- und Datenschutzgrenzen:** Maximal 500 KiB PDF, fünf Seiten, 35.000 Textzeichen und 75 Positionen; deutsche Text-PDFs mit Bon-Datum, Filiale, Kasse, Bonnummer und Artikelübersicht. Mengen- und Positionsbeträge, Rabattzeilen und Bonsumme müssen centgenau übereinstimmen. Bild-PDFs, verschlüsselte Dateien und nicht erkannte Layouts werden abgewiesen. Kein OCR, keine Ableitung von EANs aus Produktnamen. Pfand, Leergut, Rückgaben und unklare Gewichtspositionen dürfen nicht als positive Packungspreise übernommen werden. Bei Rabatten muss der endgültig bezahlte Einzelpreis vom Nutzer selbst verifiziert werden. Speichern ausschließlich bereits bestätigter Artikel; die Roh-PDF und persönliche Bonangaben bleiben außen vor.
+
+Ein lokaler, nur aus einem SHA-256-Fingerabdruck bestehender Bon-Dublettenindex verhindert den erneuten Export derselben Belegkennung auf demselben Rechner. Zieldateien werden mit privaten Dateirechten 0600 **ohne Überschreiben** erzeugt. **Noch nicht implementiert:** eine unabhängige serverseitige Dublettenprüfung nach manueller Übergabe desselben JSON an den HA-Dienst; deshalb den Importdienst nicht mehrfach mit derselben Datei aufrufen. Das Programm verarbeitet keine echten Bons im CI.
+
+**Stufe 2 – API-Vertrag gesperrt:** Das Modul custom_components/einkaufsliste/kaufland_receipt_api.py enthält ausschließlich die Validierung bereits vorliegender **synthetischer** DE/EUR-Transaktionsdaten. Es ist standardmäßig deaktiviert; jeder Aufruf der Abruffunktion schlägt ohne Netzwerk, Login, Passwort oder Tokens fehl. Deutsche Card-XTRA-API-Kompatibilität und Nutzungserlaubnis sind nicht nachgewiesen. Kein automatischer Abruf und keine Hintergrundsynchronisierung.
+
+**Testabdeckung:** Offline-Regression für Bonsummen, Mengen, Pfand, Rückgaben, Rabatte, Datums- und EAN-Validierung, explizite Einwilligung vor Export, lokale Dublettenprüfung, gesperrte API und ungültige API-Antworten. Noch notwendig vor produktiver Nutzung: reales deutsches Bonlayout anonymisiert verifizieren, Browser-/HA-Oberfläche separat planen und testen, Nutzungsbedingungen einer offiziellen API klären.
+
+---
+
+
 ## dm-Proteinriegel sofort in der Erstsuche – 0.6.4 / Flex 1.11.3 (Feature-Branch)
 
 **Status:** Nur auf dem Feature-Branch als Pull Request; **nicht nach `main` gemergt, nicht in Home Assistant installiert**. Stand vor diesem PR: GitHub `main` und HA Backend **0.6.3**, Flex-Karte **1.11.2**. Für Merge und Live-Installation sind jeweils separate ausdrückliche Freigaben erforderlich.
