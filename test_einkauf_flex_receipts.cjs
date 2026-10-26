@@ -210,6 +210,52 @@ async function run() {
   assert.equal(withoutMetadata.card._priceAutoRefinedCount, 0);
   assert.doesNotMatch(withoutMetadata.body.innerHTML,
     /zusätzliche dm-Sorte\(n\) bereits/);
-  console.log("Einkauf Flex: initial dm varieties and receipt contracts passed");
+  // Local PDF preview must not persist a receipt, infer EANs or hide consent.
+  const receiptPdf = setup();
+  receiptPdf.fields.receiptbody = { innerHTML: "" };
+  receiptPdf.fields.receiptshade = { hidden: true };
+  receiptPdf.card._receiptPdf = {
+    token: "private-temporary-token", purchased_on: "2026-10-26",
+    total_eur: "1.49", unallocated_discount_eur: "0.00",
+    requires_price_review: false, skipped_lines: 0,
+    products: [{
+      name: 'Testmilch <img src=x onerror=alert(1)>',
+      quantity: 1, line_total_eur: "1.49", price_eur: "1.49",
+    }],
+  };
+  receiptPdf.card._receiptPdfLoading = false;
+  receiptPdf.card._receiptPdfError = "";
+  receiptPdf.card._drawKauflandReceipt();
+  assert.equal(receiptPdf.fields.receiptshade.hidden, false);
+  assert.match(receiptPdf.fields.receiptbody.innerHTML, /Kaufland-Bon lokal importieren/);
+  assert.match(receiptPdf.fields.receiptbody.innerHTML, /EAN-8 oder EAN-13/);
+  assert.match(receiptPdf.fields.receiptbody.innerHTML, /verbindlich importieren/);
+  assert.doesNotMatch(receiptPdf.fields.receiptbody.innerHTML, /<img/);
+  assert.match(receiptPdf.fields.receiptbody.innerHTML, /&lt;img/);
+  assert.doesNotMatch(receiptPdf.fields.receiptbody.innerHTML, /private-temporary-token/);
+  assert.doesNotMatch(receiptPdf.fields.receiptbody.innerHTML, /4006381333931/);
+  receiptPdf.card._receiptPdf.requires_price_review = true;
+  receiptPdf.card._receiptPdf.unallocated_discount_eur = "0.20";
+  receiptPdf.card._receiptPdf.products[0].price_eur = "";
+  receiptPdf.card._drawKauflandReceipt();
+  assert.match(receiptPdf.fields.receiptbody.innerHTML, /tatsächlich bezahlten Stückpreis/);
+  const ws = [];
+  receiptPdf.card.shadowRoot.querySelectorAll = () => [
+    { value: "4006381333931", dataset: { index: "0" } },
+  ];
+  receiptPdf.card.shadowRoot.querySelector = () => ({ value: "1.29" });
+  receiptPdf.card._hass = { callWS: async msg => {
+    ws.push(msg);
+    return { response: { imported: 1 } };
+  } };
+  await receiptPdf.card._confirmKauflandReceipt();
+  assert.equal(ws.length, 1);
+  assert.equal(ws[0].service, "confirm_kaufland_receipt_pdf");
+  assert.equal(ws[0].return_response, true);
+  assert.deepEqual(JSON.parse(ws[0].service_data.selections_json),
+    [{ index: 0, product_code: "4006381333931", price_eur: "1.29" }]);
+  assert.equal(receiptPdf.fields.receiptshade.hidden, true);
+  assert.equal(receiptPdf.card._receiptPdf, null);
+  console.log("Einkauf Flex: dm, private PDF preview and receipt contracts passed");
 }
 run().catch(err => { console.error(err); process.exitCode = 1; });
