@@ -11,6 +11,7 @@ from .product_catalog import DEFAULT_CATALOG, normalize
 from .shopping_planner import choose_markets
 from .open_prices import valid_ean
 from .dm_mcp import fetch_dm_product_page
+from .kaufland_receipt_pdf import parse_pdf_base64
 from .receipt_prices import (
     validate_receipt_line, parse_receipt_import, append_receipts,
     remove_receipt, list_receipt_prices,
@@ -30,6 +31,8 @@ SERVICE_RECEIPT_ADD = "record_receipt_price"
 SERVICE_RECEIPT_IMPORT = "import_receipt_prices"
 SERVICE_RECEIPT_REMOVE = "remove_receipt_price"
 SERVICE_RECEIPT_LIST = "list_receipt_prices"
+SERVICE_KAUFLAND_PDF_PREVIEW = "preview_kaufland_receipt_pdf"
+SERVICE_KAUFLAND_PDF_CONFIRM = "confirm_kaufland_receipt_pdf"
 
 
 class PreferenceStore:
@@ -230,6 +233,58 @@ async def _async_list_receipt_prices(call: ServiceCall):
     return {"items": rows, "count": len(rows)}
 
 
+async def _async_preview_kaufland_receipt_pdf(call: ServiceCall):
+    """Explicit upload: parse in executor, return preview; no file persistence."""
+    coordinator = _find_entry(call.hass, call.data["entry_id"])
+    try:
+        digest, preview = await call.hass.async_add_executor_job(
+            parse_pdf_base64, call.data["pdf_base64"])
+        async with coordinator.kaufland_receipt_import_lock:
+            return coordinator.kaufland_receipt_session.preview(
+                digest, preview,
+                coordinator.store.data.get("kaufland_receipt_hashes", []))
+    except ValueError as err:
+        raise vol.Invalid(str(err)) from None
+
+
+async def _async_confirm_kaufland_receipt_pdf(call: ServiceCall):
+    """Commit only independently confirmed EANs and package prices.
+
+    The hash is written together with the selected prices to the existing
+    Home Assistant Store. A rejected or repeated confirmation stores nothing.
+    """
+    coordinator = _find_entry(call.hass, call.data["entry_id"])
+    async with coordinator.kaufland_receipt_import_lock:
+        try:
+            digest, rows = coordinator.kaufland_receipt_session.prepare_confirmation(
+                call.data["token"], call.data["selections_json"],
+                coordinator.store.data)
+            original_prices = coordinator.store.data.get("receipt_prices")
+            original_hashes = coordinator.store.data.get("kaufland_receipt_hashes")
+            count = append_receipts(coordinator.store.data, rows)
+            coordinator.store.data["kaufland_receipt_hashes"] = [
+                *(original_hashes or []), digest]
+            try:
+                await coordinator.store.async_save()
+            except Exception:
+                # Restore the in-memory store if persistence fails.
+                if original_prices is None:
+                    coordinator.store.data.pop("receipt_prices", None)
+                else:
+                    coordinator.store.data["receipt_prices"] = original_prices
+                if original_hashes is None:
+                    coordinator.store.data.pop("kaufland_receipt_hashes", None)
+                else:
+                    coordinator.store.data["kaufland_receipt_hashes"] = original_hashes
+                raise
+        except ValueError as err:
+            raise vol.Invalid(str(err)) from None
+        coordinator.kaufland_receipt_session.clear()
+        coordinator._selected_price_cache.clear()
+    await coordinator.async_request_refresh()
+    return {"imported": count, "market": "kaufland"}
+
+
 async def _async_remove_receipt_price(call: ServiceCall):
     coordinator = _find_entry(call.hass, call.data["entry_id"])
     if remove_receipt(coordinator.store.data, call.data["receipt_id"]):
@@ -353,6 +408,22 @@ async def async_setup_entry(hass, entry):
                 vol.Required("product_code"): str,
                 vol.Optional("market"): vol.In(("kaufland", "dm", "aldi", "nahkauf")),
             }), supports_response=SupportsResponse.ONLY)
+        hass.services.async_register(
+            DOMAIN, SERVICE_KAUFLAND_PDF_PREVIEW,
+            _async_preview_kaufland_receipt_pdf,
+            schema=vol.Schema({
+                vol.Required("entry_id"): str,
+                vol.Required("pdf_base64"): vol.All(str, vol.Length(max=1400000)),
+            }), supports_response=SupportsResponse.ONLY)
+        hass.services.async_register(
+            DOMAIN, SERVICE_KAUFLAND_PDF_CONFIRM,
+            _async_confirm_kaufland_receipt_pdf,
+            schema=vol.Schema({
+                vol.Required("entry_id"): str,
+                vol.Required("token"): vol.All(str, vol.Length(min=16, max=128)),
+                vol.Required("selections_json"): vol.All(
+                    str, vol.Length(min=2, max=15000)),
+            }), supports_response=SupportsResponse.ONLY)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
@@ -379,4 +450,6 @@ async def async_unload_entry(hass, entry):
             hass.services.async_remove(DOMAIN, SERVICE_RECEIPT_IMPORT)
             hass.services.async_remove(DOMAIN, SERVICE_RECEIPT_REMOVE)
             hass.services.async_remove(DOMAIN, SERVICE_RECEIPT_LIST)
+            hass.services.async_remove(DOMAIN, SERVICE_KAUFLAND_PDF_PREVIEW)
+            hass.services.async_remove(DOMAIN, SERVICE_KAUFLAND_PDF_CONFIRM)
     return unloaded
