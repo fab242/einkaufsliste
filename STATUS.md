@@ -110,3 +110,10 @@
 - Öffentlicher dm-MCP-Livetest aus isolierter GitHub Actions-Umgebung: **15 validierte Produkte**, gezielte Produkttitelsuche mit **exakter GTIN-Zuordnung und erkanntem dm-Onlinepreis 1,75 €**. Reine GTIN-Suche lieferte das Produkt nicht zuverlässig.
 - Sicherheitsregel: bestätigter öffentlicher Produktname für die Abfrage, EAN exakt verifizieren, keine Zuordnung über unsichere Produktähnlichkeit, erklärenden Servertext ignorieren, keine Einkaufslisteninhalte oder Zugangsdaten übertragen.
 - Bestehende Einkaufsliste / HA-Code **nicht** verändert; aktuell installierter Backendstand bleibt **0.6.0**, Flex-Karte **1.11.0**. Nach PR-Abnahme Merge und HA-Rollout nur mit jeweils gesonderter ausdrücklicher Freigabe.
+
+
+## 2026-10-26 – dm-Produktsuche 0.6.2 / Flex 1.11.1 (Feature-Branch)
+
+- Live-Ursache: "Proteinriegel" zeigte nur 15 dm-Treffer; Sportness Proteinriegel 60 % Caramel Toffee Crisp, 45 g, EAN 4066447319637, fehlte. Eine gezielte offizielle "Toffee Crisp"-Suche bestätigte EAN und 0,95 € Onlinepreis.
+- Neuer Branch `feature/dm-search-refinements-20261026`: On-Demand-Suchseiten mit je einer zusätzlichen Kategorie-Abfrage, EAN-Deduplizierung, Filtern fachfremder Treffer, Relevanzsortierung und 5-Minuten-RAM-Cache. Python- und JS-Regressionstests ergänzt.
+- Noch kein Merge und kein HA-Rollout. Produktive Version bleibt Backend 0.6.1 / Karte 1.11.0. Keine persönlichen Einkaufsdaten verändert.
