@@ -1,5 +1,5 @@
 /* Einkauf Flex Card – eine Einkaufsliste mit Favoriten in Kategorien, Neumorph-Stil (Home Flex) */
-const EFC_VERSION = "1.11.1";
+const EFC_VERSION = "1.11.2";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const norm = (s) => String(s || "").trim().toLowerCase();
 
@@ -400,8 +400,7 @@ class EinkaufFlexCard extends HTMLElement {
     });
     root.addEventListener("change", ev => {
       if (ev.target?.id === "prmarket") {
-        this._priceMarket = ev.target.value;
-        this._lookupPrice();
+        this._changePriceMarket(ev.target.value);
       }
     });
     root.addEventListener("keydown", ev => {
@@ -424,9 +423,10 @@ class EinkaufFlexCard extends HTMLElement {
     this._priceRequestId++;
     this._priceName = name;
     this._priceMarket = this._priceRows.get(norm(name))?.selected_market || "kaufland";
-    this._priceTab = "catalog";
+    this._priceTab = this._priceMarket === "dm" ? "offers" : "catalog";
     this._pricePage = 1;
     this._priceHasMore = false;
+    this._priceMoreCount = 0;
     this._priceQuery = name;
     this._priceResults = [];
     this._priceError = "";
@@ -440,11 +440,18 @@ class EinkaufFlexCard extends HTMLElement {
     this._priceName = null;
     this.shadowRoot.getElementById("prshade").hidden = true;
   }
+  _changePriceMarket(market) {
+    this._priceMarket = market;
+    // dm users usually want the official dm Online catalogue, not OFF.
+    if (market === "dm") this._priceTab = "offers";
+    return this._lookupPrice();
+  }
   _selectPriceTab(source) {
     if (!["catalog","offers"].includes(source) || source === this._priceTab) return;
     this._priceTab = source;
     this._pricePage = 1;
     this._priceHasMore = false;
+    this._priceMoreCount = 0;
     this._priceResults = [];
     this._priceError = "";
     this._lookupPrice();
@@ -487,6 +494,18 @@ class EinkaufFlexCard extends HTMLElement {
       : this._priceMarket === "dm"
         ? "Keine dm-Onlineprodukte mit bestätigter EAN und Preis gefunden."
         : "Keine passenden aktuellen Angebote. Anderen Suchbegriff eingeben oder zum Produktkatalog wechseln.";
+    const dmMore = !this._priceLoading && !this._priceError &&
+      this._priceTab === "offers" && this._priceMarket === "dm" &&
+      this._priceHasMore;
+    const dmMoreNotice = !this._priceLoading && !this._priceError &&
+      this._priceTab === "offers" && this._priceMarket === "dm" &&
+      this._pricePage > 1
+      ? '<p class="prhelp" role="status">'+
+        (this._priceMoreCount
+          ? this._priceMoreCount+' zusätzliche dm-Sorte(n) gefunden und oben angezeigt.'
+          : 'Auf dieser Suchseite keine weiteren passenden dm-Sorten gefunden.')+
+        '</p>'
+      : "";
     const today = new Date();
     const dateStr = [today.getFullYear(), String(today.getMonth()+1).padStart(2,"0"),
       String(today.getDate()).padStart(2,"0")].join("-");
@@ -504,6 +523,11 @@ class EinkaufFlexCard extends HTMLElement {
       '<div class="prfields"><input id="prquery" aria-label="Produkt suchen" '+
       'placeholder="Kategorie, Produkt oder Marke" value="'+esc(this._priceQuery)+
       '"><button type="button" data-act="pricesearch">Suchen</button></div>'+
+      (dmMore
+        ? '<div class="prfoot"><button type="button" data-act="prmore">Weitere dm-Sorten suchen</button></div>'+
+          '<p class="prhelp">Die ersten 15 dm-Treffer enthalten nicht immer alle Sorten.</p>'
+        : '')+
+      dmMoreNotice+
       (current?.selected_market?'<p class="prhelp">Gemerkte Auswahl: '+
         esc(current.selected_article_name || current.selected_market)+
         (current.selected_quantity_label?' · '+esc(current.selected_quantity_label):'')+
@@ -515,11 +539,8 @@ class EinkaufFlexCard extends HTMLElement {
        this._priceError?'<p class="prhelp">'+esc(this._priceError)+'</p>':
        products||'<p class="prhelp">'+empty+'</p>')+
       (!this._priceLoading && !this._priceError &&
-       this._priceHasMore && (this._priceTab === "catalog" ||
-       (this._priceTab === "offers" && this._priceMarket === "dm"))
-       ? '<div class="prfoot"><button type="button" data-act="prmore">'+
-         (this._priceTab === "catalog" ? "Weitere Produkte laden" :
-          "Weitere dm-Sorten suchen")+'</button></div>' : '')+
+       this._priceTab === "catalog" && this._priceHasMore
+       ? '<div class="prfoot"><button type="button" data-act="prmore">Weitere Produkte laden</button></div>' : '')+
       receiptForm+
       '<div class="prfoot"><button type="button" data-act="priceclose">Schließen</button>'+
       (current?.selected_market
@@ -540,6 +561,7 @@ class EinkaufFlexCard extends HTMLElement {
       this._priceResults = [];
       this._priceHasMore = false;
       this._pricePage = 1;
+      this._priceMoreCount = 0;
     }
     this._priceLoading = true; this._priceError = ""; this._drawPriceDialog();
     try {
@@ -553,10 +575,22 @@ class EinkaufFlexCard extends HTMLElement {
           market !== this._priceMarket || tab !== this._priceTab) return;
       const data = res?.response || res;
       const incoming = Array.isArray(data?.products) ? data.products : [];
-      this._priceResults = more ? this._priceResults.concat(
-        incoming.filter(p => !this._priceResults.some(old =>
-          (old.product_code || old.article_no) === (p.product_code || p.article_no)))
-      ) : incoming;
+      if (more) {
+        const seen = new Set(this._priceResults.map(p => p.product_code || p.article_no));
+        const additions = [];
+        for (const product of incoming) {
+          const code = product.product_code || product.article_no;
+          if (seen.has(code)) continue;
+          seen.add(code);
+          additions.push(product);
+        }
+        // New dm varieties are visible at the beginning of the result list.
+        this._priceResults = additions.concat(this._priceResults);
+        this._priceMoreCount = additions.length;
+      } else {
+        this._priceResults = incoming;
+        this._priceMoreCount = 0;
+      }
       this._priceHasMore = !!data?.has_more;
       this._pricePage = page;
       if (!data?.available) this._priceError = tab === "offers"

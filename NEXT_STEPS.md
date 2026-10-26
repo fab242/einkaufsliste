@@ -140,3 +140,15 @@ Hinweis: Frühere offene Installationsaufgaben sind als historische Planungsstä
 - [ ] Vor HA-Rollout erneut Versionen/Dateien kontrollieren, Sicherungen anfertigen und separate HA-Installationsfreigabe einholen.
 - [ ] Nach HA-Rollout "Proteinriegel" → "Weitere dm-Sorten suchen" → EAN 4066447319637 sowie Kaufland und Einkaufsdaten praktisch testen.
 - [ ] Wenn der dm MCP künftig echte Pagination anbietet, die manuelle Facettenstrategie ersetzen; keine aktuelle Vollständigkeitsgarantie.
+
+
+## dm-Tippvariante / Suchdialog – 0.6.3 / Flex 1.11.2
+
+- [x] Ursache anhand `main` geprüft: zusätzliche Facetten ausschließlich für korrekt geschriebenes `Proteinriegel`; dm-Marktauswahl startet bisher teils im OFF-Katalog; neue Treffer erscheinen am Ende.
+- [x] `Proteinrigel` nur als eigenständiges Wort kanonisieren; vorhandene begrenzte dm-Facetten und Kurzzeitcache ohne zusätzliche automatische Aufrufe nutzen.
+- [x] Bei dm-Marktauswahl automatisch `dm Online` aktivieren; Nachladen unter Suchfeld sichtbar machen, neue Treffer oben anzeigen und statusgemäß ankündigen.
+- [x] Regressionstests für beide Schreibweisen, exakte EAN, Cache, Dialog/Marktwechsel und bestehende Katalog-/Bonfunktionen ergänzen.
+- [ ] Python-Tests, Home-Assistant-Validierung und JavaScript-CI für den neuen PR erfolgreich prüfen.
+- [ ] Code-Review und **Merge nur mit separater ausdrücklicher Freigabe**.
+- [ ] **Kein HA-Rollout ohne separate ausdrückliche Freigabe**. Bei Rollout Dateien und Inline-Kartenressource vorher sichern, Konfiguration prüfen, kontrolliert neu starten.
+- [ ] Danach in echter Browseransicht beide Suchvarianten und den dm-Dialog testen; Kaufland, Warenliste, Favoriten, Preisquellen/EAN und manuelle Auswahl regressieren.

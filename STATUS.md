@@ -117,3 +117,11 @@
 - Live-Ursache: "Proteinriegel" zeigte nur 15 dm-Treffer; Sportness Proteinriegel 60 % Caramel Toffee Crisp, 45 g, EAN 4066447319637, fehlte. Eine gezielte offizielle "Toffee Crisp"-Suche bestätigte EAN und 0,95 € Onlinepreis.
 - Neuer Branch `feature/dm-search-refinements-20261026`: On-Demand-Suchseiten mit je einer zusätzlichen Kategorie-Abfrage, EAN-Deduplizierung, Filtern fachfremder Treffer, Relevanzsortierung und 5-Minuten-RAM-Cache. Python- und JS-Regressionstests ergänzt.
 - Noch kein Merge und kein HA-Rollout. Produktive Version bleibt Backend 0.6.1 / Karte 1.11.0. Keine persönlichen Einkaufsdaten verändert.
+
+
+## 2026-10-26 – dm-Tippfehler und Suchdialog 0.6.3 / Flex 1.11.2 (Feature-Branch)
+
+- PR #19 ist bestätigt gemergt (`main`-Merge-Commit `96910880c2955dcc1a0f54a3f6e79323b1e1b88f`). Backend 0.6.2 und Flex-Karte 1.11.1 wurden direkt in Home Assistant installiert, konfiguratorisch geprüft und der Sportness-60-%-Riegel (EAN `4066447319637`) über `Proteinriegel`, Seite 2, live bestätigt; Kaufland 9 Suchtreffer, Warenliste/Favoriten erhalten.
+- Verbleibende Nutzerhürde: Tippfehler `Proteinrigel` aktiviert keine Sorten-Erweiterung; die Karte öffnet häufig zuerst den OFF-Reiter und zeigt nachgeladene Treffer weit unten.
+- Auf `feature/dm-search-typo-dialog-20261026` implementiert: beschränkte Vollwort-Aliasnormalisierung für manuelle dm-Suche, automatischer dm-Online-Reiter beim Öffnen/Marktwechsel, sichtbarer Nachladebutton unter dem Suchfeld, neue EAN-geprüfte Sorten oben plus Statushinweis, Backend 0.6.3 und Flex 1.11.2. Zusätzliche Python-/JS-Regressionstests.
+- **Nur GitHub-Feature-Branch; kein Merge/kein HA-Deployment.** GitHub-CI-Abnahme und späterer manueller Browser-Livetest stehen noch aus. Kein Einkaufsdaten-Schreibzugriff.
