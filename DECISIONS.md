@@ -84,3 +84,12 @@
 - Manuelle Folgeseiten verwenden nur die **übrigen** Facetten (Cookie, Pistazie, Peanut) mit maximal einer zusätzlichen Anfrage pro Klick. Scheitert die optionale erste Abfrage, wird die Grundsuche trotzdem angezeigt und die fehlgeschlagene Facette bleibt per manueller Folgeseite verfügbar.
 - Begrenzt durch 5-Minuten-Cache je kanonisierter Anfrage, maximal zwölf Schlüssel sowie einen gemeinsamen asynchronen Lock gegen wiederholte parallele Provider-Abfragen. Nur öffentliche Katalogtreffer, keine geheimen Zugangsdaten oder privaten Einkaufslisten im Cache; dm-Onlinepreise sind keine garantierten Filialpreise.
 - GitHub-PR und HA-Installation bleiben eigenständige Entscheidungen; weder Merge noch Live-Installation sind durch diese Umsetzung freigegeben.
+
+
+## 2026-10-26 – Kaufland-Bonimport als sicherer Offline-Erstschritt
+
+- Bis eine belastbar erlaubte deutsche Kaufland-Card-XTRA-API mit sicherem Login nachgewiesen ist, werden **keine** Kontologins, Tokens oder Live-API-Aufrufe implementiert. Ein gesperrter Adapter prüft ausschließlich vorhandene synthetische Antwortdaten.
+- Für die vorliegende Freigabe bewusst CLI-first: lokale Text-PDF-Prüfung und explizite EAN-/Stückpreis-Bestätigung vor Erzeugung des JSON für den unveränderten bestehenden HA-Dienst. Keine vorgetäuschte Dashboard-PDF-Funktion.
+- Unbekannte PDF-Felder/Layouts, Summendifferenzen, fehlende EAN-Bestätigung, Pfand/Rückgaben und unklare Mengen als **Fehler oder nicht importierbare Position** behandeln, niemals Beträge auf plausible Produkte raten. Bei Rabatten muss der Kunde den tatsächlich bezahlten Einzelpreis bewusst verifizieren.
+- Persönliche Rohbons nicht speichern; Export nur aus minimalen Bonpreisfeldern. Lokaler Bon-Fingerabdruck zur Export-Dublettenvermeidung; serverseitige Import-Wiederholungen bleiben ein dokumentierter offener Punkt, keine unbewiesene Sicherheit behaupten.
+- Code nur auf Feature-Branch, PR; Merge und Home-Assistant-Installation jeweils gesondert freigeben.
