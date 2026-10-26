@@ -272,3 +272,42 @@ list_receipt_prices:
       selector:
         select:
           options: [kaufland, dm, aldi, nahkauf]
+
+preview_kaufland_receipt_pdf:
+  name: Lokale Kaufland-PDF-Vorschau
+  description: Liest nur eine ausdrücklich hochgeladene PDF (bis 1 MiB) und gibt eine kurzlebige Vorschau zurück. Keine Bon- oder Preisspeicherung.
+  fields:
+    entry_id:
+      name: Konfigurationseintrag
+      required: true
+      selector:
+        text: {}
+    pdf_base64:
+      name: PDF als Base64
+      description: Lokal über die Einkauf-Flex-Karte übertragen; niemals in Automationen, Logs oder YAML speichern.
+      required: true
+      selector:
+        text:
+          multiline: true
+
+confirm_kaufland_receipt_pdf:
+  name: Bestätigte Kaufland-PDF-Artikel importieren
+  description: Importiert ausschließlich zuvor angezeigte und ausdrücklich mit exakter EAN und Stückpreis bestätigte Positionen; verhindert Doppelimport desselben PDFs.
+  fields:
+    entry_id:
+      name: Konfigurationseintrag
+      required: true
+      selector:
+        text: {}
+    token:
+      name: Kurzlebiges Vorschau-Token
+      required: true
+      selector:
+        text: {}
+    selections_json:
+      name: Bestätigte Artikel als JSON
+      description: Array mit index, product_code (gültige EAN) und price_eur (EUR-Stückpreis). Nicht ohne vorherige Vorschau benutzen.
+      required: true
+      selector:
+        text:
+          multiline: true
