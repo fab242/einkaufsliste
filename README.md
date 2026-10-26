@@ -165,3 +165,10 @@ Diese Nachbesserung übernimmt gezielt die zwei noch fehlenden Funktionen des ä
 - **Regression:** Python-Tests prüfen geänderte Produktnamen, Mengen, Einheiten und Packungsbeschriftungen, unveränderte Produkte mit neuem Aktionspreis, Legacy-Auswahlen und isoliertes Zurücksetzen. Ein Node-Test prüft das Anzeigen/Auslösen des Rücksetzbuttons samt Fehlermeldung und die bestehenden Angebots- und Produkttabs.
 
 **Abnahme:** Nur auf dem Feature-Branch zur PR-Prüfung. Keine automatische Installation in Home Assistant, kein Merge nach main ohne separate Freigabe. Nach gesonderter Installationsfreigabe Version 0.5.0 und die bestehende Kartenressource vor dem Einspielen von 0.5.1/1.10.1 sichern.
+
+
+## Direkte Installation in Home Assistant (verbindlicher Standard)
+
+GitHub dient ausschließlich der Quellcodeverwaltung und Prüfung per Branch/PR. Die Bereitstellung in Home Assistant erfolgt **direkt über den vorhandenen Studio Code Server beziehungsweise einen autorisierten direkten Dateizugriff**, nicht über HACS oder eine GitHub-Installation in HA.
+
+Vor jedem Rollout die tatsächlich installierten Dateien und die Konfiguration prüfen, die Integration unter `/config/custom_components/einkaufsliste/` und die bestehende Einkauf-Flex-JavaScript-Datei unter ihrem tatsächlichen Pfad in `/config/www/` sichern. Erst dann die freigegebenen Dateien gezielt ersetzen. Vorhandene Config-Entries, `todo.wocheneinkauf`, Favoriten, Produktzuordnungen und Zugangsdaten nicht überschreiben oder neu anlegen. Nach Dateiübertragung Konfiguration prüfen, erforderlichen Neustart kontrolliert durchführen, Browser-Cache neu laden und Versionen/Funktionen testen. Für 0.5.1/1.10.1 insbesondere Wasser, Milch, Eier, Angebots-/Produkttabs, Preisidentität und `clear_product_choice` prüfen. Kein Rollout ohne gesonderte Freigabe; keine Geheimnisse in GitHub ablegen.

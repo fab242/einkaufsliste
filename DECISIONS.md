@@ -35,3 +35,12 @@
 
 - 2026-10-25: Kaufland-Artikelnummer allein reicht nach einer Auswahl nicht mehr als Identitätsnachweis. Name, Menge, Einheit und Packungsbeschriftung müssen bei späteren Angeboten exakt übereinstimmen; fehlende alte Metadaten erfordern manuelle Bestätigung. Bei Abweichung bleibt die Präferenz sichtbar, aber es wird kein Preis übernommen.
 - 2026-10-25: Auswahl-Rücksetzen entfernt nur die Store-Zuordnung zu einem normalisierten Einkaufsnamen und löscht keine Todo-Elemente, Favoriten, andere Produktpräferenzen oder Zugangsdaten. PR #11 ist wegen Konflikten mit den inzwischen gemergten PRs #12/#13 technisch überholt; nur die fehlenden, genehmigten Funktionen werden nachgeholt.
+
+
+## 2026-10-26 – Direkter Home-Assistant-Rollout
+
+**Entscheidung:** Installation und Aktualisierung der Einkaufsliste in Home Assistant erfolgen direkt über Studio Code Server bzw. autorisierten Dateizugriff. HACS und GitHub-basierte Installation innerhalb von HA werden nicht verwendet. GitHub bleibt das private System für Quellcode, Branches, PRs und Dokumentation.
+
+**Begründung:** Das private Repository ließ sich nicht zuverlässig über HACS registrieren. Direkte Dateiübertragung trennt Entwicklung und Installation klar.
+
+**Sicherheitsvorgaben:** Vor dem Ersetzen vorhandene Integration, Frontend-Ressource und relevante HA-Konfiguration sichern. Keine bestehenden Config-Entries, Einkaufslisten, Favoriten, Auswahlzustände oder Schlüssel überschreiben. Rollout, Neustart und Live-Test benötigen gesonderte Freigabe.
