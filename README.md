@@ -1,5 +1,34 @@
 # Einkaufsliste – Produktpreise direkt in Home Assistant
 
+## Sicherer Kaufland-PDF-Kassenbon-Import / API-Vorbereitung (Feature-Branch)
+
+**Freigabegrenze:** Die Entwicklung auf `feature/kaufland-receipt-pdf-safe-api-20261026` ist separat freigegeben. **Nur als Pull Request**, nicht gemergt und **nicht im laufenden Home Assistant installiert**. Letzter bestätigter HA-Stand: Backend **0.6.4**, Flex-Karte **1.11.3**. Dieses PR hebt die Kandidatenversionen auf Backend **0.7.0**, Flex **1.12.0**. Merge und Live-Rollout erfordern jeweils eigene Freigaben.
+
+### Anwenderablauf (nach gesondertem HA-Rollout)
+
+1. Kaufland-App → Services → Digitale Kassenbons → gewünschten aktuellen Bon als **PDF** herunterladen. Kaufland dokumentiert den Download in der Detailansicht. Die App ist weiterhin die einzige freigegebene Bonquelle für den Import.
+2. Im Home-Flex-Einkauf auf **„Kaufland-Bon (PDF) importieren“** tippen und eine textbasierte PDF (max. 1 MiB / fünf Seiten) auswählen. PDF wird ausschließlich per bereits authentifiziertem Home-Assistant-WebSocket an die eigene Instanz übertragen, dort in einem Executor mit `pypdf==6.20.0` gelesen und **nicht auf Festplatte gespeichert**. Keine OCR- oder externe Cloud-Verarbeitung.
+3. Der Parser zeigt nur eindeutig lesbare Produkte, Mengen, Artikelpositionen, Kaufdatum, Summe, Pfand-/Rückgabepositionen und nicht zuordenbare Rabatte. **Gesamtsumme muss centgenau mit allen erkannten Bonpositionen übereinstimmen**, sonst scheitert die gesamte Vorschau. Textlose alte Kaufland-PDFs und unbekannte Layouts werden bewusst abgewiesen; ein Parser kann realen Layoutwechsel nicht garantieren.
+4. Für jede zu importierende Position **exakte, selbst überprüfte EAN-8/EAN-13** eintragen; leere EAN bedeutet **nicht importieren**. Keine EAN wird allein aus Bontext/ähnlichem Produktnamen erraten. Der Stückpreis ist für normale Bons vorausgefüllt und serverseitig an den PDF-Betrag gebunden. Bei Bonrabatten ohne sichere Artikelzuordnung bleibt der Preis **leer**, bis ein tatsächlich gezahlter Stückpreis ausdrücklich überprüft und eingetragen wurde. Pfand, Gutscheine, Rückgaben und nicht centgenau aufteilbare Positionen erscheinen nicht als importierbare Produkte.
+5. Erst **„Ausgewählte EAN-Preise verbindlich importieren“** speichert bestätigte historische Kaufland-Preise im bestehenden Home-Assistant-Store. Ein **10-Minuten-Vorschau-Token** verhindert fremde oder verspätete Bestätigungen, ein lokaler SHA-256-Bon-Fingerabdruck den erneuten Import identischer Boninhalte. **Keine vollständigen Bons, personenbezogene Felder oder Anmeldedaten werden in die Datenbank oder nach GitHub gespeichert.** Beim späteren erneuten Export mit verändertem Boninhalt kann eine automatische Dublettenerkennung nicht garantiert werden.
+
+**Wichtig:** Historische tatsächlich bezahlte Preise sind **keine heutigen Kaufland-Regalpreise**. Preise fließen nur für eine exakt bestätigte EAN in die bisherige historische Bonpreisquelle. Einkaufsliste/Favoriten werden nicht verändert.
+
+### API-Vorbereitung (Stufe 2 – absichtlich deaktiviert)
+
+`kaufland_receipt_api.py` enthält **ausschließlich einen Offline-Vertrag für synthetische Transaktionsantworten** mit strikter Größen-, Datums-, EUR-Cent-, Mengen- und EAN-Prüfung. `KauflandReceiptApiAdapter(enabled=False)` lehnt selbst synthetische Transportaufrufe standardmäßig ab. Ein echter Login, API-Host, Passwort-/Tokenverarbeitung, automatischer Zeitplan oder Netzwerk-Client **ist nicht eingebaut und nicht freigeschaltet**. Späteres Aktivieren erfordert gesonderte sicherheitstechnische, rechtliche und produktive Freigaben einschließlich nachgewiesener **DE-/Card-XTRA-Unterstützung**. Die Online-Kassenbon-API ist keine öffentlich dokumentierte Kundenschnittstelle; ungeprüftes Nachbauen des App-Logins ist bewusst ausgeschlossen.
+
+### Sicherheitsgrenzen und Tests
+
+- PDF maximal 1 MiB, fünf Seiten, 50 Vorschau-/Importpositionen und 50.000 Zeichen Text; kein OCR, keine Anhänge, keine Volltext-Persistenz. Benutzeroberfläche escaped Artikeltexte. Authentifizierte HA-Dienste geben nur eine temporäre Vorschau beziehungsweise eine bestätigte Importantwort aus.
+- Dublettenfingerabdruck ausschließlich lokal, maximal 3.000 Bons; PDF wird in RAM verworfen. EAN-Checksummen, positive centgenaue Preise, Händler `kaufland` und plausibles Datum werden **serverseitig** validiert. Vollständige Vorabvalidierung verhindert Teilimporte; bei Speicherfehler wird der In-Memory-Zustand zurückgesetzt.
+- Keine automatische Katalog-/EAN-Zuordnung und kein Übernehmen nicht zuordenbarer Couponrabatte. Externe Quellcodeprojekte wurden recherchiert, **kein AGPL-Code übernommen**.
+- Synthetische Python-Tests überprüfen tatsächliche pypdf-Textextraktion, unveränderte Bonsummen, Pfand und Leergut, Rabattgrenzen, manipulierte PDFs, Tokenablauf, Wiederholungen, ungültige EANs und den deaktivierten JSON-Adapter. JS-Tests überprüfen die lokale Bonvorschau, HTML-Escaping und den expliziten Bestätigungsdienst. GitHub Actions installiert die gepinnte PDF-Bibliothek nur für Tests.
+- Erst nach expliziter separater HA-Rollout-Freigabe: Backup, Installation, Konfigurationsvalidierung, Neustart und echte visuelle Prüfung mit **einem eigenen** Kaufland-PDF in Home Assistant (persönliche Boninhalte niemals in GitHub hochladen).
+
+---
+
+
 ## dm-Proteinriegel sofort in der Erstsuche – 0.6.4 / Flex 1.11.3 (Feature-Branch)
 
 **Status:** Nur auf dem Feature-Branch als Pull Request; **nicht nach `main` gemergt, nicht in Home Assistant installiert**. Stand vor diesem PR: GitHub `main` und HA Backend **0.6.3**, Flex-Karte **1.11.2**. Für Merge und Live-Installation sind jeweils separate ausdrückliche Freigaben erforderlich.
