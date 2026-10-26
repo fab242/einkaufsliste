@@ -1,4 +1,5 @@
 """Pure dm MCP result tests; no external requests or HA installation."""
+import asyncio
 import importlib
 import json
 import pathlib
@@ -207,9 +208,9 @@ class DMNameQueryTests(unittest.IsolatedAsyncioTestCase):
 
 
 class DMDiscoveryPagingTests(unittest.IsolatedAsyncioTestCase):
-    """Further dm searches must be explicit, bounded and GTIN-deduplicated."""
+    """A bounded, cached initial protein-bar enrichment with opt-in paging."""
 
-    async def test_missing_protein_bar_is_discoverable_on_second_page(self):
+    async def test_first_page_shows_sportness_before_generic_matches(self):
         mod = adapter()
         first = {"product_code": "4058172969386",
                  "article_name": "Proteinriegel 50%, Crispy White Chocolate",
@@ -220,32 +221,65 @@ class DMDiscoveryPagingTests(unittest.IsolatedAsyncioTestCase):
         unrelated = {"product_code": "4070765099546",
                      "article_name": "Protein Coffee Caramel Latte",
                      "brand": "Sportness", "price_eur": "18.45"}
+        cookie = {"product_code": "4006381333931",
+                  "article_name": "Proteinriegel Cookie",
+                  "brand": "Sportness", "price_eur": "0.95"}
+        pistachio = {"product_code": "4070765017526",
+                     "article_name": "Proteinriegel Pistazie",
+                     "brand": "Sportness", "price_eur": "0.95"}
         calls = []
 
         async def fake_fetch(session, query):
             calls.append(query)
-            return [first] if query == "Proteinriegel" else [
-                unrelated, first, target]
+            return {
+                "Proteinriegel": [first],
+                "Toffee Crisp": [unrelated, first, target, target],
+                "Proteinriegel Cookie": [target, cookie],
+                "Proteinriegel Pistazie": [pistachio],
+                "Proteinriegel Peanut": [],
+            }[query]
 
         cache = {}
         with patch.object(mod, "fetch_dm_products", side_effect=fake_fetch):
             initial = await mod.fetch_dm_product_page(
                 object(), "Proteinriegel", page=1, cache=cache)
-            self.assertEqual(calls, ["Proteinriegel"])
-            self.assertTrue(initial["has_more"])
-            extra = await mod.fetch_dm_product_page(
-                object(), "Proteinriegel", page=2, cache=cache)
             self.assertEqual(calls, ["Proteinriegel", "Toffee Crisp"])
-            self.assertEqual([p["product_code"] for p in extra["products"]],
-                             ["4066447319637"])
-            self.assertTrue(extra["has_more"])
-            self.assertEqual((await mod.fetch_dm_product_page(
-                object(), "Proteinriegel", page=2, cache=cache))["products"],
-                extra["products"])
-            self.assertEqual(len(calls), 2)
+            self.assertEqual([p["product_code"] for p in initial["products"]],
+                             ["4066447319637", "4058172969386"])
+            self.assertEqual(initial["auto_refined_count"], 1)
+            self.assertTrue(initial["has_more"])
 
-    async def test_misspelled_proteinrigel_gets_same_refinements(self):
-        """A specific confirmed typo must not hide the additional varieties."""
+            # The first enrichment must NOT be repeated on page 2.
+            next_page = await mod.fetch_dm_product_page(
+                object(), "Proteinriegel", page=2, cache=cache)
+            self.assertEqual(calls[-1], "Proteinriegel Cookie")
+            self.assertEqual(len(calls), 3)
+            self.assertEqual([p["product_code"] for p in next_page["products"]],
+                             ["4006381333931"])
+            self.assertEqual(next_page["auto_refined_count"], 0)
+            self.assertTrue(next_page["has_more"])
+
+            third = await mod.fetch_dm_product_page(
+                object(), "Proteinriegel", page=3, cache=cache)
+            self.assertEqual(third["products"], [pistachio])
+            fourth = await mod.fetch_dm_product_page(
+                object(), "Proteinriegel", page=4, cache=cache)
+            self.assertFalse(fourth["has_more"])
+            self.assertEqual(fourth["products"], [])
+            self.assertEqual(calls, [
+                "Proteinriegel", "Toffee Crisp", "Proteinriegel Cookie",
+                "Proteinriegel Pistazie", "Proteinriegel Peanut"])
+            # All pages and variants are bounded and cached.
+            exhausted = await mod.fetch_dm_product_page(
+                object(), "Proteinriegel", page=5, cache=cache)
+            self.assertEqual(exhausted, {
+                "products": [], "has_more": False, "auto_refined_count": 0})
+            repeat = await mod.fetch_dm_product_page(
+                object(), "Proteinriegel", page=1, cache=cache)
+            self.assertEqual(repeat, initial)
+            self.assertEqual(len(calls), 5)
+
+    async def test_proteinrigel_and_correct_spelling_share_first_page_cache(self):
         mod = adapter()
         first = {"product_code": "4058172969386",
                  "article_name": "Proteinriegel 50% White Chocolate",
@@ -257,25 +291,31 @@ class DMDiscoveryPagingTests(unittest.IsolatedAsyncioTestCase):
 
         async def fake_fetch(session, query):
             calls.append(query)
-            return [first] if query == "Proteinriegel" else [target]
+            if query == "Proteinriegel":
+                return [first]
+            if query == "Toffee Crisp":
+                return [target]
+            if query == "Proteinriegel Cookie":
+                return [target]  # duplicate on later page
+            return []
 
         cache = {}
         with patch.object(mod, "fetch_dm_products", side_effect=fake_fetch):
-            first_page = await mod.fetch_dm_product_page(
+            misspelled = await mod.fetch_dm_product_page(
                 object(), "Proteinrigel", page=1, cache=cache)
-            self.assertEqual(calls, ["Proteinriegel"])
-            self.assertEqual(first_page["products"], [first])
-            self.assertTrue(first_page["has_more"])
-            second_page = await mod.fetch_dm_product_page(
-                object(), "Proteinrigel", page=2, cache=cache)
             self.assertEqual(calls, ["Proteinriegel", "Toffee Crisp"])
-            self.assertEqual([p["product_code"] for p in second_page["products"]],
-                             ["4066447319637"])
-            # Canonical spelling uses the same public cache and no more calls.
-            again = await mod.fetch_dm_product_page(
-                object(), "Proteinriegel", page=2, cache=cache)
-            self.assertEqual(again["products"], second_page["products"])
+            self.assertEqual(misspelled["products"][0]["product_code"],
+                             "4066447319637")
+            self.assertEqual(misspelled["auto_refined_count"], 1)
+            corrected = await mod.fetch_dm_product_page(
+                object(), "Proteinriegel", page=1, cache=cache)
+            self.assertEqual(corrected, misspelled)
             self.assertEqual(len(calls), 2)
+            later = await mod.fetch_dm_product_page(
+                object(), "Proteinrigel", page=2, cache=cache)
+            self.assertEqual(later["products"], [])
+            self.assertEqual(calls[-1], "Proteinriegel Cookie")
+            self.assertEqual(len(calls), 3)
 
     def test_typo_alias_matches_whole_words_only(self):
         mod = adapter()
@@ -287,7 +327,7 @@ class DMDiscoveryPagingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(mod._dm_search_facets("XProteinrigel"), ())
         self.assertEqual(mod._dm_search_facets("Zahnpasta"), ())
 
-    async def test_other_queries_do_not_trigger_extra_provider_calls(self):
+    async def test_other_queries_remain_one_provider_call(self):
         mod = adapter()
         cache = {}
         with patch.object(mod, "fetch_dm_products", new_callable=AsyncMock,
@@ -297,32 +337,111 @@ class DMDiscoveryPagingTests(unittest.IsolatedAsyncioTestCase):
             later = await mod.fetch_dm_product_page(
                 object(), "Zahnpasta", page=2, cache=cache)
             self.assertFalse(base["has_more"])
-            self.assertEqual(later, {"products": [], "has_more": False})
-            fetch.assert_awaited_once()
+            self.assertEqual(base["auto_refined_count"], 0)
+            self.assertEqual(later, {
+                "products": [], "has_more": False, "auto_refined_count": 0})
+            fetch.assert_awaited_once_with(unittest.mock.ANY, "Zahnpasta")
 
-    async def test_brand_filter_and_invalid_pages(self):
+    async def test_brand_and_category_filter_applies_on_first_page(self):
         mod = adapter()
-        rows = [
-            {"product_code": "4066447319637",
-             "article_name": "Proteinriegel 60% Caramel Toffee Crisp",
-             "brand": "Sportness", "price_eur": "0.95"},
-            {"product_code": "4006381333931",
-             "article_name": "Proteinriegel Toffee",
-             "brand": "Fremdmarke", "price_eur": "2.95"},
-        ]
+        target = {"product_code": "4066447319637",
+                  "article_name": "Proteinriegel 60% Caramel Toffee Crisp",
+                  "brand": "Sportness", "price_eur": "0.95"}
+        other_brand = {"product_code": "4006381333931",
+                       "article_name": "Proteinriegel Toffee",
+                       "brand": "Fremdmarke", "price_eur": "2.95"}
+        non_bar = {"product_code": "4070765099546",
+                   "article_name": "Protein Coffee Toffee",
+                   "brand": "Sportness", "price_eur": "1.95"}
         with patch.object(mod, "fetch_dm_products", new_callable=AsyncMock,
-                          side_effect=[[], rows]) as fetch:
+                          side_effect=[[], [other_brand, non_bar, target]]) as fetch:
             cache = {}
-            page = await mod.fetch_dm_product_page(
-                object(), "Sportness Proteinriegel", page=2, cache=cache)
-            self.assertEqual([p["product_code"] for p in page["products"]],
+            first = await mod.fetch_dm_product_page(
+                object(), "Sportness Proteinrigel", page=1, cache=cache)
+            self.assertEqual([p["product_code"] for p in first["products"]],
                              ["4066447319637"])
+            self.assertEqual(first["auto_refined_count"], 1)
+            self.assertEqual(fetch.await_count, 2)
             for invalid in (0, 99, True):
                 self.assertEqual((await mod.fetch_dm_product_page(
-                    object(), "Sportness Proteinriegel",
-                    page=invalid, cache=cache)),
-                    {"products": [], "has_more": False})
+                    object(), "Sportness Proteinrigel",
+                    page=invalid, cache=cache)), {
+                        "products": [], "has_more": False,
+                        "auto_refined_count": 0})
             self.assertEqual(fetch.await_count, 2)
+
+    async def test_optional_lookup_failure_keeps_base_and_can_retry(self):
+        mod = adapter()
+        first = {"product_code": "4058172969386",
+                 "article_name": "Proteinriegel 50%",
+                 "brand": "Sportness", "price_eur": "0.85"}
+        target = {"product_code": "4066447319637",
+                  "article_name": "Proteinriegel 60% Toffee Crisp",
+                  "brand": "Sportness", "price_eur": "0.95"}
+        calls = []
+
+        async def fake_fetch(session, query):
+            calls.append(query)
+            if query == "Proteinriegel":
+                return [first]
+            if query == "Toffee Crisp" and calls.count(query) == 1:
+                raise RuntimeError("Provider momentarily unavailable")
+            return [target]
+
+        cache = {}
+        with patch.object(mod, "fetch_dm_products", side_effect=fake_fetch):
+            first_page = await mod.fetch_dm_product_page(
+                object(), "Proteinriegel", page=1, cache=cache)
+            self.assertEqual(first_page["products"], [first])
+            self.assertEqual(first_page["auto_refined_count"], 0)
+            self.assertTrue(first_page["has_more"])
+            retry = await mod.fetch_dm_product_page(
+                object(), "Proteinriegel", page=2, cache=cache)
+            self.assertEqual([p["product_code"] for p in retry["products"]],
+                             ["4066447319637"])
+            self.assertEqual(calls, [
+                "Proteinriegel", "Toffee Crisp", "Toffee Crisp"])
+
+    async def test_concurrent_first_pages_share_two_requests(self):
+        mod = adapter()
+        target = {"product_code": "4066447319637",
+                  "article_name": "Proteinriegel 60% Toffee Crisp",
+                  "brand": "Sportness", "price_eur": "0.95"}
+        calls = []
+
+        async def fake_fetch(session, query):
+            calls.append(query)
+            await asyncio.sleep(0)
+            return [] if query == "Proteinriegel" else [target]
+
+        cache = {}
+        with patch.object(mod, "fetch_dm_products", side_effect=fake_fetch):
+            first, second = await asyncio.gather(
+                mod.fetch_dm_product_page(
+                    object(), "Proteinriegel", page=1, cache=cache),
+                mod.fetch_dm_product_page(
+                    object(), "Proteinrigel", page=1, cache=cache))
+            self.assertEqual(first, second)
+            self.assertEqual(first["auto_refined_count"], 1)
+            self.assertEqual(calls, ["Proteinriegel", "Toffee Crisp"])
+
+    async def test_cache_expires_after_five_minutes(self):
+        mod = adapter()
+        calls = []
+
+        async def fake_fetch(session, query):
+            calls.append(query)
+            return []
+
+        cache = {}
+        with (patch.object(mod, "fetch_dm_products", side_effect=fake_fetch),
+              patch.object(mod, "monotonic", side_effect=[1000, 1001, 1302])):
+            for query in ("Proteinrigel", "Proteinriegel", "Proteinrigel"):
+                await mod.fetch_dm_product_page(
+                    object(), query, page=1, cache=cache)
+            self.assertEqual(calls, [
+                "Proteinriegel", "Toffee Crisp",
+                "Proteinriegel", "Toffee Crisp"])
 
     def test_real_sportness_gtin_and_price_validation(self):
         mod = adapter()
