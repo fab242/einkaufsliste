@@ -4,6 +4,7 @@ MCP responses may change: unsupported formats are ignored instead of guessing.
 dm's searchProducts tool exposes online catalogue prices, not guaranteed
 local branch shelf prices. No shopping-list text is sent to dm.
 """
+import asyncio
 import csv
 import io
 import json
@@ -239,7 +240,7 @@ async def _query_dm_mcp(session, query):
     init = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
             "params": {"protocolVersion": "2025-06-18",
                        "capabilities": {},
-                       "clientInfo": {"name": "einkaufsliste-ha", "version": "0.6.3"}}}
+                       "clientInfo": {"name": "einkaufsliste-ha", "version": "0.6.4"}}}
     async with session.post(URL, json=init, headers=headers, timeout=10,
                             allow_redirects=False) as resp:
         resp.raise_for_status()
@@ -348,20 +349,45 @@ def _dm_refinement_matches(query, product):
     return True
 
 
-async def fetch_dm_product_page(session, query, *, page=1, cache):
-    """On-demand dm search refinements, not an invented upstream cursor.
+def _unique_dm_rows(products, *, exclude=(), query=None):
+    """Keep only distinct, validated GTIN rows; optionally filter refinements."""
+    used = set(exclude)
+    result = []
+    for product in products:
+        code = product.get("product_code") if isinstance(product, dict) else None
+        if not valid_ean(code) or code in used:
+            continue
+        if query is not None and not _dm_refinement_matches(query, product):
+            continue
+        used.add(code)
+        result.append(product)
+        if len(result) >= 15:
+            break
+    return result
 
-    Page 1 makes one official request; later pages make one facet request
-    each. A bounded, per-coordinator RAM cache prevents duplicate network
-    calls and deduplicates products by their already validated GTIN.
-    Shopping lists, private mappings and credentials are not cached here.
+
+async def fetch_dm_product_page(session, query, *, page=1, cache):
+    """Return bounded official dm results, with initial protein-bar discovery.
+
+    The explicit first protein-bar search makes at most two dm queries:
+    the normalized user query plus one 'Toffee Crisp' variety search.
+    GTIN-validated additional matches appear first, without dropping the
+    normal provider results. Later pages each issue at most one *other*
+    variety query. This is NOT native dm pagination or an exhaustive feed.
+
+    If the optional first refinement fails, retain the normal results;
+    the missed variety remains available on the next manual page.
+    Short-lived per-integration cache + per-query lock prevent duplicate
+    provider calls for concurrent requests; no shopping-list data is stored.
     """
+    empty = {"products": [], "has_more": False, "auto_refined_count": 0}
     if not isinstance(query, str) or not 2 <= len(query.strip()) <= 160:
-        return {"products": [], "has_more": False}
+        return dict(empty)
     facets = _dm_search_facets(query)
     if (not isinstance(page, int) or isinstance(page, bool) or
             page < 1 or page > len(facets) + 1):
-        return {"products": [], "has_more": False}
+        return dict(empty)
+
     canonical_query = _canonical_dm_query(query)
     key = " ".join(canonical_query.casefold().split())
     now = monotonic()
@@ -369,25 +395,52 @@ async def fetch_dm_product_page(session, query, *, page=1, cache):
     if entry is None or now - entry["created"] > _DM_PAGE_CACHE_SECONDS:
         if len(cache) >= _DM_PAGE_CACHE_MAX_QUERIES:
             cache.pop(next(iter(cache)))
-        entry = {"created": now, "pages": {}}
+        entry = {"created": now, "pages": {}, "lock": asyncio.Lock(),
+                 "remaining_facets": facets, "auto_refined_count": 0}
         cache[key] = entry
 
-    for number in range(1, page + 1):
-        if number in entry["pages"]:
-            continue
-        search_term = canonical_query if number == 1 else facets[number - 2]
-        candidates = await fetch_dm_products(session, search_term)
-        earlier_gtins = {
-            item["product_code"]
-            for prior, rows in entry["pages"].items() if prior < number
-            for item in rows
-        }
-        selected = [
-            item for item in candidates
-            if item["product_code"] not in earlier_gtins
-            and (number == 1 or _dm_refinement_matches(query, item))
-        ]
-        entry["pages"][number] = _rank_dm_search_rows(selected, query)[:15]
+    async with entry["lock"]:
+        if 1 not in entry["pages"]:
+            primary = _rank_dm_search_rows(
+                _unique_dm_rows(await fetch_dm_products(session, canonical_query)),
+                canonical_query)
+            preferred = []
+            if facets:
+                try:
+                    supplement = await fetch_dm_products(session, facets[0])
+                except Exception:
+                    # A transient optional lookup must not hide base products.
+                    # The first variety can still be requested on page 2.
+                    pass
+                else:
+                    entry["remaining_facets"] = facets[1:]
+                    primary_codes = {p["product_code"] for p in primary}
+                    preferred = _rank_dm_search_rows(_unique_dm_rows(
+                        supplement, exclude=primary_codes, query=canonical_query),
+                        canonical_query)
+            entry["auto_refined_count"] = len(preferred)
+            entry["pages"][1] = preferred + primary
 
-    return {"products": list(entry["pages"][page]),
-            "has_more": page < len(facets) + 1}
+        remaining = entry["remaining_facets"]
+        if page > 1 + len(remaining):
+            return dict(empty)
+        for number in range(2, page + 1):
+            if number in entry["pages"]:
+                continue
+            candidates = await fetch_dm_products(session, remaining[number - 2])
+            prior_codes = {
+                product["product_code"]
+                for earlier, rows in entry["pages"].items() if earlier < number
+                for product in rows
+            }
+            selected = _unique_dm_rows(
+                candidates, exclude=prior_codes, query=canonical_query)
+            entry["pages"][number] = _rank_dm_search_rows(
+                selected, canonical_query)
+
+        return {
+            "products": list(entry["pages"][page]),
+            "has_more": page <= len(remaining),
+            "auto_refined_count": (
+                entry["auto_refined_count"] if page == 1 else 0),
+        }
