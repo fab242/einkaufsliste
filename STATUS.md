@@ -75,3 +75,12 @@
 
 - Ersatz-PR **#14** auf Branch `feature/pr11-selection-safety-reset` erstellt. Der ältere PR **#11** wurde ohne Merge als überholt geschlossen; der Kommentar verweist auf #14.
 - Merge von #14 und Installation in Home Assistant stehen noch aus und benötigen eigenständige ausdrückliche Freigaben.
+
+
+## Stand 2026-10-26 – HA-Deployment
+
+- `main` enthält den gemergten PR #14 mit Backend 0.5.1 / Flex-Karte 1.10.1; Installation in HA ist **nicht bestätigt**.
+- HA-Integration wurde als geladen erkannt; `todo.wocheneinkauf` ist konfiguriert. Die Flex-Karte ist im Dashboard Home Flex referenziert.
+- HACS-Registrierung des privaten Repositories schlug fehl. Künftig ausschließlich direkte Installation über Studio Code Server bzw. autorisierten Dateizugriff, ohne HACS/GitHub-Installation in HA.
+- Eine vorhandene automatische HA-Sicherung vom 2026-10-25 wurde nachgewiesen; die zusätzlich angestoßene Sicherung war wegen Zeitüberschreitung nicht bestätigt. Vor Installation neue Sicherung verifizieren.
+- Dieser Dokumentations-PR ändert keine Home-Assistant-Dateien oder -Konfigurationen; separater Rollout ausstehend.
