@@ -115,3 +115,18 @@ if isinstance(barval, str):
         print("GTIN_QUERY_FOUND_EXACT", "4070765017526" in decoded[0])
 else:
     print("GTIN_QUERY_RESULT_TYPE", type(barval).__name__)
+
+
+name_call, _, _ = rpc(
+    {"jsonrpc": "2.0", "id": 5, "method": "tools/call",
+     "params": {"name": "searchProducts",
+                "arguments": {"query": "Balea Anti-Pickel Patches Hydrokolloid"}}})
+nameval = ((name_call.get("result") or {}).get("structuredContent") or {}).get("result")
+if isinstance(nameval, str):
+    try:
+        decoded = json.loads(nameval)
+    except ValueError:
+        decoded = nameval
+    if isinstance(decoded, list) and decoded and isinstance(decoded[0], str):
+        print("TITLE_QUERY_FIRST_HEADER", decoded[0].splitlines()[0][:120])
+        print("TITLE_QUERY_FOUND_EXACT", "4070765017526" in decoded[0])
