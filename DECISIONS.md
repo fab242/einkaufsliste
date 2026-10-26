@@ -84,3 +84,12 @@
 - Manuelle Folgeseiten verwenden nur die **übrigen** Facetten (Cookie, Pistazie, Peanut) mit maximal einer zusätzlichen Anfrage pro Klick. Scheitert die optionale erste Abfrage, wird die Grundsuche trotzdem angezeigt und die fehlgeschlagene Facette bleibt per manueller Folgeseite verfügbar.
 - Begrenzt durch 5-Minuten-Cache je kanonisierter Anfrage, maximal zwölf Schlüssel sowie einen gemeinsamen asynchronen Lock gegen wiederholte parallele Provider-Abfragen. Nur öffentliche Katalogtreffer, keine geheimen Zugangsdaten oder privaten Einkaufslisten im Cache; dm-Onlinepreise sind keine garantierten Filialpreise.
 - GitHub-PR und HA-Installation bleiben eigenständige Entscheidungen; weder Merge noch Live-Installation sind durch diese Umsetzung freigegeben.
+
+
+## 2026-10-26 – Kaufland-PDF-Vorschau vor historischem Bonpreisimport
+
+- Digitaler deutscher Kaufland-Bon wird **lokal**, nur nach ausdrücklicher Auswahl, über die authentifizierte HA-WebSocket-Verbindung und den HA-Executor gelesen. Begrenzung: PDF 1 MiB / fünf Seiten, Text 50.000 Zeichen, maximal 50 prüfbare Positionen. Es wird kein Original-PDF, Bonfoto, voller Bontext oder Kundendatum gespeichert.
+- Summenabgleich muss centgenau stimmen; unklare Formate brechen ohne Teilimport ab. Exakte EAN-8/13 ist **manuell zu bestätigen**, keine Übernahme allein anhand der Produktbezeichnung. Pfand, Leergut, Rückgaben, nicht centgenaue Mengen sowie Coupons werden nicht automatisch als historische Produktpreise erfasst. Bei globalen Rabatten müssen tatsächliche Stückpreise ausdrücklich eingegeben werden.
+- 10-Minuten-RAM-Vorschau, kryptografisches Token, nur ein aktiver Bon pro HA-Eintrag, atomare Validierung, persistenter lokaler SHA-256-Dublettenfingerabdruck nach erfolgreichem bestätigtem Import. Ursprüngliche Boninhalte verbleiben nicht im HA-Archiv.
+- Der inoffizielle Kaufland-API-Adapter bleibt vollständig deaktiviert und besitzt **keine** Login-/Netzwerk-Implementierung. Der mögliche spätere produktive direkte Abruf braucht separate Nachweise für Deutschland, Autorisierung, Tokensicherheit, Nutzungsbedingungen, Nutzerfreigabe und HA-Rollout.
+- Bestehende Einkaufsliste, Favoriten und Kaufland-Angebotsvergleich bleiben unabhängig; historische Bonpreise sind keine aktuellen Filialpreise.
