@@ -51,7 +51,7 @@ async function run() {
   card._drawPriceDialog();
   assert.match(body.innerHTML, /dm Online/);
   assert.match(body.innerHTML, /Bonpreis speichern/);
-  assert.match(body.innerHTML, /kein bestätigter Filialregalpreis/);
+  assert.match(body.innerHTML, /keine Bestätigung eines aktuellen Filialregalpreises/);
   const calls = [];
   card._hass = { callService: async (...args) => { calls.push(args); } };
   await card._act("prreceipt", {});
