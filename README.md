@@ -1,5 +1,21 @@
 # Einkaufsliste – Produktpreise direkt in Home Assistant
 
+## dm-Sucherweiterung 0.6.2 / Flex-Karte 1.11.1 (Feature-Branch)
+
+**Status:** Nur auf dem Feature-Branch, noch **nicht** nach `main` gemergt und **nicht** in Home Assistant installiert. Installiert bleiben Backend 0.6.1 und Flex-Karte 1.11.0. Merge und HA-Rollout benötigen jeweils eine zusätzliche ausdrückliche Freigabe.
+
+Die offizielle dm-MCP-Suche liefert nur eine begrenzte semantische Ergebnismenge (beobachtet: 15 Treffer). Native Seitenparameter sind im bisher verwendeten Integrationsvertrag nicht belegt. Die Anwendung behauptet daher keine dm-Paginierung: Für den belegten Grenzfall **Proteinriegel** bietet sie **Weitere dm-Sorten suchen** an. Jede zusätzliche angeforderte Seite stößt genau eine weitere offizielle, bewusst eingegrenzte Suchanfrage an (zunächst "Toffee Crisp", danach Cookie, Pistazie, Peanut). Andere Suchkategorien bleiben beim bisherigen einen Aufruf.
+
+- Gefundene dm-Artikel werden weiterhin streng auf EAN, positiven EUR-Preis und offiziellen HTTPS-dm-Link geprüft. Zusätzliche Seiten werden auf die gesuchte Kategorie bzw. ausdrücklich genannte Marke gefiltert; Duplikate werden an bereits angezeigten EANs entfernt und wörtlich relevante Artikel bevorzugt.
+- Kurzlebiger Cache je Home-Assistant-Konfiguration: 5 Minuten und maximal 12 Suchbegriffe. Keine privaten Einkaufslisten, Artikelzuordnungen oder Zugangsdaten werden im Suchcache gespeichert. Die normale Suche löst weiterhin genau einen dm-Aufruf aus.
+- Nachgewiesener Grenzfall: **Sportness Proteinriegel 60 %, Caramel Toffee Crisp, 45 g**, EAN `4066447319637`, wurde im offiziellen dm-Katalog für `Toffee Crisp` gefunden, aber nicht unter den ersten 15 für `Proteinriegel`. Der Testpreis aus dem öffentlichen dm-Katalog betrug **0,95 €**.
+- Die Ergänzungen garantieren **keine vollständige Katalogabdeckung**. Ein Preis wird nur für eine **ausdrücklich ausgewählte EAN** übernommen. dm-Onlinepreise sind keine bestätigten Filialregalpreise. Kaufland, Einkaufslisten, Favoriten und Bestellfunktionen bleiben unverändert.
+
+Die darunter stehenden früheren Statusmeldungen sind historische Entwicklungsstände.
+
+---
+
+
 ## dm-Onlinepreise – Parser-Korrektur 0.6.1 (zur PR-Abnahme)
 
 **Status:** Nur Feature-Branch, noch nicht nach `main` gemergt oder in Home Assistant installiert. Die aktuell installierte Home-Assistant-Version bleibt 0.6.0 mit Flex-Karte 1.11.0.
