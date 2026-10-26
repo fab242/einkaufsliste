@@ -74,8 +74,17 @@ class EinkaufslisteCoordinator(DataUpdateCoordinator):
         result = None
         if market == "dm":
             try:
+                # Only public product metadata from an explicitly confirmed
+                # catalogue choice is sent to dm, never shopping-list text.
+                product_name = selection.get("article_name")
+                brand = selection.get("brand")
+                search_title = " ".join(
+                    part.strip() for part in (brand, product_name)
+                    if isinstance(part, str) and part.strip()
+                )[:160]
                 online = await fetch_dm_mcp(
-                    session, gtin=code, variant_id=code)
+                    session, gtin=code, variant_id=code,
+                    product_name=search_title)
                 # If dm reports several conflicting variants, do not guess.
                 if len(online) == 1:
                     offer = online[0]
