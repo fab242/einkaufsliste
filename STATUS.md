@@ -92,3 +92,13 @@
 - Kaufdaten werden nur lokal im vorhandenen HA-Eintrag gespeichert, nicht im Repository. Kein automatischer PDF-/eBon-Import.
 - CI-/PR-Abnahme und reale dm-MCP-/Open-Prices-/Bonpreis-Livetests müssen vor einer HA-Installation abgeschlossen werden.
 - **Dieser Branch ist nicht nach main gemergt und nicht in Home Assistant installiert.** Vor Deploy Sicherung und ausdrückliche separate Freigabe erforderlich.
+
+## Rollout 2026-10-26 – Backend 0.6.0 / Einkauf-Flex-Karte 1.11.0
+
+- **Tatsächlich in Home Assistant installiert:** Backend **0.6.0**, Einkauf-Flex-Karte **1.11.0**. Quellstand: Merge-Commit `077d649e5aae754200ad32e6e536c2b022e2f498` (PR #16). Direkter autorisierter Dateizugriff, kein HACS.
+- Geschützte HA-Konfigurationssicherung `Vor_Einkaufsliste_0_6_0_Rollout_20261026` geprüft; zusätzlich alle neun ersetzten Altdateien samt JS in `custom_components/einkaufsliste/_rollback_20261026_1045/` vor der Änderung kopiert und direkt gegengeprüft.
+- Neue Python-/Service-/Metadatendateien vor und nach dem Schreiben mit dem gemergten GitHub-Inhalt verglichen. Das aktive Lovelace-Inline-Modul wurde unter seiner **bestehenden Ressourcen-ID** auf Version 1.11.0 aktualisiert und nachgelesen.
+- HA-Konfigurationsprüfung vor Neustart: gültig. Neustart ausgelöst; HA danach wieder erreichbar, Preisvergleichseintrag `loaded`, **12 Dienste** registriert (vorher 8). Bestehende Einkaufslisten-/Favoriten-Datenbestand erhalten; Preisübersichtssensor arbeitet.
+- Kaufland-Angebotssuche nach Neustart und neuer read-only Bonpreis-Historie-Dienst erfolgreich geprüft. Kein Parse.bot-Abruffehler.
+- **Noch nicht abgenommen:** Offizielle dm-Online-Suche liefert bei mehreren generischen Suchbegriffen trotz erfolgreicher HA-Serviceantwort **keine verwertbaren Produkte**. dm-Response-Schema/Parser/Quelle read-only diagnostizieren; keine Preise erfinden. Realer Open-Prices-Normalpreis und Einfügen/Entfernen eines **echten** Bonpreises noch nicht im Livebetrieb bestätigt.
+- Keine Änderungen an gespeicherten Produktzuordnungen, echten Bon-Daten oder HA-Optionen. Browser-Hard-Reload und visuelle Frontend-Abnahme bleiben offen (Screenshot-Engine nicht installiert).
