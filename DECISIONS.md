@@ -67,3 +67,11 @@
 - Der bislang implementierte offizielle dm-MCP-`searchProducts`-Aufruf besitzt keinen belegten Cursor für weitere Seiten. Eine angebliche echte Pagination wäre irreführend. Für den belegten Fall "Proteinriegel" werden nach ausdrücklichem Klick maximal vier eng begrenzte, unterschiedliche Sorten-Suchbegriffe abgefragt; jeder Klick kostet höchstens einen zusätzlichen MCP-Aufruf (mit kurzlebigem Cache).
 - Offizielle dm-EAN/Preis/HTTPS-URL-Validierung bleibt unverändert; im zusätzlichen Trefferstrom nur tatsächlich passende Produktkategorie/Marke berücksichtigen, bereits gezeigte EANs nicht wiederholen, nach wörtlicher Relevanz sortieren.
 - Keine automatische EAN-Auswahl oder Preisübernahme, keine Vollsortimentsbehauptung, keine Änderungen der Live-HA-Instanz ohne gesonderte Freigabe.
+
+
+## 2026-10-26 – Nachbesserung dm-Suche / Bedienbarkeit
+
+- Der konkrete, vom Nutzer beobachtete Schreibfehler `Proteinrigel` wird **ausschließlich als ganzes Wort** auf `Proteinriegel` kanonisiert, bevor eine ausdrücklich vom Nutzer ausgelöste dm-Suche erfolgt. Keine allgemeine, unsichere Fuzzy-Suche und keine Änderung der strengen EAN-/Preisprüfung.
+- dm als ausgewählter Markt aktiviert den passenden **dm Online**-Reiter automatisch beim Öffnen/Marktwechsel. Die freie OFF-Katalogsuche bleibt explizit verfügbar; keine Markt- oder Einkaufsauswahl wird verändert.
+- Der manuelle Button für nachladbare dm-Sorten wird direkt unter der Suche angezeigt; neue, nach EAN deduplizierte Treffer werden vorne ergänzt und mit einem Ergebnisstatus erklärt. Dadurch wird der bestätigte Sportness-Riegel leichter auffindbar, ohne seine Auswahl zu automatisieren.
+- Rate-Limit-Schonung und 5-Minuten-RAM-Cache wie zuvor; keine weiteren Quellen, kein Vollsortimentsversprechen, dm-Onlinepreis bleibt kein bestätigter Filialpreis. Änderungen nur auf eigenem Branch und per PR; Merge/HA-Rollout getrennt freizugeben.
