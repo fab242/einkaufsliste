@@ -77,6 +77,34 @@ async function run() {
   assert.doesNotMatch(noCode.body.innerHTML, /Bonpreis speichern/);
   assert.match(source, /open_prices_regular_historical/);
   assert.match(source, /personal_receipt_history/);
+  // dm extended search pages are reachable without changing other tabs.
+  const paging = setup();
+  paging.card._priceQuery = "Proteinriegel";
+  paging.card._priceHasMore = true;
+  paging.card._pricePage = 1;
+  paging.card._priceResults = [{
+    product_code: "4058172969386", article_name: "Proteinriegel 50%",
+    brand: "Sportness", price_eur: "0.85"
+  }];
+  paging.card._drawPriceDialog();
+  assert.match(paging.body.innerHTML, /Weitere dm-Sorten suchen/);
+  const dmRequests = [];
+  paging.card._hass = { callWS: async msg => {
+    dmRequests.push(msg);
+    return { response: { products: [
+      { product_code: "4058172969386", article_name: "Duplikat" },
+      { product_code: "4066447319637", article_name: "Proteinriegel 60%" },
+    ], available: true, has_more: false } };
+  } };
+  await paging.card._lookupPrice(true);
+  assert.equal(dmRequests.length, 1);
+  assert.equal(dmRequests[0].service_data.page, 2);
+  assert.equal(paging.card._pricePage, 2);
+  assert.equal(paging.card._priceResults.length, 2);
+  assert.equal(paging.card._priceResults[1].product_code, "4066447319637");
+  assert.equal(paging.card._priceHasMore, false);
+  paging.card._drawPriceDialog();
+  assert.doesNotMatch(paging.body.innerHTML, /Weitere dm-Sorten suchen/);
   console.log("Einkauf Flex: dm online and receipt contracts passed");
 }
 run().catch(err => { console.error(err); process.exitCode = 1; });
