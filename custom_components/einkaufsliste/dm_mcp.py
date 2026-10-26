@@ -9,6 +9,7 @@ import io
 import json
 import re
 from datetime import datetime, timezone
+from time import monotonic
 from decimal import Decimal, InvalidOperation
 from urllib.parse import urlsplit
 
@@ -238,7 +239,7 @@ async def _query_dm_mcp(session, query):
     init = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
             "params": {"protocolVersion": "2025-06-18",
                        "capabilities": {},
-                       "clientInfo": {"name": "einkaufsliste-ha", "version": "0.6.1"}}}
+                       "clientInfo": {"name": "einkaufsliste-ha", "version": "0.6.2"}}}
     async with session.post(URL, json=init, headers=headers, timeout=10,
                             allow_redirects=False) as resp:
         resp.raise_for_status()
@@ -283,3 +284,103 @@ async def fetch_dm_products(session, query):
     if not isinstance(query, str) or not 2 <= len(query.strip()) <= 160:
         return []
     return parse_dm_products(await _query_dm_mcp(session, query.strip()))
+
+
+# dm searchProducts exposes one bounded semantic result list (currently 15).
+# There is no documented upstream cursor here. Additional variants are
+# searched by separate, explicit clicks, with one extra query per page.
+_DM_CATEGORY_FACETS = {
+    "proteinriegel": (
+        "Toffee Crisp",
+        "Proteinriegel Cookie",
+        "Proteinriegel Pistazie",
+        "Proteinriegel Peanut",
+    ),
+}
+_DM_PAGE_CACHE_SECONDS = 300
+_DM_PAGE_CACHE_MAX_QUERIES = 12
+
+
+def _dm_search_words(value):
+    return re.findall(r"[^\W_]+", value.casefold())
+
+
+def _dm_search_facets(query):
+    words = set(_dm_search_words(query))
+    if "proteinriegel" in words or {"protein", "riegel"} <= words:
+        return _DM_CATEGORY_FACETS["proteinriegel"]
+    return ()
+
+
+def _rank_dm_search_rows(products, query):
+    """Prefer literal user terms, preserving dm's ranking on a score tie."""
+    words = [w for w in _dm_search_words(query) if len(w) >= 3]
+    literal = query.strip().casefold()
+
+    def score(product):
+        title = str(product.get("article_name", "")).casefold()
+        brand = str(product.get("brand", "")).casefold()
+        searchable = f"{brand} {title}"
+        return (int(literal in searchable),
+                sum(word in searchable for word in words))
+
+    return sorted(products, key=lambda product: tuple(
+        -value for value in score(product)))
+
+
+def _dm_refinement_matches(query, product):
+    """Ignore unrelated semantic hits returned by refinement queries."""
+    words = set(_dm_search_words(query))
+    if "proteinriegel" in words or {"protein", "riegel"} <= words:
+        title = str(product.get("article_name", "")).casefold()
+        if "proteinriegel" not in title and not re.search(
+                r"protein[\s-]+riegel", title):
+            return False
+        if "sportness" in words and "sportness" not in str(
+                product.get("brand", "")).casefold():
+            return False
+    return True
+
+
+async def fetch_dm_product_page(session, query, *, page=1, cache):
+    """On-demand dm search refinements, not an invented upstream cursor.
+
+    Page 1 makes one official request; later pages make one facet request
+    each. A bounded, per-coordinator RAM cache prevents duplicate network
+    calls and deduplicates products by their already validated GTIN.
+    Shopping lists, private mappings and credentials are not cached here.
+    """
+    if not isinstance(query, str) or not 2 <= len(query.strip()) <= 160:
+        return {"products": [], "has_more": False}
+    facets = _dm_search_facets(query)
+    if (not isinstance(page, int) or isinstance(page, bool) or
+            page < 1 or page > len(facets) + 1):
+        return {"products": [], "has_more": False}
+    key = " ".join(query.casefold().split())
+    now = monotonic()
+    entry = cache.get(key)
+    if entry is None or now - entry["created"] > _DM_PAGE_CACHE_SECONDS:
+        if len(cache) >= _DM_PAGE_CACHE_MAX_QUERIES:
+            cache.pop(next(iter(cache)))
+        entry = {"created": now, "pages": {}}
+        cache[key] = entry
+
+    for number in range(1, page + 1):
+        if number in entry["pages"]:
+            continue
+        search_term = query.strip() if number == 1 else facets[number - 2]
+        candidates = await fetch_dm_products(session, search_term)
+        earlier_gtins = {
+            item["product_code"]
+            for prior, rows in entry["pages"].items() if prior < number
+            for item in rows
+        }
+        selected = [
+            item for item in candidates
+            if item["product_code"] not in earlier_gtins
+            and (number == 1 or _dm_refinement_matches(query, item))
+        ]
+        entry["pages"][number] = _rank_dm_search_rows(selected, query)[:15]
+
+    return {"products": list(entry["pages"][page]),
+            "has_more": page < len(facets) + 1}
