@@ -13,7 +13,7 @@ from .open_prices import valid_ean
 from .dm_mcp import fetch_dm_products
 from .receipt_prices import (
     validate_receipt_line, parse_receipt_import, append_receipts,
-    remove_receipt,
+    remove_receipt, list_receipt_prices,
 )
 from .product_picker import (selection_key, catalog_search, validate_selection,
                              validate_catalog_selection, clear_selection, MARKET_LABELS)
@@ -29,6 +29,7 @@ SERVICE_PRODUCT_CLEAR = "clear_product_choice"
 SERVICE_RECEIPT_ADD = "record_receipt_price"
 SERVICE_RECEIPT_IMPORT = "import_receipt_prices"
 SERVICE_RECEIPT_REMOVE = "remove_receipt_price"
+SERVICE_RECEIPT_LIST = "list_receipt_prices"
 
 
 class PreferenceStore:
@@ -216,6 +217,15 @@ async def _async_import_receipt_prices(call: ServiceCall):
     await coordinator.async_request_refresh()
 
 
+async def _async_list_receipt_prices(call: ServiceCall):
+    """Returns only specifically requested EAN records; never whole receipts."""
+    coordinator = _find_entry(call.hass, call.data["entry_id"])
+    rows = list_receipt_prices(
+        coordinator.store.data, product_code=call.data["product_code"],
+        market=call.data.get("market"))
+    return {"items": rows, "count": len(rows)}
+
+
 async def _async_remove_receipt_price(call: ServiceCall):
     coordinator = _find_entry(call.hass, call.data["entry_id"])
     if remove_receipt(coordinator.store.data, call.data["receipt_id"]):
@@ -332,6 +342,13 @@ async def async_setup_entry(hass, entry):
                 vol.Required("entry_id"): str,
                 vol.Required("receipt_id"): str,
             }))
+        hass.services.async_register(
+            DOMAIN, SERVICE_RECEIPT_LIST, _async_list_receipt_prices,
+            schema=vol.Schema({
+                vol.Required("entry_id"): str,
+                vol.Required("product_code"): str,
+                vol.Optional("market"): vol.In(("kaufland", "dm", "aldi", "nahkauf")),
+            }), supports_response=SupportsResponse.ONLY)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
@@ -357,4 +374,5 @@ async def async_unload_entry(hass, entry):
             hass.services.async_remove(DOMAIN, SERVICE_RECEIPT_ADD)
             hass.services.async_remove(DOMAIN, SERVICE_RECEIPT_IMPORT)
             hass.services.async_remove(DOMAIN, SERVICE_RECEIPT_REMOVE)
+            hass.services.async_remove(DOMAIN, SERVICE_RECEIPT_LIST)
     return unloaded
