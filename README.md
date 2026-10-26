@@ -1,5 +1,23 @@
 # Einkaufsliste – Produktpreise direkt in Home Assistant
 
+## dm-Onlinepreise – Parser-Korrektur 0.6.1 (zur PR-Abnahme)
+
+**Status:** Nur Feature-Branch, noch nicht nach `main` gemergt oder in Home Assistant installiert. Die aktuell installierte Home-Assistant-Version bleibt 0.6.0 mit Flex-Karte 1.11.0.
+
+Die offizielle dm-MCP-Schnittstelle `https://mcp.dm.de/mcp` liefert ihre `searchProducts`-Antworten aktuell als **JSON mit einem TOON-Texttabelleninhalt** (`structuredContent.result`). Der bisherige Adapter von 0.6.0 verarbeitete nur JSON-Produktlisten und meldete daher trotz erfolgreicher Suche null verwertbare Produkte. Zusätzlich sucht die dm-Schnittstelle nach Produktnamen semantisch: Eine alleinige EAN-Abfrage lieferte beim öffentlichen Live-Test nicht zuverlässig die exakte Ware.
+
+**Version 0.6.1 behebt beides:**
+- Validierten TOON-Tabelleninhalt strikt nach den offiziellen Spalten (GTIN, Produktbezeichnung, Preis, dm-HTTPS-Link) einlesen, inklusive deutschem Dezimalformat wie `1,75 €`.
+- Den eigenen erklärenden TOON-Nachspann des Servers ausschließlich **nach** den deklarierten Produktzeilen ignorieren. Freitext, unerwartete Tabellenspalten, fehlerhafte Preiswerte und mehrdeutige EAN-Duplikate werden weiterhin verworfen.
+- Für die automatische Preisaktualisierung nur den **öffentlich katalogisierten Namen/Marke des zuvor ausdrücklich bestätigten Produkts** als Suchbegriff senden und den Preis ausschließlich dann übernehmen, wenn die zurückgelieferte **EAN exakt übereinstimmt**. Der ursprüngliche Text der Einkaufsliste und der gesamte Einkaufszettel werden nicht an dm gesendet.
+- dm-Onlinepreise bleiben ausdrücklich **keine garantierten aktuellen Filialregalpreise**. Fehlende/ungültige Treffer bleiben `Preis unbekannt`; niemals einen Preis aus ungeprüfter Textähnlichkeit übernehmen.
+
+**Verifizierung:** Eine isolierte, lesende öffentliche dm-MCP-Protokollprobe vom 26.10.2026 hat 15 korrekt dekodierte Produkte gezeigt. Für eine konkret bekannte EAN wurde über die gezielte Namenssuche ein exakter Treffer mit einem echten dm-Onlinepreis von 1,75 € nachgewiesen. Python-Regressionstests prüfen die JSON-TOON-Hülle, deutsche Preisdarstellung, Antwort-Fußtexte, fehlerhafte URLs/EANs und Namensabfrage.
+
+**Offen:** Kein neuer HA-Rollout ohne ausdrückliche separate Freigabe; vor Installieren vollständige Backup-Prüfung und anschließend produktgenaue dm-Liveprüfung in Home Assistant, ohne bestehende Warenlisten/Favoriten zu verändern. Die Flex-Karte 1.11.0 erfordert für diesen Backend-Fix keine Änderung.
+
+---
+
 ## Preisquellen-Ausbau 0.6.0 / Flex-Karte 1.11.0 (Feature-Branch)
 
 **Status:** Implementierung zur PR-Abnahme; noch **nicht** in `main` gemergt oder in Home Assistant installiert. Ältere Installationsabschnitte darunter dokumentieren historische Versionen. Die aktuelle Installation in HA läuft separat und darf nur nach ausdrücklicher Freigabe direkt über autorisierten Dateizugriff aktualisiert werden. **Kein HACS.**

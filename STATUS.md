@@ -102,3 +102,11 @@
 - Kaufland-Angebotssuche nach Neustart und neuer read-only Bonpreis-Historie-Dienst erfolgreich geprüft. Kein Parse.bot-Abruffehler.
 - **Noch nicht abgenommen:** Offizielle dm-Online-Suche liefert bei mehreren generischen Suchbegriffen trotz erfolgreicher HA-Serviceantwort **keine verwertbaren Produkte**. dm-Response-Schema/Parser/Quelle read-only diagnostizieren; keine Preise erfinden. Realer Open-Prices-Normalpreis und Einfügen/Entfernen eines **echten** Bonpreises noch nicht im Livebetrieb bestätigt.
 - Keine Änderungen an gespeicherten Produktzuordnungen, echten Bon-Daten oder HA-Optionen. Browser-Hard-Reload und visuelle Frontend-Abnahme bleiben offen (Screenshot-Engine nicht installiert).
+
+## Stand 2026-10-26 – dm-MCP-Livebefund und Parserfix
+
+- PR #17 wurde bestätigt gemergt; `main` enthielt bei Arbeitsbeginn Commit `b45d080bb005a14548eb6ee08c9d1be6a3a7f212`.
+- Auf Branch `feature/dm-mcp-response-fix-20261026`: Backend-Korrektur **0.6.1** für JSON-verpackte TOON-Produkttabellen und dm-Preisformat `1,75 €`.
+- Öffentlicher dm-MCP-Livetest aus isolierter GitHub Actions-Umgebung: **15 validierte Produkte**, gezielte Produkttitelsuche mit **exakter GTIN-Zuordnung und erkanntem dm-Onlinepreis 1,75 €**. Reine GTIN-Suche lieferte das Produkt nicht zuverlässig.
+- Sicherheitsregel: bestätigter öffentlicher Produktname für die Abfrage, EAN exakt verifizieren, keine Zuordnung über unsichere Produktähnlichkeit, erklärenden Servertext ignorieren, keine Einkaufslisteninhalte oder Zugangsdaten übertragen.
+- Bestehende Einkaufsliste / HA-Code **nicht** verändert; aktuell installierter Backendstand bleibt **0.6.0**, Flex-Karte **1.11.0**. Nach PR-Abnahme Merge und HA-Rollout nur mit jeweils gesonderter ausdrücklicher Freigabe.

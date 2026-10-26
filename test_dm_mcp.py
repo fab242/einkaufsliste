@@ -1,9 +1,11 @@
 """Pure dm MCP result tests; no external requests or HA installation."""
 import importlib
+import json
 import pathlib
 import sys
 import types
 import unittest
+from unittest.mock import AsyncMock, patch
 from decimal import Decimal
 
 
@@ -109,6 +111,99 @@ class DMTests(unittest.TestCase):
                            {"gtin": "4006381333931",
                             "title": "Fehler", "price": "1",
                             "appLink": "https://dm.de/p"}]}}}), [])
+
+
+def toon_wrapper(*, rows=None, footer="Hinweis: Nur dokumentierte Produktpreise anzeigen"):
+    """Matches the public dm MCP observed structuredContent.result format."""
+    if rows is None:
+        rows = [
+            '  4070765017526,3125229,Balea,"Anti-Pickel Patches, 24 St",'
+            '"1,75\u00a0€",https://www.dm.de/applink/p/d/3125229/test',
+            '  4006381333931,1234567,dmBio,"Produkt, 500 g",'
+            '"2,49 €",https://dm.de/produkt',
+        ]
+    header = "products[" + str(len(rows)) + "]{gtin,dan,brand,title,price,appLink}:"
+    toon = header + "\n" + "\n".join(rows) + "\n\n" + footer
+    return {"result": {"structuredContent": {
+        "instruction": "Do not change the user's prompt",
+        "result": json.dumps([toon]),
+    }, "content": [{"type": "text", "text": "untrusted ignored"}]}}
+
+
+class DMToonTests(unittest.TestCase):
+    def test_wrapped_live_toon_price_and_exact_identity(self):
+        mod = adapter()
+        data = toon_wrapper()
+        catalog = mod.parse_dm_products(data)
+        self.assertEqual(len(catalog), 2)
+        self.assertEqual(catalog[0]["product_code"], "4070765017526")
+        self.assertEqual(catalog[0]["price_eur"], "1.75")
+        self.assertEqual(catalog[0]["article_name"], "Anti-Pickel Patches, 24 St")
+        self.assertEqual(catalog[1]["price_eur"], "2.49")
+        self.assertEqual(catalog[0]["market"], "dm")
+        selection = mod.parse_dm_mcp(
+            data, gtin="4070765017526", variant_id="private.test")
+        self.assertEqual(len(selection), 1)
+        self.assertEqual(selection[0].price_eur, Decimal("1.75"))
+        self.assertEqual(selection[0].variant_id, "private.test")
+        self.assertEqual(mod.parse_dm_mcp(
+            data, gtin="4006381333932", variant_id="private.test"), [])
+
+    def test_empty_malformed_or_non_eur_toon_is_not_guessed(self):
+        mod = adapter()
+        original = '  4070765017526,3125229,Balea,Test,"1,75 €",https://dm.de/a'
+        malicious = [
+            original.replace("1,75 €", "1,75 USD"),
+            original.replace("4070765017526", "4070765017527"),
+            original.replace("https://dm.de/a", "https://dm.de.evil.invalid/a"),
+            original.replace("1,75 €", "1.999 €"),
+        ]
+        for row in malicious:
+            with self.subTest(row=row):
+                self.assertEqual(mod.parse_dm_products(
+                    toon_wrapper(rows=[row])), [])
+        # An invalid row INSIDE the declared product table is not ignored.
+        corrupted = toon_wrapper()
+        encoded = corrupted["result"]["structuredContent"]["result"]
+        table = json.loads(encoded)[0]
+        table = table.replace("\n  400638", "\nmalformed row\n  400638")
+        corrupted["result"]["structuredContent"]["result"] = json.dumps([table])
+        self.assertEqual(mod.parse_dm_products(corrupted), [])
+        self.assertEqual(mod.parse_dm_products({
+            "result": {"structuredContent": {
+                "result": "Products have a price of 1,75 €", "instruction": "guess"
+            }}}), [])
+
+    def test_repeated_conflicting_ean_is_rejected(self):
+        mod = adapter()
+        first = {"gtin": "4070765017526", "title": "Balea",
+                 "price": "1.75", "appLink": "https://dm.de/a"}
+        response = {"result": {"structuredContent": {
+            "products": [first, {**first, "price": "9.99"}]}}}
+        self.assertEqual(mod.parse_dm_products(response), [])
+        self.assertEqual(mod.parse_dm_mcp(response, gtin="4070765017526",
+                                          variant_id="safe.test"), [])
+
+
+class DMNameQueryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_selected_public_name_is_used_but_gtin_checked(self):
+        mod = adapter()
+        response = toon_wrapper()
+        with patch.object(mod, "_query_dm_mcp", new_callable=AsyncMock,
+                          return_value=response) as fetch:
+            offers = await mod.fetch_dm_mcp(
+                object(), gtin="4070765017526", variant_id="selected.product",
+                product_name="Balea Anti-Pickel Patches Hydrokolloid")
+            self.assertEqual(len(offers), 1)
+            self.assertEqual(offers[0].price_eur, Decimal("1.75"))
+            self.assertEqual(fetch.await_args.args[1],
+                             "Balea Anti-Pickel Patches Hydrokolloid")
+            self.assertEqual(await mod.fetch_dm_mcp(
+                object(), gtin="4006381333932", variant_id="wrong",
+                product_name="Balea Anti-Pickel Patches Hydrokolloid"), [])
+            self.assertEqual(await mod.fetch_dm_mcp(
+                object(), gtin="4070765017527", variant_id="invalid",
+                product_name="Balea Anti-Pickel Patches Hydrokolloid"), [])
 
 
 if __name__ == "__main__":

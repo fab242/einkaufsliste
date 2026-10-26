@@ -119,3 +119,13 @@ Hinweis: Frühere offene Installationsaufgaben sind als historische Planungsstä
 - [ ] Open-Prices-Normalpreisquelle mit einer echten, passenden deutschen Händlerbeobachtung inklusive Rabattflag und Kaufdatum live validieren.
 - [ ] Browser-Hard-Reload und Sichtprüfung der Flex-Karte auf Desktop/Mobil; ggf. Screenshot-Werkzeug nach gesonderter Freigabe bereitstellen.
 - [ ] Keine weiteren Installationen oder Änderungen an HA ohne neue Freigabe; kein HACS.
+
+## dm-MCP-Fix 0.6.1 – Abnahme und Rollout
+
+- [x] Tatsächliches offizielles MCP-Format durch isolierte öffentliche Live-Protokollprobe ermitteln.
+- [x] Produktlisten aus JSON-kodiertem TOON-Datenbereich verarbeiten, deutsche Europreise und dm-HTTPS-Links prüfen; Server-Nachspann ignorieren.
+- [x] Für dm gezielt nach bestätigt katalogisiertem Produktnamen/Marke suchen und zurückgelieferte EAN strikt abgleichen.
+- [ ] Python-Unittests, Home-Assistant-CI und JS-Regression auf finalem Branchstand vollständig prüfen.
+- [ ] Änderungen als separaten PR gegen aktuelles `main` abnehmen; **kein Merge ohne gesonderte explizite Freigabe**.
+- [ ] Nach expliziter HA-Rolloutfreigabe: bestehende 0.6.0-Dateien sichern, nur freigegebene 0.6.1-Dateien direkt installieren, Konfiguration prüfen, kontrolliert neu starten, echte dm-Suche und alten Kaufland-Weg regressieren. Keine HACS-Installation.
+- [ ] Bisherige Preisdaten, Listen-/Favoritenanzahlen, Eingaben und Key unverändert verifizieren; dm-Onlinepreis als solchen kennzeichnen.

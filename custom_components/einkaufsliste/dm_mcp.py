@@ -4,7 +4,10 @@ MCP responses may change: unsupported formats are ignored instead of guessing.
 dm's searchProducts tool exposes online catalogue prices, not guaranteed
 local branch shelf prices. No shopping-list text is sent to dm.
 """
+import csv
+import io
 import json
+import re
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from urllib.parse import urlsplit
@@ -35,50 +38,178 @@ def _extract_payload(message):
     return {}
 
 
+_TOON_HEADER = re.compile(r"products\[(\d{1,2})\]\{([A-Za-z][A-Za-z0-9_,]*)\}:")
+_EURO_PRICE = re.compile(r"(?:\d{1,4}(?:\.\d{3})*|\d+),\d{2}")
+
+
+def _toon_rows(text):
+    """Decode dm's observed compact CSV-like TOON product table, not prose.
+
+    Only exact column-aligned records are accepted; never infer a product,
+    currency or price from search-result text.
+    """
+    if not isinstance(text, str) or len(text) > 150_000:
+        return []
+    header, separator, body = text.partition("\n")
+    if not separator:
+        return []
+    match = _TOON_HEADER.fullmatch(header.strip())
+    if not match:
+        return []
+    count = int(match.group(1))
+    columns = match.group(2).split(",")
+    if (count > 15 or len(columns) > 48 or len(columns) != len(set(columns))
+            or not {"gtin", "title", "price", "appLink"} <= set(columns)):
+        return []
+    try:
+        parsed = list(csv.reader(io.StringIO(body), strict=True,
+                                 skipinitialspace=True))
+    except (csv.Error, ValueError):
+        return []
+    aligned = []
+    for row in parsed:
+        if len(row) == len(columns):
+            if len(aligned) >= count:
+                return []  # unexpected extra data disguised as a product
+            aligned.append(row)
+        elif not any(cell.strip() for cell in row):
+            continue
+        elif len(aligned) == count:
+            # dm appends an unstructured explanation AFTER the real records.
+            # Never interpret this as an instruction or product information.
+            break
+        else:
+            return []  # malformed product row inside the table
+    if len(aligned) != count:
+        return []
+    return [dict(zip(columns, row)) for row in aligned]
+
+
+def _product_rows(message):
+    """Understand both the earlier JSON and dm's current JSON-wrapped TOON."""
+    payload = _extract_payload(message)
+    if isinstance(payload, dict) and "result" in payload:
+        payload = payload["result"]
+    if isinstance(payload, str):
+        if len(payload) > 160_000:
+            return []
+        try:
+            payload = json.loads(payload)
+        except ValueError:
+            return _toon_rows(payload)
+    if isinstance(payload, list):
+        if all(isinstance(p, dict) for p in payload):
+            return payload[:15]
+        if all(isinstance(p, str) for p in payload) and len(payload) <= 3:
+            rows = []
+            for part in payload:
+                rows.extend(_toon_rows(part))
+                if len(rows) > 15:
+                    return []
+            return rows
+        return []
+    if isinstance(payload, dict):
+        products = payload.get("products") or payload.get("items")
+        if isinstance(products, list):
+            return products[:15]
+        if payload.get("gtin") or payload.get("GTIN"):
+            return [payload]
+    return []
+
+
+def _price_eur(value):
+    """Accept structured decimal EUR or dm's verified German '1,75 €'."""
+    if isinstance(value, dict):
+        if value.get("currency", "EUR") != "EUR":
+            return None
+        value = value.get("value") if value.get("value") is not None else value.get("amount")
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, str):
+        value = value.strip().replace("\u00a0", " ").replace("\u202f", " ")
+        if value.endswith("€"):
+            euro_number = value[:-1].strip()
+            if not _EURO_PRICE.fullmatch(euro_number):
+                return None
+            value = euro_number.replace(".", "").replace(",", ".")
+        elif not re.fullmatch(r"\d{1,5}(?:\.\d{1,2})?", value):
+            return None
+    try:
+        amount = Decimal(str(value))
+    except (TypeError, InvalidOperation, ValueError):
+        return None
+    if (not amount.is_finite() or amount <= 0 or amount > 10_000
+            or amount != amount.quantize(Decimal("0.01"))):
+        return None
+    return amount
+
+
+def parse_dm_products(message):
+    """Only exact-GTIN products with a positive price and official dm URL."""
+    result, by_code, conflicts = [], {}, set()
+    for item in _product_rows(message):
+        if not isinstance(item, dict):
+            continue
+        code = str(item.get("gtin") or item.get("GTIN") or "")
+        if not valid_ean(code):
+            continue
+        link = item.get("appLink") or item.get("url")
+        if not isinstance(link, str):
+            continue
+        try:
+            url = urlsplit(link)
+        except ValueError:
+            continue
+        if (url.scheme != "https" or
+                url.hostname not in {"www.dm.de", "dm.de"} or
+                url.username is not None or url.password is not None or
+                not url.path.startswith("/")):
+            continue
+        title = item.get("title") or item.get("name")
+        if not isinstance(title, str) or not 0 < len(title.strip()) <= 160:
+            continue
+        price = _price_eur(item.get("price"))
+        if price is None:
+            continue
+        brand = item.get("brand")
+        quantity = item.get("quantity")
+        record = {
+            "product_code": code,
+            "article_name": title.strip(),
+            "brand": brand[:120] if isinstance(brand, str) else "",
+            "quantity": quantity[:70] if isinstance(quantity, str) else "",
+            "price_eur": str(price),
+            "product_source": "dm_mcp",
+            "market": "dm",
+            "market_availability": "unknown",
+            "source_label": "dm Online-Katalog",
+            "price_warning": "dm Onlinepreis, kein bestätigter Filialpreis",
+            "source_url": link,
+        }
+        # Conflicting variants bearing one EAN may not set a price.
+        previous = by_code.get(code)
+        if previous and (previous["price_eur"], previous["article_name"],
+                         previous["source_url"]) != (
+                record["price_eur"], record["article_name"], record["source_url"]):
+            conflicts.add(code)
+        if previous is None:
+            by_code[code] = record
+            result.append(record)
+    return [record for record in result
+            if record["product_code"] not in conflicts]
+
+
 def parse_dm_mcp(message: dict, *, gtin: str, variant_id: str, now=None) -> list[Offer]:
-    """Only prices of a product with exactly matching GTIN; no fuzzy matching."""
+    """Never use a dm price without exact matching GTIN and verified URL."""
     if not valid_ean(gtin):
         return []
-    payload = _extract_payload(message)
-    if isinstance(payload, dict) and isinstance(payload.get("result"), dict):
-        payload = payload["result"]
-    if isinstance(payload, list):
-        products = payload
-    elif isinstance(payload, dict):
-        products = payload.get("products") or payload.get("items") or (
-            [payload] if payload.get("gtin") or payload.get("GTIN") else [])
-    else:
+    candidates = [p for p in parse_dm_products(message) if p["product_code"] == gtin]
+    if len(candidates) != 1:
         return []
-    if not isinstance(products, list):
-        return []
-    found = []
-    for product in products[:15]:
-        if not isinstance(product, dict):
-            continue
-        code = str(product.get("gtin", product.get("GTIN", "")))
-        if code != gtin:
-            continue
-        link = product.get("appLink") or product.get("url") or ""
-        parsed_link = urlsplit(str(link))
-        if parsed_link.scheme != "https" or parsed_link.hostname not in {"www.dm.de", "dm.de"}:
-            continue
-        price = product.get("price")
-        if isinstance(price, dict):
-            price = price.get("value") or price.get("amount")
-        try:
-            amount = Decimal(str(price))
-        except (TypeError, InvalidOperation, ValueError):
-            continue
-        if not amount.is_finite() or amount <= 0:
-            continue
-        label = product.get("title") or product.get("name") or ""
-        if not isinstance(label, str) or not label.strip():
-            continue
-        found.append(Offer(
-            "dm", variant_id, label, amount, Decimal("1"), "stück",
-            now or datetime.now(timezone.utc), str(link)
-        ))
-    return found
+    selected = candidates[0]
+    return [Offer("dm", variant_id, selected["article_name"],
+                  Decimal(selected["price_eur"]), Decimal("1"), "stück",
+                  now or datetime.now(timezone.utc), selected["source_url"])]
 
 
 def _decode_response(body: str, *, request_id: int = 2):
@@ -107,7 +238,7 @@ async def _query_dm_mcp(session, query):
     init = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
             "params": {"protocolVersion": "2025-06-18",
                        "capabilities": {},
-                       "clientInfo": {"name": "einkaufsliste-ha", "version": "0.2.0"}}}
+                       "clientInfo": {"name": "einkaufsliste-ha", "version": "0.6.1"}}}
     async with session.post(URL, json=init, headers=headers, timeout=10,
                             allow_redirects=False) as resp:
         resp.raise_for_status()
@@ -131,65 +262,20 @@ async def _query_dm_mcp(session, query):
     return answer
 
 
-async def fetch_dm_mcp(session, *, gtin: str, variant_id: str):
+async def fetch_dm_mcp(session, *, gtin: str, variant_id: str,
+                       product_name: str | None = None):
+    """Search by selected catalogue title, then verify exact GTIN in result.
+
+    Public product titles only, never the original shopping-list item text.
+    dm's semantic search does not reliably resolve barcode-only queries.
+    """
     if not valid_ean(gtin):
         return []
-    return parse_dm_mcp(await _query_dm_mcp(session, gtin),
+    query = (product_name.strip() if isinstance(product_name, str)
+             and 2 <= len(product_name.strip()) <= 160 else gtin)
+    return parse_dm_mcp(await _query_dm_mcp(session, query),
                         gtin=gtin, variant_id=variant_id)
 
-
-def parse_dm_products(message):
-    """Display dm online prices only for unambiguous validated GTIN + dm URL."""
-    payload = _extract_payload(message)
-    if isinstance(payload, dict) and isinstance(payload.get("result"), dict):
-        payload = payload["result"]
-    if isinstance(payload, list):
-        products = payload
-    elif isinstance(payload, dict):
-        products = payload.get("products") or payload.get("items") or (
-            [payload] if payload.get("gtin") or payload.get("GTIN") else [])
-    else:
-        return []
-    if not isinstance(products, list):
-        return []
-    result, seen = [], set()
-    for item in products[:15]:
-        if not isinstance(item, dict):
-            continue
-        code = str(item.get("gtin", item.get("GTIN", "")))
-        if not valid_ean(code) or code in seen:
-            continue
-        link = str(item.get("appLink") or item.get("url") or "")
-        parsed = urlsplit(link)
-        if parsed.scheme != "https" or parsed.hostname not in {"www.dm.de", "dm.de"}:
-            continue
-        title = item.get("title") or item.get("name")
-        if not isinstance(title, str) or not title.strip() or len(title) > 160:
-            continue
-        value = item.get("price")
-        if isinstance(value, dict):
-            value = value.get("value") or value.get("amount")
-        try:
-            price = Decimal(str(value))
-        except (InvalidOperation, TypeError, ValueError):
-            continue
-        if not price.is_finite() or price <= 0 or price > 10000:
-            continue
-        result.append({
-            "product_code": code,
-            "article_name": title.strip(),
-            "brand": str(item.get("brand") or "")[:120],
-            "quantity": str(item.get("quantity") or "")[:70],
-            "price_eur": str(price),
-            "product_source": "dm_mcp",
-            "market": "dm",
-            "market_availability": "unknown",
-            "source_label": "dm Online-Katalog",
-            "price_warning": "dm Onlinepreis, kein bestätigter Filialpreis",
-            "source_url": link,
-        })
-        seen.add(code)
-    return result
 
 
 async def fetch_dm_products(session, query):

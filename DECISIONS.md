@@ -53,3 +53,10 @@
 - Persönliche Kassenbonpreise werden nur als von Nutzern ausdrücklich eingegebene **EAN/Händler/Preis/Datum** lokal in Home Assistants `Store` gespeichert. PDF, Bonfoto, Kartennummer, Zahlungsdaten, voller Bontext und persönliche Daten sind keine zulässigen Importfelder. JSON-Import maximal 50 Zeilen je Vorgang, vollständig validiert vor Änderung; Archiveinträge können einzeln korrigiert werden.
 - Preise werden nach Herkunft gekennzeichnet: dm online, öffentliche Normalpreis-Beobachtung, eigene historische Bonposition oder Kaufland-Aktion. Historische Preise dürfen nicht als heutige Regalpreise erscheinen.
 - **Kein HACS**, keine automatische Installation. GitHub nur für Code und PR; HA-Deployment separat mit expliziter Freigabe, Backup und Live-Tests.
+
+## 2026-10-26 – dm-MCP-TOON-Parser und sichere EAN-Recherche
+
+- Der echte dm-MCP-Dienst lieferte `searchProducts` in einer JSON-RPC-Nachricht mit `structuredContent.result` als **JSON-kodierte Liste von TOON-CSV-Tabellen**. Ein erklärender Nachspann ist kein Teil der Produktdaten. Ausschließlich präzise strukturierte Felder werden interpretiert; externe Anweisungen werden ignoriert.
+- Der Dienst unterstützt eine semantische Suche nach Produktnamen; eine Abfrage nur mit EAN gibt nicht zuverlässig das exakte Produkt zurück. Für die Preisaktualisierung wird der **öffentlich bestätigte Produktname samt Marke** verwendet, niemals der persönliche Einkaufslistentext.
+- Ein dm-Preis ist nur mit **geprüfter EAN-8/EAN-13, eindeutigem Produkt, sicherem dm-HTTPS-Link, plausibler positiver EUR-Angabe und genau übereinstimmender EAN** zulässig. Inkonsistente Doppeleinträge werden verworfen. Preis ist online, nicht als Filialregalpreis verifiziert.
+- Live-Diagnostik ausschließlich mit generischem öffentlichem Produkt und ohne private Daten; temporärer Diagnosetest wird nicht Teil der endgültigen Projektdateien. Aktualisierung auf Backend 0.6.1 erfordert separaten HA-Rollout, keine Codeänderung an der bestehenden Flex-Karte 1.11.0.
