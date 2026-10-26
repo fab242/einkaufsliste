@@ -10,6 +10,11 @@ from .coordinator import EinkaufslisteCoordinator
 from .product_catalog import DEFAULT_CATALOG, normalize
 from .shopping_planner import choose_markets
 from .open_prices import valid_ean
+from .dm_mcp import fetch_dm_products
+from .receipt_prices import (
+    validate_receipt_line, parse_receipt_import, append_receipts,
+    remove_receipt, list_receipt_prices,
+)
 from .product_picker import (selection_key, catalog_search, validate_selection,
                              validate_catalog_selection, clear_selection, MARKET_LABELS)
 
@@ -21,6 +26,10 @@ SERVICE_KAUFLAND_UNLINK = "unlink_kaufland_offer"
 SERVICE_PRODUCT_SEARCH = "search_products"
 SERVICE_PRODUCT_CHOICE = "choose_product"
 SERVICE_PRODUCT_CLEAR = "clear_product_choice"
+SERVICE_RECEIPT_ADD = "record_receipt_price"
+SERVICE_RECEIPT_IMPORT = "import_receipt_prices"
+SERVICE_RECEIPT_REMOVE = "remove_receipt_price"
+SERVICE_RECEIPT_LIST = "list_receipt_prices"
 
 
 class PreferenceStore:
@@ -127,6 +136,28 @@ async def _async_search_products(call: ServiceCall):
             "market_availability": "unknown",
             "price_disclaimer": "Keine Filialverfügbarkeit oder Regalpreise bestätigt",
         }
+    if market == "dm":
+        # Only a manual search sends this search term to dm. Do not infer prices
+        # from a similar product or attach them before an exact EAN choice.
+        try:
+            products = await fetch_dm_products(
+                async_get_clientsession(call.hass), query)
+        except Exception:
+            return {"products": [], "market": market, "source": "offers",
+                    "available": False,
+                    "price_disclaimer": "dm Online-Suche vorübergehend nicht verfügbar"}
+        for product in products:
+            coordinator.dm_catalog_products[product["product_code"]] = product
+        if len(coordinator.dm_catalog_products) > 300:
+            coordinator.dm_catalog_products = {
+                p["product_code"]: p for p in products
+            }
+        return {
+            "products": products, "market": market, "source": "offers",
+            "available": True,
+            "source_label": "Offizieller dm Online-Katalog",
+            "price_disclaimer": "Onlinepreis, kein bestätigter Regalpreis",
+        }
     matches = catalog_search(coordinator.kaufland_promotions, query) if (
         market == "kaufland" and coordinator.entry.options.get("parsebot_key")
     ) else []
@@ -149,7 +180,9 @@ async def _async_choose_product(call: ServiceCall):
     try:
         if product_code:
             selection = validate_catalog_selection(
-                name, market, product_code, coordinator.catalog.selected_product)
+                name, market, product_code,
+                lambda ean: coordinator.dm_catalog_products.get(ean)
+                or coordinator.catalog.selected_product(ean))
         else:
             selection = validate_selection(
                 name, market, article_no, coordinator.kaufland_promotions,
@@ -160,6 +193,45 @@ async def _async_choose_product(call: ServiceCall):
         selection_key(name)] = selection
     await coordinator.store.async_save()
     await coordinator.async_request_refresh()
+
+
+async def _async_record_receipt_price(call: ServiceCall):
+    """Store one typed Bon price locally, never a full receipt or shopper PII."""
+    coordinator = _find_entry(call.hass, call.data["entry_id"])
+    row = validate_receipt_line({
+        k: v for k, v in call.data.items() if k != "entry_id"
+    })
+    append_receipts(coordinator.store.data, [row])
+    await coordinator.store.async_save()
+    coordinator._selected_price_cache.clear()
+    await coordinator.async_request_refresh()
+
+
+async def _async_import_receipt_prices(call: ServiceCall):
+    """Atomic JSON import: accept only a small array of validated receipt lines."""
+    coordinator = _find_entry(call.hass, call.data["entry_id"])
+    rows = parse_receipt_import(call.data["lines_json"])
+    append_receipts(coordinator.store.data, rows)
+    await coordinator.store.async_save()
+    coordinator._selected_price_cache.clear()
+    await coordinator.async_request_refresh()
+
+
+async def _async_list_receipt_prices(call: ServiceCall):
+    """Returns only specifically requested EAN records; never whole receipts."""
+    coordinator = _find_entry(call.hass, call.data["entry_id"])
+    rows = list_receipt_prices(
+        coordinator.store.data, product_code=call.data["product_code"],
+        market=call.data.get("market"))
+    return {"items": rows, "count": len(rows)}
+
+
+async def _async_remove_receipt_price(call: ServiceCall):
+    coordinator = _find_entry(call.hass, call.data["entry_id"])
+    if remove_receipt(coordinator.store.data, call.data["receipt_id"]):
+        await coordinator.store.async_save()
+        coordinator._selected_price_cache.clear()
+        await coordinator.async_request_refresh()
 
 
 async def _async_clear_product(call: ServiceCall):
@@ -247,6 +319,36 @@ async def async_setup_entry(hass, entry):
                 vol.Required("entry_id"): str,
                 vol.Required("product"): vol.All(str, vol.Length(min=1, max=160)),
             }))
+        hass.services.async_register(
+            DOMAIN, SERVICE_RECEIPT_ADD, _async_record_receipt_price,
+            schema=vol.Schema({
+                vol.Required("entry_id"): str,
+                vol.Required("product_code"): str,
+                vol.Required("market"): vol.In(("kaufland", "dm", "aldi", "nahkauf")),
+                vol.Required("price_eur"): vol.Any(str, int, float),
+                vol.Required("purchased_on"): str,
+                vol.Optional("discounted", default=False): bool,
+                vol.Optional("store_label", default=""): str,
+            }))
+        hass.services.async_register(
+            DOMAIN, SERVICE_RECEIPT_IMPORT, _async_import_receipt_prices,
+            schema=vol.Schema({
+                vol.Required("entry_id"): str,
+                vol.Required("lines_json"): vol.All(str, vol.Length(max=30000)),
+            }))
+        hass.services.async_register(
+            DOMAIN, SERVICE_RECEIPT_REMOVE, _async_remove_receipt_price,
+            schema=vol.Schema({
+                vol.Required("entry_id"): str,
+                vol.Required("receipt_id"): str,
+            }))
+        hass.services.async_register(
+            DOMAIN, SERVICE_RECEIPT_LIST, _async_list_receipt_prices,
+            schema=vol.Schema({
+                vol.Required("entry_id"): str,
+                vol.Required("product_code"): str,
+                vol.Optional("market"): vol.In(("kaufland", "dm", "aldi", "nahkauf")),
+            }), supports_response=SupportsResponse.ONLY)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
@@ -269,4 +371,8 @@ async def async_unload_entry(hass, entry):
             hass.services.async_remove(DOMAIN, SERVICE_PRODUCT_SEARCH)
             hass.services.async_remove(DOMAIN, SERVICE_PRODUCT_CHOICE)
             hass.services.async_remove(DOMAIN, SERVICE_PRODUCT_CLEAR)
+            hass.services.async_remove(DOMAIN, SERVICE_RECEIPT_ADD)
+            hass.services.async_remove(DOMAIN, SERVICE_RECEIPT_IMPORT)
+            hass.services.async_remove(DOMAIN, SERVICE_RECEIPT_REMOVE)
+            hass.services.async_remove(DOMAIN, SERVICE_RECEIPT_LIST)
     return unloaded

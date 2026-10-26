@@ -44,3 +44,12 @@
 **Begründung:** Das private Repository ließ sich nicht zuverlässig über HACS registrieren. Direkte Dateiübertragung trennt Entwicklung und Installation klar.
 
 **Sicherheitsvorgaben:** Vor dem Ersetzen vorhandene Integration, Frontend-Ressource und relevante HA-Konfiguration sichern. Keine bestehenden Config-Entries, Einkaufslisten, Favoriten, Auswahlzustände oder Schlüssel überschreiben. Rollout, Neustart und Live-Test benötigen gesonderte Freigabe.
+
+## 2026-10-26 – dm-Onlinepreise, Open-Prices-Normalpreise und lokale Bonhistorie
+
+- Nur eine **zuvor ausdrücklich gewählte EAN** ist Identitätsgrundlage für Preise. Händlernamen und ähnliche Produkttexte reichen nicht.
+- Offizielle dm-MCP-Produktpreise sind **Onlinepreise**, keine bestätigten Filialregalpreise. Ergebnisse müssen HTTPS-Links zu dm, exakte GTIN, gültigen EUR-Preis und einen eindeutig erkennbaren Produktnamen enthalten. Unbekannte Antwortformate werden verworfen; Live-Schema nach Rollout gesondert prüfen.
+- Open-Prices-Normalpreise werden nur mit `price_is_discounted=false`, exakter EAN, deutschem belegtem Händlerstandort und maximal 90 Tagen Alter zugelassen. Der Preis ist als **historisch** und mit Datum kenntlich.
+- Persönliche Kassenbonpreise werden nur als von Nutzern ausdrücklich eingegebene **EAN/Händler/Preis/Datum** lokal in Home Assistants `Store` gespeichert. PDF, Bonfoto, Kartennummer, Zahlungsdaten, voller Bontext und persönliche Daten sind keine zulässigen Importfelder. JSON-Import maximal 50 Zeilen je Vorgang, vollständig validiert vor Änderung; Archiveinträge können einzeln korrigiert werden.
+- Preise werden nach Herkunft gekennzeichnet: dm online, öffentliche Normalpreis-Beobachtung, eigene historische Bonposition oder Kaufland-Aktion. Historische Preise dürfen nicht als heutige Regalpreise erscheinen.
+- **Kein HACS**, keine automatische Installation. GitHub nur für Code und PR; HA-Deployment separat mit expliziter Freigabe, Backup und Live-Tests.

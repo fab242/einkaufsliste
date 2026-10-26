@@ -1,5 +1,5 @@
 /* Einkauf Flex Card – eine Einkaufsliste mit Favoriten in Kategorien, Neumorph-Stil (Home Flex) */
-const EFC_VERSION = "1.10.1";
+const EFC_VERSION = "1.11.0";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const norm = (s) => String(s || "").trim().toLowerCase();
 
@@ -458,14 +458,14 @@ class EinkaufFlexCard extends HTMLElement {
       '<option value="'+p[0]+'"'+(this._priceMarket===p[0]?' selected':'')+
       '>'+esc(p[1])+'</option>').join("");
     const current = this._priceRows.get(norm(this._priceName));
-    const tabs = [["catalog","Alle Produkte"],["offers","Angebote"]].map(
+    const tabs = [["catalog","Alle Produkte"],["offers",this._priceMarket === "dm" ? "dm Online" : "Angebote"]].map(
       ([k,label]) => '<button type="button" class="prtab'+
       (k === this._priceTab?' active':'')+
       '" data-act="prtab" data-source="'+k+'">'+label+'</button>').join("");
     const products = this._priceResults.map(p => {
       const isCatalog = !!p.product_code;
       const descriptor = isCatalog
-        ? [p.brand, p.quantity, "EAN: "+p.product_code].filter(Boolean).join(" · ")
+        ? [p.brand, p.quantity, p.source_label, "EAN: "+p.product_code].filter(Boolean).join(" · ")
         : [p.unit, "Aktion gültig bis "+p.valid_to].filter(Boolean).join(" · ");
       const price = p.price_eur != null && Number.isFinite(Number(p.price_eur))
         ? Number(p.price_eur).toLocaleString("de-DE",{
@@ -478,11 +478,25 @@ class EinkaufFlexCard extends HTMLElement {
         '</small></span><strong>'+esc(price)+'</strong></button>';
     }).join("");
     const disclaimer = this._priceTab === "catalog"
-      ? "Open Food Facts ist ein unabhängiger Community-Katalog. Die Artikel sind nicht als Sortiment dieses Marktes bestätigt. Preise werden nicht geschätzt. Für eine gewählte EAN können später einzelne, nach Datum und Händler gekennzeichnete Open-Prices-Belege erscheinen."
-      : "Kaufland-Angebote via Parse.bot sind Filialaktionen, keine garantierten Kassenpreise. Nur bestätigte, gültige Angebote zeigen Preise.";
+      ? "Open Food Facts ist ein unabhängiger Community-Katalog ohne Regalpreise. Für bestätigte EANs können historische, nach Datum und Händler gekennzeichnete Open-Prices-Normalpreise oder eigene Bonpreise erscheinen."
+      : this._priceMarket === "dm"
+        ? "Offizielle dm-Onlinepreise: keine Bestätigung eines aktuellen Filialregalpreises oder lokalen Warenbestands. Nur eine exakt bestätigte EAN wird übernommen."
+        : "Kaufland-Angebote via Parse.bot sind Filialaktionen, keine garantierten Kassenpreise. Nur bestätigte, gültige Angebote zeigen Preise.";
     const empty = this._priceTab === "catalog"
       ? "Keine passenden Katalogartikel gefunden. Anderen Suchbegriff oder Marke eingeben. Es gibt keine Vollständigkeitsgarantie."
-      : "Keine passenden aktuellen Angebote. Anderen Suchbegriff eingeben oder zum Produktkatalog wechseln.";
+      : this._priceMarket === "dm"
+        ? "Keine dm-Onlineprodukte mit bestätigter EAN und Preis gefunden."
+        : "Keine passenden aktuellen Angebote. Anderen Suchbegriff eingeben oder zum Produktkatalog wechseln.";
+    const today = new Date();
+    const dateStr = [today.getFullYear(), String(today.getMonth()+1).padStart(2,"0"),
+      String(today.getDate()).padStart(2,"0")].join("-");
+    const receiptForm = current?.selected_product_code && current.selected_market === this._priceMarket
+      ? '<p class="prhelp"><b>Eigenen Bonpreis speichern (historisch)</b> · Nur bezahlten Preis je Packung eintragen; der Preis gilt nicht als heutiger Regalpreis.</p>'+
+        '<div class="prfields"><input id="prreceiptprice" aria-label="Bezahlter Bonpreis in Euro" inputmode="decimal" placeholder="Preis € z. B. 1,49">'+
+        '<input id="prreceiptdate" aria-label="Bon-Kaufdatum" type="date" max="'+dateStr+'" value="'+dateStr+'"></div>'+
+        '<div class="prfields"><label class="prhelp"><input id="prreceiptdiscount" type="checkbox"> Rabattierter Bonpreis</label>'+
+        '<button type="button" data-act="prreceipt">Bonpreis speichern</button></div>'
+      : "";
     body.innerHTML = '<h3>Produkt auswählen: '+esc(this._priceName)+'</h3>'+
       '<div class="prfields"><select id="prmarket" aria-label="Bevorzugter Markt">'+
       options+'</select></div>'+
@@ -503,6 +517,7 @@ class EinkaufFlexCard extends HTMLElement {
       (!this._priceLoading && !this._priceError &&
        this._priceTab === "catalog" && this._priceHasMore
        ? '<div class="prfoot"><button type="button" data-act="prmore">Weitere Produkte laden</button></div>' : '')+
+      receiptForm+
       '<div class="prfoot"><button type="button" data-act="priceclose">Schließen</button>'+
       (current?.selected_market
         ? '<button type="button" data-act="priceclear">Auswahl zurücksetzen</button>'
@@ -542,7 +557,8 @@ class EinkaufFlexCard extends HTMLElement {
       this._priceHasMore = !!data?.has_more;
       this._pricePage = page;
       if (!data?.available) this._priceError = tab === "offers"
-        ? "Für diesen Markt sind aktuell keine bestätigten Aktionsangebote angebunden."
+        ? (market === "dm" ? "dm Online-Suche derzeit nicht erreichbar." :
+           "Für diesen Markt sind aktuell keine bestätigten Aktionsangebote angebunden.")
         : "Produktkatalog derzeit nicht verfügbar.";
     } catch (err) {
       if (requestId === this._priceRequestId) {
@@ -568,6 +584,39 @@ class EinkaufFlexCard extends HTMLElement {
       this._closePrice(); this._toast("Markt und Produkt gespeichert");
     } catch (err) {
       this._priceError = "Auswahl konnte nicht gespeichert werden";
+      this._drawPriceDialog();
+    }
+  }
+
+  async _recordReceiptPrice() {
+    if (!this._priceName || !this._priceEntry) return;
+    const selected = this._priceRows.get(norm(this._priceName));
+    if (!selected?.selected_product_code || selected.selected_market !== this._priceMarket) {
+      this._priceError = "Bitte zunächst eine exakte EAN und den Markt bestätigen.";
+      this._drawPriceDialog();
+      return;
+    }
+    const root = this.shadowRoot;
+    const raw = (root.getElementById("prreceiptprice")?.value || "").trim();
+    const amount = raw.replace(",", ".");
+    const purchased_on = root.getElementById("prreceiptdate")?.value || "";
+    if (!/^\d{1,5}(?:\.\d{1,2})?$/.test(amount) ||
+        Number(amount) <= 0 || Number(amount) > 10000 ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(purchased_on)) {
+      this._priceError = "Preis oder Kaufdatum ungültig.";
+      this._drawPriceDialog();
+      return;
+    }
+    const discounted = !!root.getElementById("prreceiptdiscount")?.checked;
+    try {
+      await this._hass.callService("einkaufsliste", "record_receipt_price", {
+        entry_id: this._priceEntry, product_code: selected.selected_product_code,
+        market: this._priceMarket, price_eur: amount, purchased_on, discounted
+      });
+      this._closePrice();
+      this._toast("Historischer Bonpreis lokal gespeichert");
+    } catch (error) {
+      this._priceError = "Bonpreis konnte nicht gespeichert werden (Preis, Datum und EAN prüfen).";
       this._drawPriceDialog();
     }
   }
@@ -717,11 +766,12 @@ class EinkaufFlexCard extends HTMLElement {
     }
     const pr = this._priceRows?.get(norm(i.summary));
     const value = pr?.status === "priced"
-      ? (pr.price_origin === "crowdsourced_observation" ? "≈ " : "") +
+      ? (["crowdsourced_observation", "open_prices_regular_historical",
+          "personal_receipt_history"].includes(pr.price_origin) ? "≈ " : "") +
         Number(pr.price_eur).toLocaleString("de-DE", {style:"currency", currency:"EUR"})
       : pr?.selected_market || "";
     const prButton = '<button class="prbtn" data-act="priceopen" data-name="'+
-      esc(i.summary)+'" title="Produkt und Markt wählen" aria-label="Produkt und Markt für '+
+      esc(i.summary)+'" title="'+esc(pr?.price_warning || "Produkt und Markt wählen")+'" aria-label="Produkt und Markt für '+
       esc(i.summary)+' auswählen"><ha-icon icon="mdi:tag-outline"></ha-icon>'+
       (value?'<span>'+esc(value)+'</span>':'')+'</button>';
     return `<div class="item"><button class="row rb" data-act="check" data-uid="${uid}" aria-label="Abhaken"><span class="box"><ha-icon icon="mdi:check"></ha-icon></span></button><button class="symb" data-act="sym" data-name="${esc(i.summary)}" title="Symbol ändern" aria-label="Symbol ändern">${this._sym(i.summary, this._itemCat(i), "emo big")}</button><button class="row nmb" data-act="check" data-uid="${uid}"><span class="nm">${esc(i.summary)}</span></button>${prButton}<span class="qty">${ctl}</span></div>`;
@@ -956,6 +1006,7 @@ class EinkaufFlexCard extends HTMLElement {
       case "prtab": return this._selectPriceTab(d.source);
       case "pricechoose": return this._savePrice(d.code, d.kind);
       case "priceclear": return this._clearPrice();
+      case "prreceipt": return this._recordReceiptPrice();
       case "priceempty": return this._savePrice("");
       case "cat":
         this._openCat = this._openCat === d.cat ? null : d.cat; return this._renderDyn();

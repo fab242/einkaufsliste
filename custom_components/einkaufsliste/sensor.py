@@ -51,6 +51,9 @@ class EinkaufslistePricesSensor(CoordinatorEntity, SensorEntity):
             "barcode_links_count": len(
                 self.coordinator.store.data.get("barcode_links", {})
             ),
+            "local_receipt_price_count": len(
+                self.coordinator.store.data.get("receipt_prices", [])
+            ),
             "feed_configured": bool(self.coordinator.entry.options.get(
                 CONF_FEED, self.coordinator.entry.data.get(CONF_FEED, "")
             )),

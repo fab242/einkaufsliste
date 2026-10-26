@@ -79,6 +79,37 @@ class DMTests(unittest.TestCase):
         self.assertEqual(module._decode_response(body)["id"], 2)
         self.assertEqual(module._decode_response('{"jsonrpc":"2.0","id":1}'), {})
 
+    def test_dm_online_results_are_official_and_exact(self):
+        module = adapter()
+        base = dict(gtin="4006381333931", title="dm Naturprodukt",
+                    price="1.89", appLink="https://www.dm.de/naturprodukt",
+                    brand="dmBio", quantity="500 g")
+        response = {"result": {"structuredContent": {"products": [
+            base, {**base, "gtin": "4006381333932"},
+            {**base, "appLink": "https://evil.example/product"},
+            {**base, "price": "-2.50"},
+            {**base, "price": "nan"},
+        ]}}}
+        rows = module.parse_dm_products(response)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["product_code"], base["gtin"])
+        self.assertEqual(rows[0]["price_eur"], "1.89")
+        self.assertEqual(rows[0]["product_source"], "dm_mcp")
+        self.assertEqual(rows[0]["market_availability"], "unknown")
+        self.assertIn("Online", rows[0]["price_warning"])
+
+    def test_dm_online_opaque_response_must_not_be_guessed(self):
+        module = adapter()
+        self.assertEqual(module.parse_dm_products({
+            "result": {"content": [{"type": "text",
+                                    "text": "dmBio kostet 1,89 Euro"}]}}), [])
+        self.assertEqual(module.parse_dm_products({
+            "result": {"isError": True,
+                       "structuredContent": {"products": [
+                           {"gtin": "4006381333931",
+                            "title": "Fehler", "price": "1",
+                            "appLink": "https://dm.de/p"}]}}}), [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -135,6 +135,22 @@ class ProductPickerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             mod.clear_selection(choices, "   ")
 
+    def test_dm_search_product_must_keep_exact_gtin_and_market(self):
+        mod = picker()
+        product = {"product_code": "4006381333931",
+                   "article_name": "dm Testprodukt", "brand": "dmBio",
+                   "quantity": "1 St.", "product_source": "dm_mcp"}
+        choice = mod.validate_catalog_selection(
+            "Milch", "dm", "4006381333931", lambda _: product)
+        self.assertEqual(choice["product_source"], "dm_mcp")
+        self.assertEqual(choice["market"], "dm")
+        with self.assertRaises(ValueError):
+            mod.validate_catalog_selection(
+                "Milch", "kaufland", "4006381333931", lambda _: product)
+        with self.assertRaises(ValueError):
+            mod.validate_catalog_selection(
+                "Milch", "dm", "4006381333932", lambda _: product)
+
 
 if __name__ == "__main__":
     unittest.main()

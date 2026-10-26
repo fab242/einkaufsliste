@@ -1,5 +1,56 @@
 # Einkaufsliste – Produktpreise direkt in Home Assistant
 
+## Preisquellen-Ausbau 0.6.0 / Flex-Karte 1.11.0 (Feature-Branch)
+
+**Status:** Implementierung zur PR-Abnahme; noch **nicht** in `main` gemergt oder in Home Assistant installiert. Ältere Installationsabschnitte darunter dokumentieren historische Versionen. Die aktuelle Installation in HA läuft separat und darf nur nach ausdrücklicher Freigabe direkt über autorisierten Dateizugriff aktualisiert werden. **Kein HACS.**
+
+### Drei klar getrennte Preisarten
+
+1. **dm-Onlinepreise:** Im Produktdialog Markt **dm** wählen, dann im Reiter **dm Online** ausdrücklich suchen und den eindeutigen Artikel mit EAN auswählen. Der bestehende offizielle dm-MCP-Adapter ruft für diese exakte EAN einen aktuellen Online-Katalogpreis ab, wenn die Antwort mit GTIN, positivem Preis und offizieller HTTPS-dm-Produktseite verifiziert werden kann. **Kein garantierter Preis oder Bestand einer bestimmten dm-Filiale.** Der Produktdialog sendet einen Suchbegriff nur bei ausdrücklicher Suche; die automatische Preisabfrage sendet nur die bestätigte EAN. Das Live-Antwortformat des dm-MCP-Dienstes und seine Stabilität müssen nach dem gesondert freizugebenden Rollout geprüft werden.
+2. **Open Prices – Normalpreis-Beobachtung:** Nur für manuell bestätigte EANs. Beobachtungen müssen belegbar sein (Proof, Filiale, EUR, Produkt-EAN), von einem passenden deutschen Händler stammen und explizit `price_is_discounted=false` aufweisen. Maximal **90 Tage** alte Einträge werden als **historische Beobachtung mit Kauf-/Erfassungsdatum** kenntlich gemacht (nicht als heutige Regalpreise). Ohne Flag, belegten Händler oder gültiges Datum kein Preis. Open Prices: <https://prices.openfoodfacts.org/>, Datenlizenz ODbL.
+3. **Eigenes lokales Preisarchiv:** Tatsächlich bezahlte Preise können pro Produktpackung mit **EAN, Händler und Kaufdatum** lokal gespeichert werden. Im Produktdialog erscheint nach bestätigter EAN **„Bonpreis speichern“**. Die Flex-Karte markiert die Ausgabe mit **≈** und einem Herkunftshinweis. Eigene Bonpreise werden nur verwendet, wenn kein offizieller dm-Onlinepreis vorliegt; bei gleichzeitig vorhandenen Open-Prices-Normalpreisen gewinnt die jüngere historische Beobachtung. Rabattierte Bonpreise sind ausdrücklich als solche markiert. Diese Werte sind **kein aktueller Filialpreis**.
+
+Die Karte zeigt niemals einen Preis nur aufgrund eines ähnlichen Produktnamens. Bei Kaufland bleiben die bestätigten Parse.bot-Aktionen und deren Artikelidentitätsprüfung unverändert. Unbekannte Preise bleiben unbekannt. Für ALDI und nahkauf entsteht dadurch **kein** vollständiger regulärer Filialpreiskatalog.
+
+### Kassenbon-Import ohne Hochladen persönlicher Bons
+
+Das Preisarchiv liegt im lokalen Home-Assistant-Integrationsspeicher (`Store`) und wird **nicht an einen Cloud-Preisprovider, GitHub oder den Chat gesendet**. Es werden weder Bonbilder noch Namen, Zahlungsdaten oder komplette PDF-Dateien gespeichert. Ein automatisches Auslesen von Kaufland-Card-/REWE-eBon-PDFs ist **nicht** Bestandteil dieser Version; deren Positionen müssen derzeit ausdrücklich manuell übertragen oder in eine kleine JSON-Datei ohne persönliche Angaben umgewandelt werden.
+
+Unter **Entwicklerwerkzeuge → Aktionen** kann ein Preis gespeichert werden:
+
+```yaml
+action: einkaufsliste.record_receipt_price
+data:
+  entry_id: "DEINE_EINKAUFSLISTE_ENTRY_ID"
+  product_code: "4006381333931"  # Beispielcode durch den echten Barcode ersetzen
+  market: kaufland
+  price_eur: "1.49"
+  purchased_on: "2026-10-25"
+  discounted: false
+```
+
+Für mehrere Positionen den Text einer zuvor lokal vorbereiteten JSON-Datei in `einkaufsliste.import_receipt_prices` unter `lines_json` einfügen. Maximal 50 Zeilen pro Aufruf, 30.000 Zeichen, exakte EAN-8/EAN-13, Datum, EUR-Preis je Packung und Händler. Zusätzliche personenbezogene Felder werden abgewiesen. Beispiel für **den Inhalt der JSON-Datei**, nicht für einen vollständigen eBon:
+
+```json
+[
+  {
+    "product_code": "4006381333931",
+    "market": "kaufland",
+    "price_eur": "1.49",
+    "purchased_on": "2026-10-25",
+    "discounted": false
+  }
+]
+```
+
+Über `einkaufsliste.list_receipt_prices` mit `entry_id` und `product_code` können maximal 50 archivierte Positionen samt interner ID abgefragt werden. `einkaufsliste.remove_receipt_price` löscht ausschließlich die angegebene ID. Der Archivspeicher ist auf 3.000 Zeilen begrenzt; er verwirft keine älteren Datensätze automatisch. Backups und die persönlichen Bons bleiben in Home Assistant; für Änderungen und Löschungen gelten die üblichen ausdrücklichen Freigaben.
+
+### Tests und Rollout
+
+Offline: `python -m unittest discover -v`, `python -m compileall -q custom_components`, `node --check custom_components/einkaufsliste/www/einkauf-flex-card.js`, `node test_einkauf_flex_reset.cjs` und `node test_einkauf_flex_receipts.cjs`. Vor einem Live-Rollout: CI und PR abnehmen, HA-Versionsstand und Backup prüfen, Integration **0.6.0** und Kartenressource **1.11.0** direkt installieren, HA kontrolliert neu starten und Browser-Hard-Reload. Live-Tests mit exakt bestätigter dm-EAN, privatem Testbonpreis, nicht rabattierter Open-Prices-Beobachtung, Verfall/Aktualität, Rücksetzung und unveränderten Favoriten. **Separater Installationsauftrag erforderlich.**
+
+---
+
 ## Live-Test der Oberfläche (bereits in Home Assistant)
 
 Im HA-Menü gibt es das **separate Dashboard „Einkaufsliste Test“** (Pfad: `/einkaufsliste-test/preise`). Es verwendet derzeit `todo.einkauf_favoriten` als Demonstration mit echten Listeneinträgen, **ohne Einkaufspreise zu erfinden**. Produktname und Preisfeld stehen in derselben Zeile. Das Abhaken eines Produkts wird an `todo.update_item` gesendet. Nach Änderungen kann über ⟳ neu geladen werden. Für andere Listen ist die Kartenkonfiguration auf `todo_entity: todo.wocheneinkauf` oder eine andere vorhandene todo-Entität änderbar. Die im Dashboard registrierte Kartenressource ist eine eigenständig hinterlegte Inline-JavaScript-Datei. Bei Fehlern oder leerer Liste steht ein Hinweis statt eines Fantasiepreises.

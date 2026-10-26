@@ -100,9 +100,8 @@ def _decode_response(body: str, *, request_id: int = 2):
     return {}
 
 
-async def fetch_dm_mcp(session, *, gtin: str, variant_id: str):
-    if not valid_ean(gtin):
-        return []
+async def _query_dm_mcp(session, query):
+    """One initialized dm MCP search; raw results are never trusted as prices."""
     headers = {"Accept": "application/json, text/event-stream",
                "Content-Type": "application/json"}
     init = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
@@ -124,9 +123,77 @@ async def fetch_dm_mcp(session, *, gtin: str, variant_id: str):
             return []
         await resp.read()
     request = {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
-               "params": {"name": "searchProducts", "arguments": {"query": gtin}}}
+               "params": {"name": "searchProducts", "arguments": {"query": query}}}
     async with session.post(URL, json=request, headers=headers, timeout=15,
                             allow_redirects=False) as resp:
         resp.raise_for_status()
         answer = _decode_response(await resp.text())
-    return parse_dm_mcp(answer, gtin=gtin, variant_id=variant_id)
+    return answer
+
+
+async def fetch_dm_mcp(session, *, gtin: str, variant_id: str):
+    if not valid_ean(gtin):
+        return []
+    return parse_dm_mcp(await _query_dm_mcp(session, gtin),
+                        gtin=gtin, variant_id=variant_id)
+
+
+def parse_dm_products(message):
+    """Display dm online prices only for unambiguous validated GTIN + dm URL."""
+    payload = _extract_payload(message)
+    if isinstance(payload, dict) and isinstance(payload.get("result"), dict):
+        payload = payload["result"]
+    if isinstance(payload, list):
+        products = payload
+    elif isinstance(payload, dict):
+        products = payload.get("products") or payload.get("items") or (
+            [payload] if payload.get("gtin") or payload.get("GTIN") else [])
+    else:
+        return []
+    if not isinstance(products, list):
+        return []
+    result, seen = [], set()
+    for item in products[:15]:
+        if not isinstance(item, dict):
+            continue
+        code = str(item.get("gtin", item.get("GTIN", "")))
+        if not valid_ean(code) or code in seen:
+            continue
+        link = str(item.get("appLink") or item.get("url") or "")
+        parsed = urlsplit(link)
+        if parsed.scheme != "https" or parsed.hostname not in {"www.dm.de", "dm.de"}:
+            continue
+        title = item.get("title") or item.get("name")
+        if not isinstance(title, str) or not title.strip() or len(title) > 160:
+            continue
+        value = item.get("price")
+        if isinstance(value, dict):
+            value = value.get("value") or value.get("amount")
+        try:
+            price = Decimal(str(value))
+        except (InvalidOperation, TypeError, ValueError):
+            continue
+        if not price.is_finite() or price <= 0 or price > 10000:
+            continue
+        result.append({
+            "product_code": code,
+            "article_name": title.strip(),
+            "brand": str(item.get("brand") or "")[:120],
+            "quantity": str(item.get("quantity") or "")[:70],
+            "price_eur": str(price),
+            "product_source": "dm_mcp",
+            "market": "dm",
+            "market_availability": "unknown",
+            "source_label": "dm Online-Katalog",
+            "price_warning": "dm Onlinepreis, kein bestätigter Filialpreis",
+            "source_url": link,
+        })
+        seen.add(code)
+    return result
+
+
+async def fetch_dm_products(session, query):
+    """Search the official dm online catalogue on an explicit user query."""
+    if not isinstance(query, str) or not 2 <= len(query.strip()) <= 160:
+        return []
+    return parse_dm_products(await _query_dm_mcp(session, query.strip()))

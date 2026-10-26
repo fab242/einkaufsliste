@@ -22,6 +22,8 @@ from .off_catalog import CatalogSearch
 from .open_prices import valid_ean
 from .open_prices import fetch_open_prices
 from .dm_mcp import fetch_dm_mcp
+from .receipt_prices import latest_receipt_price
+from .dm_mcp import fetch_dm_mcp
 from .kaufland_parsebot import (
     fetch_promotions, parse_promotions, linked_offers,
     SOURCE_URL as KAUFLAND_SOURCE_URL,
@@ -42,6 +44,7 @@ class EinkaufslisteCoordinator(DataUpdateCoordinator):
         self._kaufland_attempted_at = None
         self._kaufland_payload = None
         self.catalog = CatalogSearch()
+        self.dm_catalog_products = {}  # only explicit dm search results; bounded
         self._selected_price_cache = {}
 
     def markets(self):
@@ -49,10 +52,11 @@ class EinkaufslisteCoordinator(DataUpdateCoordinator):
             CONF_MARKETS, self.entry.data[CONF_MARKETS]))
 
     async def _selected_observation(self, session, selection):
-        """Look up a voluntarily reported price only for a chosen exact EAN.
+        """Resolve ONLY an explicitly selected EAN, keeping provenance distinct.
 
-        Source/retailer must match; location is NOT verified against the
-        configured Kaufland branch. Cached for six hours across polls.
+        dm: official online catalogue price. Others: dated non-discounted
+        Open Prices observations; own receipt history is an optional fallback.
+        Neither observation nor receipt is a guaranteed current shelf price.
         """
         code = selection.get("product_code")
         market = selection.get("market")
@@ -62,30 +66,67 @@ class EinkaufslisteCoordinator(DataUpdateCoordinator):
         key = (market, code)
         cached = self._selected_price_cache.get(key)
         if cached and now - cached[0] < timedelta(hours=6):
+            # Receipt entries are updated through the service which clears the
+            # whole selected price cache before refreshing this coordinator.
             return cached[1]
-        try:
-            offers = await fetch_open_prices(
-                session, barcode=code, variant_id=code, markets=(market,))
-        except Exception:
-            # A temporary crowdsourcing outage must not break the todo sensor.
-            _LOGGER.debug("Open Prices für ausgewähltes Produkt nicht erreichbar")
-            offers = []
-        latest = max(offers, key=lambda p: p.observed_at, default=None)
+
+        name = selection.get("article_name", code)
         result = None
-        if latest is not None:
-            result = {
-                "status": "priced", "market": market,
-                "price_eur": str(latest.price_eur),
-                "article_name": selection.get("article_name", code),
-                "quantity": str(latest.quantity), "unit": latest.unit,
-                "observed_date": latest.observed_at.date().isoformat(),
-                "price_origin": "crowdsourced_observation",
-                "price_warning": (
-                    "Freiwillig gemeldeter Preis (Open Prices), "
-                    "keine Bestätigung für diese Filiale oder den heutigen Preis"
-                ),
-                "source": latest.source,
-            }
+        if market == "dm":
+            try:
+                online = await fetch_dm_mcp(
+                    session, gtin=code, variant_id=code)
+                # If dm reports several conflicting variants, do not guess.
+                if len(online) == 1:
+                    offer = online[0]
+                    result = {
+                        "status": "priced", "market": market,
+                        "price_eur": str(offer.price_eur),
+                        "article_name": offer.article_name,
+                        "quantity": "1", "unit": "stück",
+                        "price_origin": "dm_official_online",
+                        "observed_date": now.date().isoformat(),
+                        "source": offer.source,
+                        "price_warning": (
+                            "Offizieller dm Onlinepreis (Abrufdatum "
+                            + now.date().isoformat()
+                            + "), keine bestätigte Filialverfügbarkeit oder Regalpreis"
+                        ),
+                    }
+            except Exception:
+                _LOGGER.debug("dm Onlinepreis für bestätigte EAN nicht erreichbar")
+
+        if result is None:
+            try:
+                observations = await fetch_open_prices(
+                    session, barcode=code, variant_id=code, markets=(market,),
+                    regular_only=True, max_age_days=90)
+            except Exception:
+                _LOGGER.debug("Open Prices Normalpreis für EAN nicht erreichbar")
+                observations = []
+            observed = max(observations, key=lambda o: o.observed_at,
+                           default=None)
+            if observed:
+                day = observed.observed_at.date().isoformat()
+                result = {
+                    "status": "priced", "market": market,
+                    "price_eur": str(observed.price_eur),
+                    "article_name": name, "quantity": str(observed.quantity),
+                    "unit": observed.unit, "observed_date": day,
+                    "price_origin": "open_prices_regular_historical",
+                    "source": observed.source,
+                    "price_warning": (
+                        "Nicht rabattierter Open-Prices-Beleg vom " + day
+                        + " (historisch, keine heutige Filialpreisgarantie)"
+                    ),
+                }
+
+        own = latest_receipt_price(
+            self.store.data, product_code=code, market=market)
+        if own and (result is None or (
+                result["price_origin"] != "dm_official_online"
+                and own["observed_date"] >= result.get("observed_date", ""))):
+            result = {**own, "article_name": name}
         if len(self._selected_price_cache) >= 40:
             self._selected_price_cache.pop(next(iter(self._selected_price_cache)))
         self._selected_price_cache[key] = (now, result)

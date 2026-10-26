@@ -146,8 +146,11 @@ def validate_catalog_selection(name, market, product_code, product_lookup):
     product = product_lookup(product_code)
     if not isinstance(product, dict) or product.get("product_code") != product_code:
         raise ValueError("Produkt nicht in der aktuellen Suche bestätigt")
-    if product.get("product_source") != "open_food_facts":
+    source = product.get("product_source")
+    if source not in {"open_food_facts", "dm_mcp"}:
         raise ValueError("Unbestätigte Produktquelle")
+    if source == "dm_mcp" and market != "dm":
+        raise ValueError("Offizielles dm-Produkt darf nur für dm gewählt werden")
     title = product.get("article_name")
     if not isinstance(title, str) or not title.strip() or len(title) > 160:
         raise ValueError("Ungültiger Produktname")
@@ -158,5 +161,5 @@ def validate_catalog_selection(name, market, product_code, product_lookup):
         "article_name": title,
         "brand": str(product.get("brand") or "")[:120],
         "quantity_label": str(product.get("quantity") or "")[:70],
-        "product_source": "open_food_facts",
+        "product_source": source,
     }

@@ -84,3 +84,11 @@
 - HACS-Registrierung des privaten Repositories schlug fehl. Künftig ausschließlich direkte Installation über Studio Code Server bzw. autorisierten Dateizugriff, ohne HACS/GitHub-Installation in HA.
 - Eine vorhandene automatische HA-Sicherung vom 2026-10-25 wurde nachgewiesen; die zusätzlich angestoßene Sicherung war wegen Zeitüberschreitung nicht bestätigt. Vor Installation neue Sicherung verifizieren.
 - Dieser Dokumentations-PR ändert keine Home-Assistant-Dateien oder -Konfigurationen; separater Rollout ausstehend.
+
+## Stand 2026-10-26 – Zusätzliche reguläre Preisbelege (Feature-Branch)
+
+- Die in Home Assistant installierten Dateien wurden inzwischen **lesend** als Backend 0.5.1 und Einkauf-Flex-Karte 1.10.1 bestätigt; Kaufland-Aktionssuche und ein ausdrücklich gewählter Preis wurden im temporären Ende-zu-Ende-Test nachgewiesen.
+- Im **separaten Branch `feature/regular-prices-local-receipts-20261026`** ist Backend 0.6.0 / Flex-Karte 1.11.0 in Arbeit: dm-Onlinepreis für bestätigte GTIN; nachgewiesene, nicht rabattierte Open-Prices-Belege mit Datum (bis 90 Tage); lokale Bonpreis-Historie mit manueller Eingabe und validiertem JSON-Import.
+- Kaufdaten werden nur lokal im vorhandenen HA-Eintrag gespeichert, nicht im Repository. Kein automatischer PDF-/eBon-Import.
+- CI-/PR-Abnahme und reale dm-MCP-/Open-Prices-/Bonpreis-Livetests müssen vor einer HA-Installation abgeschlossen werden.
+- **Dieser Branch ist nicht nach main gemergt und nicht in Home Assistant installiert.** Vor Deploy Sicherung und ausdrückliche separate Freigabe erforderlich.

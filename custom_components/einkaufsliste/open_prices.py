@@ -25,7 +25,9 @@ def valid_ean(code: str) -> bool:
 
 
 def parse_open_prices(data: dict, *, barcode: str, variant_id: str,
-                      markets: tuple[str, ...], today=None) -> list[Offer]:
+                      markets: tuple[str, ...], today=None,
+                      max_age_days: int = 1,
+                      regular_only: bool = False) -> list[Offer]:
     if not valid_ean(barcode) or not isinstance(data, dict):
         return []
     today = today or datetime.now(timezone.utc).date()
@@ -35,6 +37,9 @@ def parse_open_prices(data: dict, *, barcode: str, variant_id: str,
             if row.get("product_code") != barcode or row.get("currency") != "EUR":
                 continue
             if row.get("type") != "PRODUCT" or row.get("duplicate_of"):
+                continue
+            # Only an explicit non-discount flag proves an ordinary observed price.
+            if regular_only and row.get("price_is_discounted") is not False:
                 continue
             if not row.get("proof_id") or not row.get("location_id"):
                 continue
@@ -46,7 +51,7 @@ def parse_open_prices(data: dict, *, barcode: str, variant_id: str,
             if market is None:
                 continue
             observed_date = datetime.strptime(row["date"], "%Y-%m-%d").date()
-            if not timedelta(days=0) <= today - observed_date <= timedelta(days=1):
+            if not timedelta(days=0) <= today - observed_date <= timedelta(days=max_age_days):
                 continue
             product = row.get("product") or {}
             quantity = Decimal(str(product["product_quantity"]))
@@ -74,13 +79,17 @@ def parse_open_prices(data: dict, *, barcode: str, variant_id: str,
 
 
 async def fetch_open_prices(session, *, barcode: str, variant_id: str,
-                            markets: tuple[str, ...]):
+                            markets: tuple[str, ...], max_age_days: int = 1,
+                            regular_only: bool = False):
     if not valid_ean(barcode):
         return []
-    async with session.get(OPEN_PRICES, params={"product_code": barcode,
-                           "currency": "EUR", "size": 100},
+    params = {"product_code": barcode, "currency": "EUR", "size": 100}
+    if regular_only:
+        params["price_is_discounted"] = "false"
+    async with session.get(OPEN_PRICES, params=params,
                            timeout=15, allow_redirects=False) as response:
         response.raise_for_status()
         payload = await response.json(content_type="application/json")
     return parse_open_prices(payload, barcode=barcode, variant_id=variant_id,
-                             markets=markets)
+                             markets=markets, max_age_days=max_age_days,
+                             regular_only=regular_only)
