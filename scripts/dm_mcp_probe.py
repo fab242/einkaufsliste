@@ -82,3 +82,36 @@ if isinstance(structured, dict):
     print("STRUCTURED_NAMES", [(k, type(v).__name__,
           len(v) if isinstance(v, (dict, list)) else None)
           for k, v in list(structured.items())[:15]])
+
+
+payload = (res.get("structuredContent") or {}).get("result")
+if isinstance(payload, str):
+    try:
+        parsed = json.loads(payload)
+    except ValueError:
+        parsed = payload
+    print("RESULT_WRAPPED_TYPE", type(parsed).__name__)
+    if isinstance(parsed, list):
+        print("TOON_FRAGMENTS", len(parsed))
+        if parsed and isinstance(parsed[0], str):
+            print("TOON_HEADER", parsed[0].splitlines()[0][:450])
+            print("TOON_LINES", len(parsed[0].splitlines()))
+
+# Does dm support exact GTIN lookup in searchProducts as this integration needs?
+barcode_call, _, _ = rpc(
+    {"jsonrpc": "2.0", "id": 4, "method": "tools/call",
+     "params": {"name": "searchProducts",
+                "arguments": {"query": "4070765017526"}}})
+barcode = (barcode_call.get("result") or {}).get("structuredContent") or {}
+barval = barcode.get("result")
+if isinstance(barval, str):
+    try:
+        decoded = json.loads(barval)
+    except ValueError:
+        decoded = barval
+    print("GTIN_QUERY_TYPE", type(decoded).__name__)
+    if isinstance(decoded, list) and decoded and isinstance(decoded[0], str):
+        print("GTIN_QUERY_FIRST_HEADER", decoded[0].splitlines()[0][:350])
+        print("GTIN_QUERY_FOUND_EXACT", "4070765017526" in decoded[0])
+else:
+    print("GTIN_QUERY_RESULT_TYPE", type(barval).__name__)
