@@ -206,5 +206,91 @@ class DMNameQueryTests(unittest.IsolatedAsyncioTestCase):
                 product_name="Balea Anti-Pickel Patches Hydrokolloid"), [])
 
 
+class DMDiscoveryPagingTests(unittest.IsolatedAsyncioTestCase):
+    """Further dm searches must be explicit, bounded and GTIN-deduplicated."""
+
+    async def test_missing_protein_bar_is_discoverable_on_second_page(self):
+        mod = adapter()
+        first = {"product_code": "4058172969386",
+                 "article_name": "Proteinriegel 50%, Crispy White Chocolate",
+                 "brand": "Sportness", "price_eur": "0.85"}
+        target = {"product_code": "4066447319637",
+                  "article_name": "Proteinriegel 60%, Caramel Toffee Crisp Geschmack, 45 g",
+                  "brand": "Sportness", "price_eur": "0.95"}
+        unrelated = {"product_code": "4070765099546",
+                     "article_name": "Protein Coffee Caramel Latte",
+                     "brand": "Sportness", "price_eur": "18.45"}
+        calls = []
+
+        async def fake_fetch(session, query):
+            calls.append(query)
+            return [first] if query == "Proteinriegel" else [
+                unrelated, first, target]
+
+        cache = {}
+        with patch.object(mod, "fetch_dm_products", side_effect=fake_fetch):
+            initial = await mod.fetch_dm_product_page(
+                object(), "Proteinriegel", page=1, cache=cache)
+            self.assertEqual(calls, ["Proteinriegel"])
+            self.assertTrue(initial["has_more"])
+            extra = await mod.fetch_dm_product_page(
+                object(), "Proteinriegel", page=2, cache=cache)
+            self.assertEqual(calls, ["Proteinriegel", "Toffee Crisp"])
+            self.assertEqual([p["product_code"] for p in extra["products"]],
+                             ["4066447319637"])
+            self.assertTrue(extra["has_more"])
+            self.assertEqual((await mod.fetch_dm_product_page(
+                object(), "Proteinriegel", page=2, cache=cache))["products"],
+                extra["products"])
+            self.assertEqual(len(calls), 2)
+
+    async def test_other_queries_do_not_trigger_extra_provider_calls(self):
+        mod = adapter()
+        cache = {}
+        with patch.object(mod, "fetch_dm_products", new_callable=AsyncMock,
+                          return_value=[]) as fetch:
+            base = await mod.fetch_dm_product_page(
+                object(), "Zahnpasta", page=1, cache=cache)
+            later = await mod.fetch_dm_product_page(
+                object(), "Zahnpasta", page=2, cache=cache)
+            self.assertFalse(base["has_more"])
+            self.assertEqual(later, {"products": [], "has_more": False})
+            fetch.assert_awaited_once()
+
+    async def test_brand_filter_and_invalid_pages(self):
+        mod = adapter()
+        rows = [
+            {"product_code": "4066447319637",
+             "article_name": "Proteinriegel 60% Caramel Toffee Crisp",
+             "brand": "Sportness", "price_eur": "0.95"},
+            {"product_code": "4006381333931",
+             "article_name": "Proteinriegel Toffee",
+             "brand": "Fremdmarke", "price_eur": "2.95"},
+        ]
+        with patch.object(mod, "fetch_dm_products", new_callable=AsyncMock,
+                          side_effect=[[], rows]) as fetch:
+            cache = {}
+            page = await mod.fetch_dm_product_page(
+                object(), "Sportness Proteinriegel", page=2, cache=cache)
+            self.assertEqual([p["product_code"] for p in page["products"]],
+                             ["4066447319637"])
+            for invalid in (0, 99, True):
+                self.assertEqual((await mod.fetch_dm_product_page(
+                    object(), "Sportness Proteinriegel",
+                    page=invalid, cache=cache)),
+                    {"products": [], "has_more": False})
+            self.assertEqual(fetch.await_count, 2)
+
+    def test_real_sportness_gtin_and_price_validation(self):
+        mod = adapter()
+        row = ('  4066447319637,1626313,Sportness,'
+               '"Proteinriegel 60%, Caramel Toffee Crisp Geschmack, 45 g",'
+               '"0,95 €",https://www.dm.de/applink/p/d/1626313/sportness-proteinriegel')
+        products = mod.parse_dm_products(toon_wrapper(rows=[row]))
+        self.assertEqual(len(products), 1)
+        self.assertEqual(products[0]["product_code"], "4066447319637")
+        self.assertEqual(products[0]["price_eur"], "0.95")
+
+
 if __name__ == "__main__":
     unittest.main()
