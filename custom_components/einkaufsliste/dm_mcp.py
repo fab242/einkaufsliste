@@ -239,7 +239,7 @@ async def _query_dm_mcp(session, query):
     init = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
             "params": {"protocolVersion": "2025-06-18",
                        "capabilities": {},
-                       "clientInfo": {"name": "einkaufsliste-ha", "version": "0.6.2"}}}
+                       "clientInfo": {"name": "einkaufsliste-ha", "version": "0.6.3"}}}
     async with session.post(URL, json=init, headers=headers, timeout=10,
                             allow_redirects=False) as resp:
         resp.raise_for_status()
@@ -299,10 +299,16 @@ _DM_CATEGORY_FACETS = {
 }
 _DM_PAGE_CACHE_SECONDS = 300
 _DM_PAGE_CACHE_MAX_QUERIES = 12
+_DM_PROTEIN_BAR_TYPO = re.compile(r"\bproteinrigel\b", re.IGNORECASE)
+
+
+def _canonical_dm_query(query):
+    """Normalize only the confirmed protein-bar spelling variant."""
+    return _DM_PROTEIN_BAR_TYPO.sub("Proteinriegel", query.strip())
 
 
 def _dm_search_words(value):
-    return re.findall(r"[^\W_]+", value.casefold())
+    return re.findall(r"[^\W_]+", _canonical_dm_query(value).casefold())
 
 
 def _dm_search_facets(query):
@@ -315,7 +321,7 @@ def _dm_search_facets(query):
 def _rank_dm_search_rows(products, query):
     """Prefer literal user terms, preserving dm's ranking on a score tie."""
     words = [w for w in _dm_search_words(query) if len(w) >= 3]
-    literal = query.strip().casefold()
+    literal = _canonical_dm_query(query).casefold()
 
     def score(product):
         title = str(product.get("article_name", "")).casefold()
@@ -356,7 +362,8 @@ async def fetch_dm_product_page(session, query, *, page=1, cache):
     if (not isinstance(page, int) or isinstance(page, bool) or
             page < 1 or page > len(facets) + 1):
         return {"products": [], "has_more": False}
-    key = " ".join(query.casefold().split())
+    canonical_query = _canonical_dm_query(query)
+    key = " ".join(canonical_query.casefold().split())
     now = monotonic()
     entry = cache.get(key)
     if entry is None or now - entry["created"] > _DM_PAGE_CACHE_SECONDS:
@@ -368,7 +375,7 @@ async def fetch_dm_product_page(session, query, *, page=1, cache):
     for number in range(1, page + 1):
         if number in entry["pages"]:
             continue
-        search_term = query.strip() if number == 1 else facets[number - 2]
+        search_term = canonical_query if number == 1 else facets[number - 2]
         candidates = await fetch_dm_products(session, search_term)
         earlier_gtins = {
             item["product_code"]
