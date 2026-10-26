@@ -64,6 +64,13 @@ def parse_receipt_text(text):
     if len(totals) != 1:
         raise ValueError("Kassenbon hat keine eindeutige Summe")
     total_at, printed_total = totals[0]
+    # A financial discount *after* the declared final total is ambiguous.
+    # Do not silently discard it and import potentially incorrect prices.
+    for trailing in lines[total_at + 1:]:
+        extra = _DISCOUNT.fullmatch(trailing)
+        if extra and any(word in extra[1].casefold()
+                         for word in ("rabatt", "coupon", "nachlass")):
+            raise ValueError("Unerwarteter Rabatt hinter der Bonsumme")
     if printed_total < 0:
         raise ValueError("Ungültige Bonsumme")
     rows = []
@@ -146,7 +153,6 @@ def parse_pdf_base64(value):
         raise ValueError("PDF-Kodierung ungültig") from None
     if len(raw) > MAX_PDF_BYTES or not raw.startswith(b"%PDF-"):
         raise ValueError("Nur gültige PDFs bis 1 MiB erlaubt")
-    digest = hashlib.sha256(raw).hexdigest()
     try:
         from pypdf import PdfReader
 
@@ -167,4 +173,9 @@ def parse_pdf_base64(value):
         raise
     except Exception:
         raise ValueError("PDF lässt sich nicht sicher lesen") from None
-    return digest, parse_receipt_text("\n".join(output))
+    text = "\n".join(output)
+    # Stable across metadata-only PDF re-exports while keeping personal
+    # receipt contents out of persistent storage.
+    normalized = "\n".join(" ".join(line.split()) for line in text.splitlines())
+    digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+    return digest, parse_receipt_text(text)
