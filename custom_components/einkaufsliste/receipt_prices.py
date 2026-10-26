@@ -40,8 +40,9 @@ def validate_receipt_line(row, *, today=None):
             or price != price.quantize(Decimal("0.01"))):
         raise ValueError("Bonpreis muss positiv sein und höchstens zwei Dezimalstellen haben")
     purchased_on = row.get("purchased_on")
-    if not isinstance(purchased_on, str):
-        raise ValueError("Kaufdatum fehlt")
+    if (not isinstance(purchased_on, str) or len(purchased_on) != 10
+            or purchased_on[4] != "-" or purchased_on[7] != "-"):
+        raise ValueError("Kaufdatum muss YYYY-MM-DD sein")
     try:
         when = date.fromisoformat(purchased_on)
     except ValueError:
@@ -95,11 +96,26 @@ def remove_receipt(storage, receipt_id):
     existing = storage.get("receipt_prices", [])
     if not isinstance(existing, list):
         raise ValueError("Bonpreis-Archiv ungültig")
-    remaining = [v for v in existing if v.get("id") != receipt_id]
+    remaining = [v for v in existing if not isinstance(v, dict)
+                 or v.get("id") != receipt_id]
     if len(remaining) == len(existing):
         return False
     storage["receipt_prices"] = remaining
     return True
+
+
+def list_receipt_prices(storage, *, product_code, market=None):
+    """Return bounded private receipt IDs for explicit user correction."""
+    if not valid_ean(product_code) or market is not None and market not in MARKETS:
+        raise ValueError("Ungültige EAN oder Händler")
+    items = storage.get("receipt_prices", [])
+    if not isinstance(items, list):
+        return []
+    matches = [dict(row) for row in items if isinstance(row, dict)
+               and row.get("product_code") == product_code
+               and (market is None or row.get("market") == market)]
+    return sorted(matches, key=lambda row: (
+        row.get("purchased_on", ""), row.get("id", "")), reverse=True)[:50]
 
 
 def latest_receipt_price(storage, *, product_code, market):
