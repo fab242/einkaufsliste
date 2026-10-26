@@ -85,3 +85,14 @@
 
 - [x] Ersatz-PR **#14** auf Grundlage des aktuellen `main` erstellt; der alte konflikthafte PR **#11** wurde mit Erklärung geschlossen, **nicht gemergt**.
 - [ ] Vor einem Merge von #14 aktuelle CI-Ergebnisse und PR-Code noch einmal prüfen; nur nach gesonderter Freigabe mergen.
+
+
+## Direkte HA-Installation – verbindlicher Weg (2026-10-26)
+
+- [x] Festlegen: GitHub nur für Entwicklung/PR; keine Installation via HACS oder GitHub in HA.
+- [ ] Vorhandene Dateien und Versionsstände in HA direkt ermitteln, einschließlich tatsächlichem Pfad der Flex-Karte.
+- [ ] Vor Rollout aktuelle Integrationsdateien, JS-Ressource und relevante Konfiguration sichern; Sicherungserfolg bestätigen.
+- [ ] Nach gesonderter HA-Freigabe Integration 0.5.1 und Flex-Karte 1.10.1 direkt über Studio Code Server/autorisierten Dateizugriff einspielen.
+- [ ] Konfiguration, Neustart, Browser-Hard-Reload und Live-Regression (Wasser, Milch, Eier, Favoriten, Auswahl, Preise, Zurücksetzen) prüfen.
+
+Hinweis: Frühere offene Installationsaufgaben sind als historische Planungsstände zu lesen; dieser direkte Installationsweg ersetzt sie. Der Merge von PR #14 in `main` ist bereits erfolgt. Die HA-Installation ist noch nicht bestätigt.
