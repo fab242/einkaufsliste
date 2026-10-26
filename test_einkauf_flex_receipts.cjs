@@ -153,6 +153,63 @@ async function run() {
   await defaultMarket.card._openPrice("Wasser");
   assert.equal(defaultMarket.card._priceTab, "catalog");
   assert.equal(defaultWs[0].service_data.source, "catalog");
-  console.log("Einkauf Flex: dm online, typo UX and receipt contracts passed");
+  // One manual search now shows the automatically discovered protein bar on
+  // page 1. The metadata is explicit; no price is selected or saved.
+  const auto = setup(), autoRequests = [];
+  auto.card._priceName = "Proteinrigel";
+  auto.card._priceQuery = "Proteinrigel";
+  auto.card._priceResults = [];
+  auto.card._hass = { callWS: async msg => {
+    autoRequests.push(msg);
+    return { response: msg.service_data.page === 1 ? {
+      products: [
+        { product_code: "4066447319637",
+          article_name: "Proteinriegel 60% Caramel Toffee Crisp, 45 g",
+          brand: "Sportness", price_eur: "0.95" },
+        { product_code: "4058172969386",
+          article_name: "Proteinriegel 50% White Chocolate",
+          brand: "Sportness", price_eur: "0.85" },
+      ], available: true, has_more: true, auto_refined_count: 1,
+    } : {
+      products: [
+        { product_code: "4066447319637",
+          article_name: "Already shown", brand: "Sportness", price_eur: "0.95" },
+        { product_code: "4006381333931",
+          article_name: "Proteinriegel Cookie", brand: "Sportness", price_eur: "0.95" },
+      ], available: true, has_more: false, auto_refined_count: 0,
+    } };
+  } };
+  await auto.card._lookupPrice();
+  assert.equal(autoRequests.length, 1);
+  assert.equal(autoRequests[0].service_data.query, "Proteinrigel");
+  assert.equal(autoRequests[0].service_data.page, 1);
+  assert.equal(autoRequests[0].service_data.market, "dm");
+  assert.equal(autoRequests[0].service_data.source, "offers");
+  assert.equal(auto.card._priceAutoRefinedCount, 1);
+  assert.equal(auto.card._priceResults[0].product_code, "4066447319637");
+  assert.match(auto.body.innerHTML, /1 zusätzliche dm-Sorte\(n\) bereits bei der Suche gefunden/);
+  assert.ok(auto.body.innerHTML.indexOf("Caramel Toffee Crisp") <
+            auto.body.innerHTML.indexOf("White Chocolate"));
+  assert.match(auto.body.innerHTML, /Weitere dm-Sorten suchen/);
+  await auto.card._lookupPrice(true);
+  assert.equal(autoRequests.length, 2);
+  assert.equal(autoRequests[1].service_data.page, 2);
+  assert.equal(auto.card._priceResults.length, 3,
+    "later pages must not repeat the initial enriched target");
+  assert.equal(auto.card._priceResults[0].article_name, "Proteinriegel Cookie");
+  assert.equal(auto.card._priceAutoRefinedCount, 1);
+  assert.match(auto.body.innerHTML, /1 zusätzliche dm-Sorte\(n\) bereits bei der Suche gefunden/);
+
+  // Non-dm catalog responses have no automatic enrichment metadata.
+  const withoutMetadata = setup();
+  withoutMetadata.card._priceMarket = "kaufland";
+  withoutMetadata.card._priceTab = "catalog";
+  withoutMetadata.card._hass = { callWS: async () =>
+    ({ response: { products: [], available: true, has_more: false } }) };
+  await withoutMetadata.card._lookupPrice();
+  assert.equal(withoutMetadata.card._priceAutoRefinedCount, 0);
+  assert.doesNotMatch(withoutMetadata.body.innerHTML,
+    /zusätzliche dm-Sorte\(n\) bereits/);
+  console.log("Einkauf Flex: initial dm varieties and receipt contracts passed");
 }
 run().catch(err => { console.error(err); process.exitCode = 1; });
