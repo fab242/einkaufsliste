@@ -45,6 +45,7 @@ class EinkaufslisteCoordinator(DataUpdateCoordinator):
         self._kaufland_payload = None
         self.catalog = CatalogSearch()
         self.dm_catalog_products = {}  # only explicit dm search results; bounded
+        self.dm_search_cache = {}  # bounded public catalog page cache, not personal data
         self._selected_price_cache = {}
 
     def markets(self):
