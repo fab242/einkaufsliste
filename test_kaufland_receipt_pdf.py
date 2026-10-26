@@ -86,6 +86,15 @@ class KauflandReceiptPdfTests(unittest.TestCase):
         self.assertEqual(result["products"][0]["price_eur"], "")
         self.assertTrue(all(x["discounted"] for x in result["products"]))
 
+    def test_tax_coded_xtra_discount_requires_manual_net_price(self):
+        # Real-looking Kaufland formats may give discounts a tax suffix.
+        altered = WITH_DISCOUNT.replace(
+            "K Card XTRA Rabatt -0,20", "K Card XTRA Rabatt -0,20 A")
+        result = parser().parse_receipt_text(altered)
+        self.assertEqual(result["unallocated_discount_eur"], "0.20")
+        self.assertTrue(result["requires_price_review"])
+        self.assertTrue(all(x["price_eur"] == "" for x in result["products"]))
+
     def test_refund_is_counted_but_not_importable(self):
         result = parser().parse_receipt_text(SIMPLE.replace(
             "Pfandflasche 0,25 B", "Leergut -0,25 B").replace("3,32", "2,82"))
