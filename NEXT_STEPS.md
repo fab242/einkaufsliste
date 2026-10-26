@@ -96,3 +96,15 @@
 - [ ] Konfiguration, Neustart, Browser-Hard-Reload und Live-Regression (Wasser, Milch, Eier, Favoriten, Auswahl, Preise, Zurücksetzen) prüfen.
 
 Hinweis: Frühere offene Installationsaufgaben sind als historische Planungsstände zu lesen; dieser direkte Installationsweg ersetzt sie. Der Merge von PR #14 in `main` ist bereits erfolgt. Die HA-Installation ist noch nicht bestätigt.
+
+## dm + Normalpreise + eigene Bonhistorie (0.6.0 / Flex 1.11.0)
+
+- [x] dm-MCP-Suche nach exakter GTIN prüfen; Onlinepreise nur aus verifiziertem offiziellen dm-Ergebnis für explizit ausgewählte Produkte berücksichtigen.
+- [x] Nicht rabattierte Open-Prices-Belege mit belegtem Händler, Datum und maximal 90 Tagen als historische Preisbeobachtung kenntlich machen.
+- [x] Privates Bonpreisarchiv über Home-Assistant-Store; Einzelpreis, JSON-Import, EAN-Filter und einzelne Löschung; kein Rohbon/kein automatischer PDF-Import.
+- [x] Flex-Karte um dm-Online-Reiter, historische Preiskennzeichnung und Bonpreis-Eingabe erweitern.
+- [ ] CI (Python, Node, Frontend-Regression) vollständig grün prüfen und PR reviewen.
+- [ ] Merge nach main nur nach **neuer ausdrücklicher Merge-Freigabe**.
+- [ ] Vor HA-Rollout aktuelles Backup und Ist-Version verifizieren, anschließend ausschließlich nach separater ausdrücklicher HA-Freigabe direkt installieren und Neustart/Hard-Reload ausführen.
+- [ ] Live-Tests: dm-MCP-Produktantwort und tatsächlicher Onlinepreis per EAN; Open-Prices-Normalpreis mit belegtem Datum; eigenen Testbonpreis hinzufügen, anzeigen, korrigieren und rückstandsfrei löschen; alte Artikel/Favoriten/Einstellungen unverändert.
+- [ ] Bei Bedarf sicheren lokalen Import digitaler eBon-PDFs als **separat zu genehmigende** Folgestufe planen; keine personenbezogenen Rohdateien in GitHub oder öffentliche Dienste übertragen.
