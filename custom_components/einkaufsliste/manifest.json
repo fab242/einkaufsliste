@@ -6,6 +6,6 @@
   "issue_tracker": "https://github.com/fab242/einkaufsliste/issues",
   "codeowners": [],
   "config_flow": true,
-  "requirements": [],
+  "requirements": ["pypdf==6.20.0"],
   "iot_class": "cloud_polling"
 }
