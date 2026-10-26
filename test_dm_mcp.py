@@ -244,6 +244,49 @@ class DMDiscoveryPagingTests(unittest.IsolatedAsyncioTestCase):
                 extra["products"])
             self.assertEqual(len(calls), 2)
 
+    async def test_misspelled_proteinrigel_gets_same_refinements(self):
+        """A specific confirmed typo must not hide the additional varieties."""
+        mod = adapter()
+        first = {"product_code": "4058172969386",
+                 "article_name": "Proteinriegel 50% White Chocolate",
+                 "brand": "Sportness", "price_eur": "0.85"}
+        target = {"product_code": "4066447319637",
+                  "article_name": "Proteinriegel 60% Caramel Toffee Crisp, 45 g",
+                  "brand": "Sportness", "price_eur": "0.95"}
+        calls = []
+
+        async def fake_fetch(session, query):
+            calls.append(query)
+            return [first] if query == "Proteinriegel" else [target]
+
+        cache = {}
+        with patch.object(mod, "fetch_dm_products", side_effect=fake_fetch):
+            first_page = await mod.fetch_dm_product_page(
+                object(), "Proteinrigel", page=1, cache=cache)
+            self.assertEqual(calls, ["Proteinriegel"])
+            self.assertEqual(first_page["products"], [first])
+            self.assertTrue(first_page["has_more"])
+            second_page = await mod.fetch_dm_product_page(
+                object(), "Proteinrigel", page=2, cache=cache)
+            self.assertEqual(calls, ["Proteinriegel", "Toffee Crisp"])
+            self.assertEqual([p["product_code"] for p in second_page["products"]],
+                             ["4066447319637"])
+            # Canonical spelling uses the same public cache and no more calls.
+            again = await mod.fetch_dm_product_page(
+                object(), "Proteinriegel", page=2, cache=cache)
+            self.assertEqual(again["products"], second_page["products"])
+            self.assertEqual(len(calls), 2)
+
+    def test_typo_alias_matches_whole_words_only(self):
+        mod = adapter()
+        self.assertEqual(mod._dm_search_facets("Sportness Proteinrigel"),
+                         mod._dm_search_facets("Sportness Proteinriegel"))
+        self.assertEqual(mod._canonical_dm_query("SPORTNESS PROTEINRIGEL 60%"),
+                         "SPORTNESS Proteinriegel 60%")
+        self.assertEqual(mod._dm_search_facets("Proteinrigelchen"), ())
+        self.assertEqual(mod._dm_search_facets("XProteinrigel"), ())
+        self.assertEqual(mod._dm_search_facets("Zahnpasta"), ())
+
     async def test_other_queries_do_not_trigger_extra_provider_calls(self):
         mod = adapter()
         cache = {}
