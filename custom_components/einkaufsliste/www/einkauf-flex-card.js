@@ -652,6 +652,112 @@ class EinkaufFlexCard extends HTMLElement {
     }
   }
 
+  _closeKauflandReceipt() {
+    this._receiptPdf = null;
+    this._receiptPdfError = "";
+    const shade = this.shadowRoot?.getElementById("receiptshade");
+    if (shade) shade.hidden = true;
+  }
+  _drawKauflandReceipt() {
+    const shade = this.shadowRoot?.getElementById("receiptshade");
+    const body = this.shadowRoot?.getElementById("receiptbody");
+    if (!shade || !body) return;
+    shade.hidden = false;
+    const preview = this._receiptPdf;
+    const title = '<h3>Kaufland-Bon lokal importieren</h3>';
+    const note = '<p class="prhelp">Die PDF-Datei wird nur zur Vorschau an Home Assistant übertragen; '+
+      'gespeichert werden ausschließlich bestätigte historische Paketpreise und ein Bon-Fingerabdruck. '+
+      'Ohne exakt bestätigte EAN wird keine Position importiert.</p>';
+    const error = this._receiptPdfError
+      ? '<p class="prhelp" role="alert">'+esc(this._receiptPdfError)+'</p>' : '';
+    const content = preview
+      ? '<p class="prhelp">Einkauf: '+esc(preview.purchased_on)+
+        ' · Summe: '+esc(preview.total_eur)+' € · Rabatt: '+
+        esc(preview.unallocated_discount_eur)+' €</p>'+
+        (preview.requires_price_review ?
+          '<p class="prhelp" role="alert">Bonrabatte lassen sich einzelnen Artikeln nicht sicher zuordnen. '+
+          'Bitte den tatsächlich bezahlten Stückpreis für jeden gewünschten Artikel manuell prüfen und eingeben.</p>' : '')+
+        (preview.skipped_lines ? '<p class="prhelp">'+esc(preview.skipped_lines)+
+          ' Pfand-/Rückgabe-/nicht aufteilbare Position(en) werden nicht importiert.</p>' : '')+
+        preview.products.map((p,i) =>
+          '<div class="prline" style="display:block"><b>'+esc(p.name)+'</b>'+
+          '<small> · '+esc(p.quantity)+' Stück · Gesamt '+esc(p.line_total_eur)+' €</small>'+
+          '<div class="prfields"><input class="receipt-code" data-index="'+i+
+          '" aria-label="Bestätigte EAN für '+esc(p.name)+
+          '" inputmode="numeric" maxlength="13" placeholder="EAN-8 oder EAN-13 (leer = überspringen)">'+
+          '<input class="receipt-price" data-index="'+i+
+          '" aria-label="Bezahlter Preis je Packung für '+esc(p.name)+
+          '" inputmode="decimal" placeholder="Stückpreis €" value="'+esc(p.price_eur)+'"></div></div>').join('')+
+        '<div class="prfoot"><button type="button" data-act="receiptpdfconfirm"'+
+          (this._receiptPdfLoading?' disabled':'')+'>Ausgewählte EAN-Preise verbindlich importieren</button></div>'
+      : '<p class="prhelp">PDF wird lokal ausgewertet…</p>';
+    body.innerHTML = title + note + error + content +
+      '<div class="prfoot"><button type="button" data-act="receiptpdfclose">Schließen</button></div>';
+  }
+  async _previewKauflandReceipt(file) {
+    this._receiptPdf = null;
+    this._receiptPdfError = "";
+    this._receiptPdfLoading = true;
+    this._drawKauflandReceipt();
+    try {
+      if (!file || file.size > 1048576 || !this._priceEntry)
+        throw Error("Maximal 1 MiB PDF und eingerichteten Preissensor erforderlich");
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (bytes.length > 1048576) throw Error("PDF zu groß");
+      let binary = "";
+      for (let i=0; i<bytes.length; i+=8192)
+        binary += String.fromCharCode(...bytes.subarray(i,i+8192));
+      const pdf_base64 = btoa(binary);
+      const reply = await this._hass.callWS({
+        type:"call_service",domain:"einkaufsliste",service:"preview_kaufland_receipt_pdf",
+        service_data:{entry_id:this._priceEntry,pdf_base64},return_response:true
+      });
+      this._receiptPdf = reply?.response || reply;
+    } catch (_) {
+      this._receiptPdfError = "PDF kann nicht geprüft werden. Nur aktuelle deutsche " +
+        "Kaufland-PDFs mit Textebene und stimmiger Gesamtsumme verwenden; bereits importierte Bons werden abgewiesen.";
+    } finally {
+      this._receiptPdfLoading = false;
+      this._drawKauflandReceipt();
+    }
+  }
+  async _confirmKauflandReceipt() {
+    if (!this._receiptPdf || this._receiptPdfLoading || !this._priceEntry) return;
+    const values = [];
+    const fields = this.shadowRoot.querySelectorAll(".receipt-code");
+    for (const input of fields) {
+      const product_code = input.value.trim();
+      if (!product_code) continue;
+      const index = Number(input.dataset.index);
+      const price_eur = this.shadowRoot.querySelector(
+        '.receipt-price[data-index="'+index+'"]')?.value.trim() || "";
+      values.push({index,product_code,price_eur});
+    }
+    if (!values.length) {
+      this._receiptPdfError = "Bitte mindestens eine Position mit bestätigter EAN angeben.";
+      this._drawKauflandReceipt(); return;
+    }
+    const token = this._receiptPdf.token;
+    this._receiptPdfLoading = true;
+    this._receiptPdfError = "";
+    try {
+      const response = await this._hass.callWS({
+        type:"call_service",domain:"einkaufsliste",service:"confirm_kaufland_receipt_pdf",
+        service_data:{entry_id:this._priceEntry,token,selections_json:JSON.stringify(values)},
+        return_response:true
+      });
+      const data = response?.response || response;
+      this._closeKauflandReceipt();
+      this._toast(String(Number(data?.imported)||values.length)+" Kaufland-Bonpreis(e) gespeichert");
+    } catch (_) {
+      this._receiptPdfError = "Import abgelehnt. EAN, Stückpreise und Bonvorschau prüfen; "+
+        "gegebenenfalls PDF erneut auswählen.";
+      this._receiptPdfLoading = false;
+      this._drawKauflandReceipt();
+      return;
+    }
+    this._receiptPdfLoading = false;
+  }
   async _recordReceiptPrice() {
     if (!this._priceName || !this._priceEntry) return;
     const selected = this._priceRows.get(norm(this._priceName));
