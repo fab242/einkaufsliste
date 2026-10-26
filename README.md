@@ -1,5 +1,23 @@
 # Einkaufsliste – Produktpreise direkt in Home Assistant
 
+## dm-Tippfehler und Suchdialog 0.6.3 / Flex-Karte 1.11.2 (Feature-Branch)
+
+**Stand:** Dieser Fix liegt ausschließlich auf dem Feature-Branch zur PR-Prüfung. `main` und die installierte Home-Assistant-Integration bleiben **Backend 0.6.2 / Flex-Karte 1.11.1**; keine automatische Installation. Merge und HA-Rollout benötigen jeweils eine eigene ausdrückliche Freigabe.
+
+**Problem:** Die dm-Produktsuche nach `Proteinrigel` (Tippfehler ohne **e**) aktiviert in Version 0.6.2 keine zusätzlichen Sorten-Seiten. Bei Produktwahl startet die Karte außerdem trotz dm-Marktauswahl oft im unabhängigen Open-Food-Facts-Reiter **Alle Produkte**. Zusätzliche dm-Sorten erscheinen bislang am Ende der Liste, außerhalb des sichtbaren Bereichs.
+
+**Änderung:**
+- Nur die eigenständige, bestätigte Schreibvariante `Proteinrigel` wird vor **manuellen dm-Abfragen** zu `Proteinriegel` normalisiert (auch in zusammengesetzten Suchanfragen, nicht in längeren Wörtern). Die vorhandenen gezielten Sorten-Abfragen bleiben nutzbar und werden mit der korrekten Schreibweise im bestehenden 5-Minuten-Suchcache geteilt.
+- Bei Öffnen einer bereits dm-zugeordneten Produktauswahl und beim Wechsel des Markts zu **dm** aktiviert die Karte automatisch den Reiter **dm Online**. Der Reiter **Alle Produkte** bleibt jederzeit manuell wählbar. Andere Märkte bleiben unverändert.
+- **Weitere dm-Sorten suchen** erscheint direkt unter dem Sucheingabefeld statt erst unter 15 Produkten. Nachgeladenen, EAN-deduplizierten Produkten wird der Anfang der Ergebnisliste zugewiesen; ein Statushinweis nennt die Zahl zusätzlicher Treffer.
+- Unverändert: Ein dm-Katalogtreffer ist kein garantierter Filialregalpreis. **Preisübernahme nur nach expliziter Produktwahl und exakter gültiger EAN**; strenge dm-HTTPS-URL-, EUR- und GTIN-Prüfung, kontrollierte zusätzliche MCP-Abfragen. Einkaufslisten, Favoriten, Kaufland, persönliche Daten und Home Assistant werden auf dem Branch nicht verändert.
+- Regression: Tippvarianten einschließlich Vollwortgrenze und unveränderter Abfragemenge, dm-Reiter bei Öffnen/Marktwechsel, Ergebnisreihenfolge, Duplikate, bestehende OFF-Reiter- und Bonpreisfunktionen.
+
+**Einführungsgrenze:** Keine Änderung am laufenden Home Assistant vor gesonderter Installationsfreigabe. Nach einem separat freigegebenen Merge kann die installierte Flex-Karte weiterhin eine harte Browser-Aktualisierung benötigen.
+
+---
+
+
 ## dm-Sucherweiterung 0.6.2 / Flex-Karte 1.11.1 (Feature-Branch)
 
 **Status:** Nur auf dem Feature-Branch, noch **nicht** nach `main` gemergt und **nicht** in Home Assistant installiert. Installiert bleiben Backend 0.6.1 und Flex-Karte 1.11.0. Merge und HA-Rollout benötigen jeweils eine zusätzliche ausdrückliche Freigabe.
