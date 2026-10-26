@@ -125,3 +125,11 @@
 - Verbleibende Nutzerhürde: Tippfehler `Proteinrigel` aktiviert keine Sorten-Erweiterung; die Karte öffnet häufig zuerst den OFF-Reiter und zeigt nachgeladene Treffer weit unten.
 - Auf `feature/dm-search-typo-dialog-20261026` implementiert: beschränkte Vollwort-Aliasnormalisierung für manuelle dm-Suche, automatischer dm-Online-Reiter beim Öffnen/Marktwechsel, sichtbarer Nachladebutton unter dem Suchfeld, neue EAN-geprüfte Sorten oben plus Statushinweis, Backend 0.6.3 und Flex 1.11.2. Zusätzliche Python-/JS-Regressionstests.
 - **Nur GitHub-Feature-Branch; kein Merge/kein HA-Deployment.** GitHub-CI-Abnahme und späterer manueller Browser-Livetest stehen noch aus. Kein Einkaufsdaten-Schreibzugriff.
+
+
+## 2026-10-26 – Automatisch ergänzte dm-Proteinriegel-Erstsuche (Feature-Branch 0.6.4 / Flex 1.11.3)
+
+- Ausgangslage vor diesem PR: PR #20 gemergt, GitHub `main` = `a8ab4b7a21f7c5c2ee2c0bcf6c418de738577d1b`; HA Backend 0.6.3 und Flex-Karte 1.11.2 bestätigt installiert. Unter `Proteinrigel` / `Proteinriegel` ergab die erste offizielle dm-Suche bis zu 15 Ergebnisse, den real bestätigten Sportness-Riegel EAN `4066447319637` aber erst unter `Toffee Crisp` beziehungsweise auf manueller Seite 2.
+- Nur auf `feature/dm-proteinbars-initial-results-20261026`: Bei expliziter dm-Kategoriesuche einmalig höchstens zwei Provider-Aufrufe (normal + `Toffee Crisp`), valide zusätzliche EANs vor der normalen Liste, Deduplizierung/Marken- und Kategoriefilter. Folgeseiten überspringen bereits verwendete Suchfacette; bei einem isolierten Fehler der Erst-Ergänzung bleibt die Grundsuche verfügbar und das Nachladen ermöglicht erneuten Versuch.
+- Cache: fünf Minuten, höchstens zwölf Suchbegriffe, pro Abfrage ein asynchrones Lock; gleiche kanonisierte Schreibweisen teilen den Cache. UI macht automatisch ergänzte Sorten als solche sichtbar, ohne Produkt- oder Preisauswahl.
+- Backend 0.6.4, Flex-Karte 1.11.3, Tests und README auf Feature-Branch. **Kein Merge und kein HA-Rollout** ohne gesonderte Freigabe; keine Einkaufslisten-, Favoriten- oder Kaufland-Daten geändert.
