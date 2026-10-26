@@ -82,6 +82,12 @@ class ReceiptTests(unittest.TestCase):
         self.assertEqual(got["price_eur"], "1.29")
         self.assertTrue(got["receipt_discounted"])
         self.assertIn("rabattierter", got["price_warning"])
+        history = m.list_receipt_prices(
+            state, product_code=EXAMPLE["product_code"], market="kaufland")
+        self.assertEqual(len(history), 2)
+        self.assertEqual(history[0]["price_eur"], "1.29")
+        self.assertEqual(m.list_receipt_prices(
+            state, product_code=EXAMPLE["product_code"], market="dm"), [])
         first_id = state["receipt_prices"][0]["id"]
         self.assertTrue(m.remove_receipt(state, first_id))
         self.assertFalse(m.remove_receipt(state, first_id))
