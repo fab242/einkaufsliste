@@ -158,6 +158,7 @@ async def _async_search_products(call: ServiceCall):
         return {
             "products": products, "market": market, "source": "offers",
             "available": True, "has_more": result["has_more"],
+            "auto_refined_count": result["auto_refined_count"],
             "source_label": "Offizieller dm Online-Katalog",
             "price_disclaimer": "Onlinepreis, kein bestätigter Regalpreis",
         }

@@ -1,5 +1,24 @@
 # Einkaufsliste – Produktpreise direkt in Home Assistant
 
+## dm-Proteinriegel sofort in der Erstsuche – 0.6.4 / Flex 1.11.3 (Feature-Branch)
+
+**Status:** Nur auf dem Feature-Branch als Pull Request; **nicht nach `main` gemergt, nicht in Home Assistant installiert**. Stand vor diesem PR: GitHub `main` und HA Backend **0.6.3**, Flex-Karte **1.11.2**. Für Merge und Live-Installation sind jeweils separate ausdrückliche Freigaben erforderlich.
+
+**Nutzerproblem:** Der im offiziellen dm-Katalog bestätigte **Sportness Proteinriegel 60 %, Caramel Toffee Crisp, 45 g** (EAN `4066447319637`) erscheint bei `Toffee Crisp`, aber nicht in den ersten 15 Treffern von `Proteinriegel` beziehungsweise `Proteinrigel`. Der bisher notwendige Button zum Nachladen löst die erwartete Erstsuche nicht.
+
+**Änderung im manuellen dm-Produktdialog:**
+- Für die Kategorie **Proteinriegel** einschließlich der kanonisierten Eingabe **Proteinrigel** führt **die erste explizite Suche höchstens zwei offizielle dm-Abfragen** aus: den eigentlichen Begriff und die bereits nachweislich hilfreiche Sorte `Toffee Crisp`. Andere Kategorien behalten **einen** regulären dm-Aufruf.
+- Zusätzliche Treffer werden nach tatsächlich validierter **EAN** gegen die Haupttreffer dedupliziert, nach Artikelkategorie sowie gegebenenfalls ausdrücklich genannter Marke gefiltert, relevant sortiert und **vor** den übrigen Treffern auf der ersten Seite angezeigt. Ein sichtbarer Hinweis nennt die Zahl der ergänzten Sorten. Weder ein bestimmter EAN noch ein Preis wird fest einprogrammiert oder automatisch ausgewählt.
+- **„Weitere dm-Sorten suchen“** bleibt optional: Es ruft im Erfolgsfall nacheinander nur die **noch nicht verwendeten** Sortenbegriffe Cookie, Pistazie und Peanut ab; jeweils maximal **ein weiterer dm-Aufruf pro angeforderter Seite**. Die Anbieter-Schnittstelle bietet nach bisherigem Kenntnisstand keine native Katalog-Pagination und es besteht keine Vollständigkeitsgarantie.
+- Schlägt nur die optionale erste Sortenabfrage fehl, bleiben die regulären Treffer verfügbar und der fehlgeschlagene Sortenbegriff kann über die nächste manuelle Seite erneut abgefragt werden. Gleiche kanonisierte Begriffe teilen einen **5-Minuten-RAM-Cache** (maximal zwölf Suchbegriffe) und einen Aufruf-Lock je Begriff zur Vermeidung paralleler Mehrfachabfragen.
+- **Unveränderte Sicherheitsgrenzen:** Strenge GTIN-/EAN-Validierung, offizieller dm-HTTPS-Produktlink, positiver EUR-Onlinepreis und ausdrückliche manuelle Produktauswahl; **keine automatischen Preiszuordnungen**, keine garantierten Filialpreise. Kaufland, Open Food Facts, Bonpreise, persönliche Einkaufslisten und Favoriten bleiben unverändert.
+- Regressionstests prüfen den echten bestätigten EAN-Grenzfall, beide Schreibweisen, Deduplizierung, Sorten-Paginierung, Markenfilter, begrenzte Aufrufzahl, Cache-Laufzeit und parallele Zugriffe sowie den sichtbaren Erstseiten-Hinweis der Flex-Karte. Ein realer HA-Browsertest erfordert einen späteren separat freigegebenen Rollout.
+
+Die folgenden früheren Versions- und Statusabschnitte beschreiben den **damaligen** Projektstand, nicht die aktuell installierte Version.
+
+---
+
+
 ## dm-Tippfehler und Suchdialog 0.6.3 / Flex-Karte 1.11.2 (Feature-Branch)
 
 **Stand:** Dieser Fix liegt ausschließlich auf dem Feature-Branch zur PR-Prüfung. `main` und die installierte Home-Assistant-Integration bleiben **Backend 0.6.2 / Flex-Karte 1.11.1**; keine automatische Installation. Merge und HA-Rollout benötigen jeweils eine eigene ausdrückliche Freigabe.

@@ -1,5 +1,5 @@
 /* Einkauf Flex Card – eine Einkaufsliste mit Favoriten in Kategorien, Neumorph-Stil (Home Flex) */
-const EFC_VERSION = "1.11.2";
+const EFC_VERSION = "1.11.3";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const norm = (s) => String(s || "").trim().toLowerCase();
 
@@ -255,6 +255,7 @@ class EinkaufFlexCard extends HTMLElement {
     this._priceTab = "catalog";
     this._pricePage = 1;
     this._priceHasMore = false;
+    this._priceAutoRefinedCount = 0;
     this._priceRequestId = 0;
     this._priceQuery = "";
     this._priceError = "";
@@ -427,6 +428,7 @@ class EinkaufFlexCard extends HTMLElement {
     this._pricePage = 1;
     this._priceHasMore = false;
     this._priceMoreCount = 0;
+    this._priceAutoRefinedCount = 0;
     this._priceQuery = name;
     this._priceResults = [];
     this._priceError = "";
@@ -452,6 +454,7 @@ class EinkaufFlexCard extends HTMLElement {
     this._pricePage = 1;
     this._priceHasMore = false;
     this._priceMoreCount = 0;
+    this._priceAutoRefinedCount = 0;
     this._priceResults = [];
     this._priceError = "";
     this._lookupPrice();
@@ -497,6 +500,14 @@ class EinkaufFlexCard extends HTMLElement {
     const dmMore = !this._priceLoading && !this._priceError &&
       this._priceTab === "offers" && this._priceMarket === "dm" &&
       this._priceHasMore;
+    const dmInitialNotice = !this._priceLoading && !this._priceError &&
+      this._priceTab === "offers" && this._priceMarket === "dm" &&
+      this._priceAutoRefinedCount > 0
+      ? '<p class="prhelp" role="status">'+
+        this._priceAutoRefinedCount+
+        ' zusätzliche dm-Sorte(n) bereits bei der Suche gefunden und oben angezeigt.'+
+        '</p>'
+      : "";
     const dmMoreNotice = !this._priceLoading && !this._priceError &&
       this._priceTab === "offers" && this._priceMarket === "dm" &&
       this._pricePage > 1
@@ -525,8 +536,9 @@ class EinkaufFlexCard extends HTMLElement {
       '"><button type="button" data-act="pricesearch">Suchen</button></div>'+
       (dmMore
         ? '<div class="prfoot"><button type="button" data-act="prmore">Weitere dm-Sorten suchen</button></div>'+
-          '<p class="prhelp">Die ersten 15 dm-Treffer enthalten nicht immer alle Sorten.</p>'
+          '<p class="prhelp">Weitere dm-Sorten können auf Wunsch ergänzt werden.</p>'
         : '')+
+      dmInitialNotice+
       dmMoreNotice+
       (current?.selected_market?'<p class="prhelp">Gemerkte Auswahl: '+
         esc(current.selected_article_name || current.selected_market)+
@@ -562,6 +574,7 @@ class EinkaufFlexCard extends HTMLElement {
       this._priceHasMore = false;
       this._pricePage = 1;
       this._priceMoreCount = 0;
+      this._priceAutoRefinedCount = 0;
     }
     this._priceLoading = true; this._priceError = ""; this._drawPriceDialog();
     try {
@@ -590,6 +603,8 @@ class EinkaufFlexCard extends HTMLElement {
       } else {
         this._priceResults = incoming;
         this._priceMoreCount = 0;
+        this._priceAutoRefinedCount = Number.isInteger(data?.auto_refined_count)
+          ? Math.max(0, Math.min(15, data.auto_refined_count)) : 0;
       }
       this._priceHasMore = !!data?.has_more;
       this._pricePage = page;

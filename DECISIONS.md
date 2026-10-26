@@ -75,3 +75,12 @@
 - dm als ausgewählter Markt aktiviert den passenden **dm Online**-Reiter automatisch beim Öffnen/Marktwechsel. Die freie OFF-Katalogsuche bleibt explizit verfügbar; keine Markt- oder Einkaufsauswahl wird verändert.
 - Der manuelle Button für nachladbare dm-Sorten wird direkt unter der Suche angezeigt; neue, nach EAN deduplizierte Treffer werden vorne ergänzt und mit einem Ergebnisstatus erklärt. Dadurch wird der bestätigte Sportness-Riegel leichter auffindbar, ohne seine Auswahl zu automatisieren.
 - Rate-Limit-Schonung und 5-Minuten-RAM-Cache wie zuvor; keine weiteren Quellen, kein Vollsortimentsversprechen, dm-Onlinepreis bleibt kein bestätigter Filialpreis. Änderungen nur auf eigenem Branch und per PR; Merge/HA-Rollout getrennt freizugeben.
+
+
+## 2026-10-26 – Begrenzte automatische Sortenergänzung nur bei manueller dm-Proteinriegel-Suche
+
+- Für `Proteinriegel` bzw. den bestätigten eigenständigen Tippfehler `Proteinrigel` wird die explizite dm-Erstsuche um **genau einen** kuratierten offiziellen Sorten-Suchbegriff (`Toffee Crisp`) ergänzt; beide Aufrufe zählen zum selben bewussten Suchvorgang. Andere Kategorien bleiben auf einem Provider-Aufruf. **Keine regelmäßigen Hintergrundabfragen** und keine Vollkatalog-/Filialverfügbarkeitszusage.
+- Zusätzliche Ergebnisse zuerst anzeigen, aber **ausschließlich nach strenger EAN-/Preis-/HTTPS-Prüfung**, expliziter Kategorie-/Markenfilterung und GTIN-Deduplizierung; vorhandene reguläre Suchergebnisse bleiben erhalten. Der bestätigte Sportness-Riegel wird nicht hartkodiert und kein Produkt automatisch ausgewählt.
+- Manuelle Folgeseiten verwenden nur die **übrigen** Facetten (Cookie, Pistazie, Peanut) mit maximal einer zusätzlichen Anfrage pro Klick. Scheitert die optionale erste Abfrage, wird die Grundsuche trotzdem angezeigt und die fehlgeschlagene Facette bleibt per manueller Folgeseite verfügbar.
+- Begrenzt durch 5-Minuten-Cache je kanonisierter Anfrage, maximal zwölf Schlüssel sowie einen gemeinsamen asynchronen Lock gegen wiederholte parallele Provider-Abfragen. Nur öffentliche Katalogtreffer, keine geheimen Zugangsdaten oder privaten Einkaufslisten im Cache; dm-Onlinepreise sind keine garantierten Filialpreise.
+- GitHub-PR und HA-Installation bleiben eigenständige Entscheidungen; weder Merge noch Live-Installation sind durch diese Umsetzung freigegeben.
