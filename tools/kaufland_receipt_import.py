@@ -12,13 +12,19 @@ import json
 import os
 import pathlib
 import sys
-import tempfile
+import types
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-from test_ha_price_feed import import_pure_module  # pure-module packaging shim
-
-import_pure_module()
+# Load only the pure helper modules without importing Home Assistant itself.
+# Production tooling must not depend on a test helper or HA installation.
+for name, location in (
+    ("custom_components", ROOT / "custom_components"),
+    ("custom_components.einkaufsliste", ROOT / "custom_components" / "einkaufsliste"),
+):
+    if name not in sys.modules:
+        package = types.ModuleType(name)
+        package.__path__ = [str(location)]
+        sys.modules[name] = package
 parser = importlib.import_module("custom_components.einkaufsliste.kaufland_receipt")
 
 
