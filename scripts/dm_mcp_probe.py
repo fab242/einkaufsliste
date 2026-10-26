@@ -130,3 +130,29 @@ if isinstance(nameval, str):
     if isinstance(decoded, list) and decoded and isinstance(decoded[0], str):
         print("TITLE_QUERY_FIRST_HEADER", decoded[0].splitlines()[0][:120])
         print("TITLE_QUERY_FOUND_EXACT", "4070765017526" in decoded[0])
+
+
+# Validate the branch's real adapter directly against the public response
+# (no Home Assistant installation and no shopping-list access).
+import importlib
+import pathlib
+import sys
+import types
+root = pathlib.Path(__file__).resolve().parents[1] / "custom_components"
+for package, directory in (("custom_components", root),
+                           ("custom_components.einkaufsliste",
+                            root / "einkaufsliste")):
+    if package not in sys.modules:
+        obj = types.ModuleType(package)
+        obj.__path__ = [str(directory)]
+        sys.modules[package] = obj
+adapter = importlib.import_module("custom_components.einkaufsliste.dm_mcp")
+results = adapter.parse_dm_products(name_call)
+print("BRANCH_ADAPTER_COUNT", len(results))
+exact = [r for r in results if r["product_code"] == "4070765017526"]
+print("BRANCH_ADAPTER_EXACT_GTIN", len(exact))
+if exact:
+    print("BRANCH_ADAPTER_EXACT_PRICE", exact[0]["price_eur"],
+          "SOURCE", exact[0]["source_label"])
+if not exact:
+    raise SystemExit("Name-based exact dm product failed safe TOON decoding")
