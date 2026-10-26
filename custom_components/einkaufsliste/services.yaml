@@ -251,3 +251,24 @@ remove_receipt_price:
       required: true
       selector:
         text: {}
+
+list_receipt_prices:
+  name: Eigene Bonpreis-Historie nach EAN lesen
+  description: Gibt maximal 50 lokale Bonpreis-Zeilen und deren IDs für eine ausdrücklich angegebene EAN zurück.
+  fields:
+    entry_id:
+      name: Konfigurationseintrag
+      required: true
+      selector:
+        text: {}
+    product_code:
+      name: Exakte EAN-8 oder EAN-13
+      required: true
+      selector:
+        text: {}
+    market:
+      name: Händler (optional)
+      required: false
+      selector:
+        select:
+          options: [kaufland, dm, aldi, nahkauf]
