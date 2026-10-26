@@ -99,7 +99,7 @@ def parse_receipt_text(text):
             name, amount = discount_match[1], _euro(discount_match[2])
             # Only unmistakable discount lines count; never turn them into products.
             if not any(word in name.casefold() for word in
-                       ("rabatt", "coupon", "ersparnis", "nachlass")):
+                       ("rabatt", "coupon", "ersparnis", "nachlass", "preisvorteil")):
                 raise ValueError("Nicht zuordenbarer negativer Bonposten")
             discounts += amount
             pending = ""
@@ -109,6 +109,14 @@ def parse_receipt_text(text):
                 pending = line
             continue
         pending = ""
+        # Some printed layouts attach a tax class to an XTRA/coupon
+        # discount. Never treat such a negative tax-coded discount as a
+        # refundable product while silently preserving pre-discount prices.
+        if amount < 0 and any(marker in name.casefold()
+                              for marker in ("rabatt", "coupon", "nachlass",
+                                             "preisvorteil")):
+            discounts += amount
+            continue
         accounted += amount
         name = " ".join(name.split())[:100]
         excluded = amount <= 0 or quantity < 1 or any(
