@@ -96,7 +96,7 @@ unlink_kaufland_offer:
 
 search_products:
   name: Produktkatalog oder Angebote durchsuchen
-  description: Explizite Katalogsuche bei Open Food Facts (Rate Limit und Cache) oder bereits gespeicherte Kaufland-Aktionen.
+  description: Open Food Facts, Kaufland-Filialaktionen oder offizielle dm-Onlinepreise – nur auf ausdrückliche Suche.
   fields:
     entry_id:
       name: Konfigurationseintrag
@@ -120,7 +120,7 @@ search_products:
             - nahkauf
     source:
       name: Suchbereich
-      description: "catalog = Alle Produkte (Open Food Facts); offers = Kaufland-Angebote"
+      description: "catalog = Open Food Facts ohne Filialpreise; offers = Kaufland-Aktionen oder dm-Onlinepreise"
       required: false
       selector:
         select:
@@ -158,8 +158,8 @@ choose_product:
       selector:
         text: {}
     product_code:
-      name: Barcode (EAN) aus Open Food Facts
-      description: Nur ein zuvor in der Suche bestätigter Barcode wird gespeichert.
+      name: Bestätigte Produkt-EAN aus Open Food Facts oder dm
+      description: Nur die exakt bestätigte EAN aus einer zuvor ausgeführten Suche wird gespeichert.
       required: false
       selector:
         text: {}
@@ -175,6 +175,79 @@ clear_product_choice:
         text: {}
     product:
       name: Einkaufsartikelname
+      required: true
+      selector:
+        text: {}
+
+record_receipt_price:
+  name: Eigene Bonpreis-Beobachtung speichern
+  description: Speichert einen selbst eingegebenen Paketpreis pro bestätigter EAN mit Händler und Kaufdatum ausschließlich lokal; kein aktueller Regalpreis.
+  fields:
+    entry_id:
+      name: Konfigurationseintrag
+      required: true
+      selector:
+        text: {}
+    product_code:
+      name: EAN-8 oder EAN-13 vom Artikel
+      required: true
+      selector:
+        text: {}
+    market:
+      name: Händler des Kassenbons
+      required: true
+      selector:
+        select:
+          options: [kaufland, dm, aldi, nahkauf]
+    price_eur:
+      name: Tatsächlich bezahlter Preis je Produktpackung (EUR)
+      required: true
+      selector:
+        text: {}
+    purchased_on:
+      name: Kaufdatum
+      required: true
+      selector:
+        date: {}
+    discounted:
+      name: Preis inklusive Rabatt
+      required: false
+      selector:
+        boolean: {}
+    store_label:
+      name: Filialbezeichnung (optional; keine Kundendaten)
+      required: false
+      selector:
+        text: {}
+
+import_receipt_prices:
+  name: Bonpreis-Zeilen aus JSON importieren
+  description: Importiert ein ausdrücklich vorbereitetes JSON-Array mit maximal 50 einzelnen EAN-Preiszeilen; keine PDF-Dateien, Kassenbonbilder oder persönlichen Daten.
+  fields:
+    entry_id:
+      name: Konfigurationseintrag
+      required: true
+      selector:
+        text: {}
+    lines_json:
+      name: JSON-Array mit Produktpositionen
+      description: "Felder: product_code, market, price_eur, purchased_on, optional discounted und store_label."
+      required: true
+      selector:
+        text:
+          multiline: true
+
+remove_receipt_price:
+  name: Historischen Bonpreis-Eintrag korrigieren
+  description: Entfernt ausschließlich einen Bonpreis-Datensatz nach seiner internen ID.
+  fields:
+    entry_id:
+      name: Konfigurationseintrag
+      required: true
+      selector:
+        text: {}
+    receipt_id:
+      name: ID des historischen Bonpreises
       required: true
       selector:
         text: {}
