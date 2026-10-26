@@ -16,3 +16,5 @@ Dieses Repository enthält projektspezifische Informationen und künftigen Proje
 
 **Ergebnis bei Planung:** Plan – Risiken/Tests – Modellwahl – Freigabe erforderlich.
 **Ergebnis nach Umsetzung:** Änderung – Prüfstatus – PR/Commit-Link – offene Punkte.
+
+10. **HA-Deployment:** GitHub nur für Code, Reviews und PRs nutzen. Installationen und Updates in Home Assistant ausschließlich direkt über Studio Code Server oder autorisierten direkten Dateizugriff durchführen; kein HACS und keine GitHub-Installation aus HA. Vorher bestehende Dateien und Einstellungen sichern, aktuelle Pfade und Versionen prüfen, nur freigegebene Dateien ersetzen und anschließend Funktion sowie Datenbestand kontrollieren. Keine HA-Änderung ohne gesonderte Freigabe.
