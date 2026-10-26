@@ -60,3 +60,10 @@
 - Der Dienst unterstützt eine semantische Suche nach Produktnamen; eine Abfrage nur mit EAN gibt nicht zuverlässig das exakte Produkt zurück. Für die Preisaktualisierung wird der **öffentlich bestätigte Produktname samt Marke** verwendet, niemals der persönliche Einkaufslistentext.
 - Ein dm-Preis ist nur mit **geprüfter EAN-8/EAN-13, eindeutigem Produkt, sicherem dm-HTTPS-Link, plausibler positiver EUR-Angabe und genau übereinstimmender EAN** zulässig. Inkonsistente Doppeleinträge werden verworfen. Preis ist online, nicht als Filialregalpreis verifiziert.
 - Live-Diagnostik ausschließlich mit generischem öffentlichem Produkt und ohne private Daten; temporärer Diagnosetest wird nicht Teil der endgültigen Projektdateien. Aktualisierung auf Backend 0.6.1 erfordert separaten HA-Rollout, keine Codeänderung an der bestehenden Flex-Karte 1.11.0.
+
+
+## 2026-10-26 – dm-Suche mit optionaler Sortenerweiterung
+
+- Der bislang implementierte offizielle dm-MCP-`searchProducts`-Aufruf besitzt keinen belegten Cursor für weitere Seiten. Eine angebliche echte Pagination wäre irreführend. Für den belegten Fall "Proteinriegel" werden nach ausdrücklichem Klick maximal vier eng begrenzte, unterschiedliche Sorten-Suchbegriffe abgefragt; jeder Klick kostet höchstens einen zusätzlichen MCP-Aufruf (mit kurzlebigem Cache).
+- Offizielle dm-EAN/Preis/HTTPS-URL-Validierung bleibt unverändert; im zusätzlichen Trefferstrom nur tatsächlich passende Produktkategorie/Marke berücksichtigen, bereits gezeigte EANs nicht wiederholen, nach wörtlicher Relevanz sortieren.
+- Keine automatische EAN-Auswahl oder Preisübernahme, keine Vollsortimentsbehauptung, keine Änderungen der Live-HA-Instanz ohne gesonderte Freigabe.

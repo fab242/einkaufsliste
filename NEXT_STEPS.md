@@ -129,3 +129,14 @@ Hinweis: Frühere offene Installationsaufgaben sind als historische Planungsstä
 - [ ] Änderungen als separaten PR gegen aktuelles `main` abnehmen; **kein Merge ohne gesonderte explizite Freigabe**.
 - [ ] Nach expliziter HA-Rolloutfreigabe: bestehende 0.6.0-Dateien sichern, nur freigegebene 0.6.1-Dateien direkt installieren, Konfiguration prüfen, kontrolliert neu starten, echte dm-Suche und alten Kaufland-Weg regressieren. Keine HACS-Installation.
 - [ ] Bisherige Preisdaten, Listen-/Favoritenanzahlen, Eingaben und Key unverändert verifizieren; dm-Onlinepreis als solchen kennzeichnen.
+
+
+## dm-Sortensuche 0.6.2 / Flex 1.11.1
+
+- [x] Ursache der unvollständigen generischen "Proteinriegel"-Treffer und konkrete EAN 4066447319637 öffentlich verifiziert.
+- [x] Manuelle Sucherweiterung für weitere Proteinriegel-Sorten mit EAN-Deduplizierung, Filterung, Relevanzsortierung und 5-Minuten-Cache implementiert.
+- [ ] GitHub Actions (Python, HA-Integration, JS) für den neuen Pull Request überprüfen.
+- [ ] PR-Review und Merge nach `main` nur nach erneuter ausdrücklicher Freigabe.
+- [ ] Vor HA-Rollout erneut Versionen/Dateien kontrollieren, Sicherungen anfertigen und separate HA-Installationsfreigabe einholen.
+- [ ] Nach HA-Rollout "Proteinriegel" → "Weitere dm-Sorten suchen" → EAN 4066447319637 sowie Kaufland und Einkaufsdaten praktisch testen.
+- [ ] Wenn der dm MCP künftig echte Pagination anbietet, die manuelle Facettenstrategie ersetzen; keine aktuelle Vollständigkeitsgarantie.

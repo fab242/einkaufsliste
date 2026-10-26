@@ -1,5 +1,5 @@
 /* Einkauf Flex Card – eine Einkaufsliste mit Favoriten in Kategorien, Neumorph-Stil (Home Flex) */
-const EFC_VERSION = "1.11.0";
+const EFC_VERSION = "1.11.1";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const norm = (s) => String(s || "").trim().toLowerCase();
 
@@ -480,7 +480,7 @@ class EinkaufFlexCard extends HTMLElement {
     const disclaimer = this._priceTab === "catalog"
       ? "Open Food Facts ist ein unabhängiger Community-Katalog ohne Regalpreise. Für bestätigte EANs können historische, nach Datum und Händler gekennzeichnete Open-Prices-Normalpreise oder eigene Bonpreise erscheinen."
       : this._priceMarket === "dm"
-        ? "Offizielle dm-Onlinepreise: keine Bestätigung eines aktuellen Filialregalpreises oder lokalen Warenbestands. Nur eine exakt bestätigte EAN wird übernommen."
+        ? "Offizielle dm-Onlinepreise: keine Bestätigung eines aktuellen Filialregalpreises oder lokalen Warenbestands. Nur eine exakt bestätigte EAN wird übernommen. Zusätzliche Sorten sind eine begrenzte Sucherweiterung, keine vollständige dm-Katalogpaginierung."
         : "Kaufland-Angebote via Parse.bot sind Filialaktionen, keine garantierten Kassenpreise. Nur bestätigte, gültige Angebote zeigen Preise.";
     const empty = this._priceTab === "catalog"
       ? "Keine passenden Katalogartikel gefunden. Anderen Suchbegriff oder Marke eingeben. Es gibt keine Vollständigkeitsgarantie."
@@ -515,8 +515,11 @@ class EinkaufFlexCard extends HTMLElement {
        this._priceError?'<p class="prhelp">'+esc(this._priceError)+'</p>':
        products||'<p class="prhelp">'+empty+'</p>')+
       (!this._priceLoading && !this._priceError &&
-       this._priceTab === "catalog" && this._priceHasMore
-       ? '<div class="prfoot"><button type="button" data-act="prmore">Weitere Produkte laden</button></div>' : '')+
+       this._priceHasMore && (this._priceTab === "catalog" ||
+       (this._priceTab === "offers" && this._priceMarket === "dm"))
+       ? '<div class="prfoot"><button type="button" data-act="prmore">'+
+         (this._priceTab === "catalog" ? "Weitere Produkte laden" :
+          "Weitere dm-Sorten suchen")+'</button></div>' : '')+
       receiptForm+
       '<div class="prfoot"><button type="button" data-act="priceclose">Schließen</button>'+
       (current?.selected_market
