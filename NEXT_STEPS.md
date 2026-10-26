@@ -108,3 +108,14 @@ Hinweis: Frühere offene Installationsaufgaben sind als historische Planungsstä
 - [ ] Vor HA-Rollout aktuelles Backup und Ist-Version verifizieren, anschließend ausschließlich nach separater ausdrücklicher HA-Freigabe direkt installieren und Neustart/Hard-Reload ausführen.
 - [ ] Live-Tests: dm-MCP-Produktantwort und tatsächlicher Onlinepreis per EAN; Open-Prices-Normalpreis mit belegtem Datum; eigenen Testbonpreis hinzufügen, anzeigen, korrigieren und rückstandsfrei löschen; alte Artikel/Favoriten/Einstellungen unverändert.
 - [ ] Bei Bedarf sicheren lokalen Import digitaler eBon-PDFs als **separat zu genehmigende** Folgestufe planen; keine personenbezogenen Rohdateien in GitHub oder öffentliche Dienste übertragen.
+
+## Nach HA-Rollout 0.6.0 / Flex 1.11.0 – 2026-10-26
+
+- [x] Freigegebenen Merge-Commit von PR #16 direkt nach HA übertragen und Altdateien separat sichern; Lovelace-Inline-Ressource ersetzen.
+- [x] HA-Konfigurationsprüfung, kontrollierten Neustart, Integration geladen, alle 12 Dienste und erhaltene Einkaufsdaten prüfen.
+- [x] Kaufland-Cache-Suche und Bonpreis-Historie-Lesedienst im laufenden System prüfen.
+- [ ] **Fehleranalyse dm-MCP:** generische Suchbegriffe ergeben nach Rollout 0 verwertbare Treffer. Aktuelles Tool-Schema und JSON-Antwortstruktur auswerten; nur nach **neuer Änderungsfreigabe** Code korrigieren (eigener Branch/PR) und separat erneut nach HA ausrollen.
+- [ ] Mit **tatsächlich belegter** EAN und Bonpreis einen manuellen Test durchführen: Preis speichern, historisch gekennzeichnet auslesen und Eintrag anhand der ID löschen; keine Fantasiepreise anlegen.
+- [ ] Open-Prices-Normalpreisquelle mit einer echten, passenden deutschen Händlerbeobachtung inklusive Rabattflag und Kaufdatum live validieren.
+- [ ] Browser-Hard-Reload und Sichtprüfung der Flex-Karte auf Desktop/Mobil; ggf. Screenshot-Werkzeug nach gesonderter Freigabe bereitstellen.
+- [ ] Keine weiteren Installationen oder Änderungen an HA ohne neue Freigabe; kein HACS.
