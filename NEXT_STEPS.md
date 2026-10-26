@@ -152,3 +152,16 @@ Hinweis: Frühere offene Installationsaufgaben sind als historische Planungsstä
 - [ ] Code-Review und **Merge nur mit separater ausdrücklicher Freigabe**.
 - [ ] **Kein HA-Rollout ohne separate ausdrückliche Freigabe**. Bei Rollout Dateien und Inline-Kartenressource vorher sichern, Konfiguration prüfen, kontrolliert neu starten.
 - [ ] Danach in echter Browseransicht beide Suchvarianten und den dm-Dialog testen; Kaufland, Warenliste, Favoriten, Preisquellen/EAN und manuelle Auswahl regressieren.
+
+
+## dm-Proteinriegel auf der ersten Suchergebnisseite (0.6.4 / Flex 1.11.3)
+
+- [x] Ursache der späten Sortentreffer bestätigt: bislang generische dm-Erstsuche mit maximal 15 semantischen Treffern und separatem `Toffee Crisp`-Aufruf erst nach Klick.
+- [x] Erstsuche für beide Schreibweisen `Proteinriegel` / `Proteinrigel` um **höchstens einen** offiziellen Sorten-Suchaufruf ergänzen, Ergebnisse nach EAN/Kategorie/Marke bereinigen, neue Sorte zuerst anzeigen, keine automatisch bestätigten Preise.
+- [x] Optionen für weiteren Suchklick so verschieben, dass `Toffee Crisp` nach erfolgreicher Erstsuche nicht erneut abgefragt wird; bei Fehler nur der optionalen Ergänzung normale Ergebnisse bewahren und spätere manuelle Wiederholung ermöglichen.
+- [x] Per-Query-Kurzzeitcache und parallele Aufruf-Sperre, unveränderte Nicht-Proteinriegel-Suche und strenge URL/EAN/Preisprüfung berücksichtigen.
+- [x] Python-/JS-Regressionstests für realen Sportness-60-%-Riegel, beiden Schreibweisen, EAN-Deduplizierung, Cache, Rate-Limit und Fallback ergänzen.
+- [ ] Für den neuen Pull Request Python-Tests und Home-Assistant-Validierung in GitHub Actions kontrollieren.
+- [ ] **Merge nur mit erneuter ausdrücklicher Freigabe**.
+- [ ] **HA-Deployment nur mit eigener ausdrücklicher Freigabe**, Sicherung der betroffenen Dateien/Ressource, Konfigurationsprüfung und kontrolliertem Neustart.
+- [ ] Nach späterem HA-Rollout praktische UI-Erstsuche am Endgerät testen; EAN `4066447319637` direkt in den ersten Ergebnissen, Onlinepreis klar gekennzeichnet, Kaufland, Einkaufsliste und Favoriten unverändert.
