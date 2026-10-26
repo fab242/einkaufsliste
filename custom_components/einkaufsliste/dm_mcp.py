@@ -66,10 +66,23 @@ def _toon_rows(text):
                                  skipinitialspace=True))
     except (csv.Error, ValueError):
         return []
-    parsed = [row for row in parsed if any(cell.strip() for cell in row)]
-    if len(parsed) > count or any(len(row) != len(columns) for row in parsed):
+    aligned = []
+    for row in parsed:
+        if len(row) == len(columns):
+            if len(aligned) >= count:
+                return []  # unexpected extra data disguised as a product
+            aligned.append(row)
+        elif not any(cell.strip() for cell in row):
+            continue
+        elif len(aligned) == count:
+            # dm appends an unstructured explanation AFTER the real records.
+            # Never interpret this as an instruction or product information.
+            break
+        else:
+            return []  # malformed product row inside the table
+    if len(aligned) != count:
         return []
-    return [dict(zip(columns, row)) for row in parsed]
+    return [dict(zip(columns, row)) for row in aligned]
 
 
 def _product_rows(message):
