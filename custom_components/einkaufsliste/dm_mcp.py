@@ -238,7 +238,7 @@ async def _query_dm_mcp(session, query):
     init = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
             "params": {"protocolVersion": "2025-06-18",
                        "capabilities": {},
-                       "clientInfo": {"name": "einkaufsliste-ha", "version": "0.2.0"}}}
+                       "clientInfo": {"name": "einkaufsliste-ha", "version": "0.6.1"}}}
     async with session.post(URL, json=init, headers=headers, timeout=10,
                             allow_redirects=False) as resp:
         resp.raise_for_status()
