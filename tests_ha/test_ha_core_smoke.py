@@ -1,0 +1,141 @@
+"""Smoke test against real Home Assistant core: setup, services, PDF intake, confirm, packages.
+
+Run from the repository root: python -m pytest tests_ha -o asyncio_mode=auto
+Requires pytest-homeassistant-custom-component and pypdf (see CI). Synthetic data only.
+"""
+import base64
+from unittest.mock import patch
+
+import pytest
+from homeassistant.exceptions import HomeAssistantError
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+import custom_components.einkaufsliste.coordinator as coord
+
+DOMAIN = "einkaufsliste"
+EAN = "4006381333931"
+
+
+@pytest.fixture(autouse=True)
+def _custom(enable_custom_integrations):
+    yield
+
+
+def make_pdf(lines):
+    esc = lambda s: s.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+    content = "BT /F1 10 Tf 14 TL 50 800 Td " + " ".join(f"({esc(l)}) Tj T*" for l in lines) + " ET"
+    objs = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+        f"<< /Length {len(content)} >>\nstream\n{content}\nendstream",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    ]
+    out = b"%PDF-1.4\n"
+    offsets = []
+    for i, obj in enumerate(objs, 1):
+        offsets.append(len(out))
+        out += f"{i} 0 obj\n{obj}\nendobj\n".encode("latin-1")
+    xref = len(out)
+    out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode()
+    for off in offsets:
+        out += f"{off:010d} 00000 n \n".encode()
+    out += f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    return out
+
+
+def bon(nr):
+    return make_pdf([
+        "Kaufland", "Preis EUR",
+        "Synthetisches Produkt A     1,29 A",
+        "Synthetisches Produkt B     0,99 A",
+        "Summe     2,28",
+        "Datum: 25.10.2026 Zeit: 10:00:00",
+        "Filiale: 5233 Kasse: 01",
+        f"Bon: {nr}",
+    ])
+
+
+def pending_state(hass):
+    found = [s for s in hass.states.async_all("sensor") if "pending_receipts" in s.attributes]
+    assert len(found) == 1, [s.entity_id for s in hass.states.async_all("sensor")]
+    return found[0]
+
+
+async def test_setup_import_confirm_clear(hass):
+    entry = MockConfigEntry(domain=DOMAIN, data={"todo_entity": "todo.wocheneinkauf", "markets": ["dm", "kaufland"]})
+    entry.add_to_hass(hass)
+    with patch.object(coord.EinkaufslisteCoordinator, "_async_update_data", return_value=[]):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    services = hass.services.async_services()[DOMAIN]
+    for name in ("import_receipt_pdf", "confirm_receipt_pending", "clear_receipt_pending",
+                 "list_kaufland_packages", "confirm_kaufland_package", "revoke_kaufland_package",
+                 "search_products", "record_receipt_price", "list_receipt_prices"):
+        assert name in services, name
+    print("services:", sorted(services))
+    state = pending_state(hass)
+    print("pending sensor:", state.entity_id, state.state)
+    assert state.attributes["entry_id"] == entry.entry_id
+    assert state.attributes["pending_receipts"] == []
+
+    # Upload exactly like the card: base64 via service with response.
+    res = await hass.services.async_call(DOMAIN, "import_receipt_pdf", {
+        "entry_id": entry.entry_id, "pdf_base64": base64.b64encode(bon("000042")).decode()},
+        blocking=True, return_response=True)
+    print("import response:", {k: res[k] for k in ("bon_date", "item_count")})
+    assert res["item_count"] == 2 and res["bon_date"] == "2026-10-25"
+    state = pending_state(hass)
+    rec = state.attributes["pending_receipts"][0]
+    assert len(rec["items"]) == 2 and rec["items"][0]["unit_eur"] == "1.29"
+    fp = rec["bon_fingerprint"]
+
+    packages = await hass.services.async_call(DOMAIN, "list_kaufland_packages", {"entry_id": entry.entry_id},
+                                              blocking=True, return_response=True)
+    assert isinstance(packages["variants"], list) and packages["confirmed"] == []
+    variant = packages["variants"][0]["variant_id"]
+    await hass.services.async_call(DOMAIN, "confirm_kaufland_package", {
+        "entry_id": entry.entry_id, "product_code": EAN, "variant_id": variant,
+        "pack_quantity": 500, "pack_unit": "g", "confirmed": True}, blocking=True)
+    packages = await hass.services.async_call(DOMAIN, "list_kaufland_packages", {"entry_id": entry.entry_id},
+                                              blocking=True, return_response=True)
+    assert [p["product_code"] for p in packages["confirmed"]] == [EAN]
+    with pytest.raises(Exception):
+        await hass.services.async_call(DOMAIN, "confirm_kaufland_package", {
+            "entry_id": entry.entry_id, "product_code": EAN, "variant_id": variant,
+            "pack_quantity": "500", "pack_unit": "g", "confirmed": True}, blocking=True)
+    await hass.services.async_call(DOMAIN, "revoke_kaufland_package", {
+        "entry_id": entry.entry_id, "product_code": EAN}, blocking=True)
+    print("package confirm/revoke ok")
+
+    out = await hass.services.async_call(DOMAIN, "confirm_receipt_pending", {
+        "entry_id": entry.entry_id, "fingerprint": fp,
+        "selections_json": f'[{{"index":0,"product_code":"{EAN}","price_eur":"1.29"}}]'},
+        blocking=True, return_response=True)
+    print("confirm response:", out)
+    assert out["imported"] == 1
+    assert pending_state(hass).attributes["pending_receipts"] == []
+    rows = await hass.services.async_call(DOMAIN, "list_receipt_prices", {
+        "entry_id": entry.entry_id, "product_code": EAN}, blocking=True, return_response=True)
+    assert rows["count"] == 1, rows
+
+    # Same bon again is rejected; a second bon can be discarded.
+    with pytest.raises(Exception) as err:
+        await hass.services.async_call(DOMAIN, "import_receipt_pdf", {
+            "entry_id": entry.entry_id, "pdf_base64": base64.b64encode(bon("000042")).decode()},
+            blocking=True, return_response=True)
+    print("duplicate:", err.value)
+    res2 = await hass.services.async_call(DOMAIN, "import_receipt_pdf", {
+        "entry_id": entry.entry_id, "pdf_base64": base64.b64encode(bon("000043")).decode()},
+        blocking=True, return_response=True)
+    await hass.services.async_call(DOMAIN, "clear_receipt_pending", {
+        "entry_id": entry.entry_id, "fingerprint": res2["fingerprint"]}, blocking=True)
+    assert pending_state(hass).attributes["pending_receipts"] == []
+
+    # Card-style call without return_response must still work for the optional-response service.
+    await hass.services.async_call(DOMAIN, "import_receipt_pdf", {
+        "entry_id": entry.entry_id, "pdf_base64": base64.b64encode(bon("000044")).decode()}, blocking=True)
+    assert len(pending_state(hass).attributes["pending_receipts"]) == 1
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()

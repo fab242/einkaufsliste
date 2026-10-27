@@ -173,3 +173,4 @@
 - Node-Vertragstests und Browserprüfung (iPhone/iPad/Android/Desktop-Emulation) bestanden; kein Test mit echtem Bon und kein Test in der echten HA-App.
 - Kein Merge, keine HA-Installation.
 - Nachtrag: `manifest.json` deklarierte `pypdf` nicht, obwohl der PDF-Leser es importiert; Home Assistant hätte das Paket nicht installiert. Backend 0.7.3 ergänzt `pypdf==6.21.2` (gleiche Version wie CI) samt Regressionstest.
+- Vor dem HA-Rollout lief die Integration erstmals in echtem Home-Assistant-Core (Testumgebung): `vol.IsInstance` existiert in voluptuous nicht, der Einrichtungsschritt wäre abgestürzt und die gesamte Integration nicht geladen worden. Korrigiert auf `int`; neuer CI-Job `ha-core-smoke` lädt die Integration künftig in echtem HA-Core.
