@@ -1,8 +1,6 @@
 # Kaufland Card XTRA: Offline-DE-Belegprüfung (Stand 27.10.2026)
 
-**PR #24 ist nach main gemergt.** Diese Sicherheitsnachbesserungen liegen
-nur auf `feature/kaufland-offline-safety-hardening-20261027` und benötigen
-eine gesonderte Merge-Freigabe. Kein Kaufland-Login, kein API-Abruf, kein
+**PR #24 und PR #25 sind nach `main` gemergt.** Offline-Parser, Sicherheitsnachbesserungen und lokales Ledger sind Quellcode auf `main`; keine Installation in Home Assistant bestätigt. Kein Kaufland-Login, kein API-Abruf, kein
 HA-Deployment und keine automatische Bonübertragung.
 
 Die zwei voneinander getrennten Module:
