@@ -5,11 +5,17 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import (
     CONF_FEED, CONF_PARSEBOT_KEY, CONF_KAUFLAND_STORE, DEFAULT_KAUFLAND_STORE,
     CONF_TODO,
+    SENSOR_RECEIPT_PENDING,
+    ATTR_RECEIPT_ITEMS, ATTR_RECEIPT_BON_DATE, ATTR_RECEIPT_BON_STORE,
+    ATTR_RECEIPT_FINGERPRINT, ATTR_RECEIPT_IMPORTED_AT,
 )
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities([EinkaufslistePricesSensor(entry.runtime_data)])
+    async_add_entities([
+        EinkaufslistePricesSensor(entry.runtime_data),
+        ReceiptPendingSensor(entry),
+    ])
 
 
 class EinkaufslistePricesSensor(CoordinatorEntity, SensorEntity):
@@ -60,3 +66,53 @@ class EinkaufslistePricesSensor(CoordinatorEntity, SensorEntity):
             "missing_count": sum(x["status"] in ("unknown", "no_price", "incomparable")
                                  for x in data),
         }
+
+
+class ReceiptPendingSensor(SensorEntity):
+    """Sensor showing unconfirmed receipt positions waiting for EAN confirmation."""
+
+    _attr_name = "Einkaufsliste Bon ausstehend"
+    _attr_icon = "mdi:receipt-clock-outline"
+    _attr_native_unit_of_measurement = "Positionen"
+
+    def __init__(self, entry):
+        self._entry = entry
+        self._attr_unique_id = f"{entry.entry_id}_{SENSOR_RECEIPT_PENDING}"
+        self._pending: dict = {}  # fingerprint → {items, bon_date, bon_store, imported_at}
+
+    @property
+    def native_value(self) -> int:
+        """Total number of unconfirmed line items across all pending receipts."""
+        return sum(len(v.get("items", [])) for v in self._pending.values())
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        receipts = []
+        for fp, data in self._pending.items():
+            receipts.append({
+                ATTR_RECEIPT_FINGERPRINT: fp,
+                ATTR_RECEIPT_BON_DATE: data.get("bon_date"),
+                ATTR_RECEIPT_BON_STORE: data.get("bon_store"),
+                ATTR_RECEIPT_IMPORTED_AT: data.get("imported_at"),
+                ATTR_RECEIPT_ITEMS: data.get("items", []),
+            })
+        return {
+            "pending_receipts": receipts,
+            "entry_id": self._entry.entry_id,
+        }
+
+    def set_pending(self, fingerprint: str, bon_date: str, bon_store: str,
+                    imported_at: str, items: list) -> None:
+        """Store parsed receipt items waiting for manual EAN confirmation."""
+        self._pending[fingerprint] = {
+            "bon_date": bon_date,
+            "bon_store": bon_store,
+            "imported_at": imported_at,
+            "items": items,
+        }
+        self.async_write_ha_state()
+
+    def clear_pending(self, fingerprint: str) -> None:
+        """Remove a confirmed or discarded receipt."""
+        self._pending.pop(fingerprint, None)
+        self.async_write_ha_state()
