@@ -174,3 +174,10 @@
 - Kein Merge, keine HA-Installation.
 - Nachtrag: `manifest.json` deklarierte `pypdf` nicht, obwohl der PDF-Leser es importiert; Home Assistant hätte das Paket nicht installiert. Backend 0.7.3 ergänzt `pypdf==6.21.2` (gleiche Version wie CI) samt Regressionstest.
 - Vor dem HA-Rollout lief die Integration erstmals in echtem Home-Assistant-Core (Testumgebung): `vol.IsInstance` existiert in voluptuous nicht, der Einrichtungsschritt wäre abgestürzt und die gesamte Integration nicht geladen worden. Korrigiert auf `int`; neuer CI-Job `ha-core-smoke` lädt die Integration künftig in echtem HA-Core.
+
+## 2026-10-27 – HA-Installation Backend 0.7.3 / Flex-Karte 1.13.0
+
+- Nach ausdrücklicher Freigabe installiert: 12 Integrationsdateien (byte-genaue Größen geprüft) und Inline-Dashboard-Ressource der Flex-Karte 1.13.0 (SHA-256 identisch mit `main`).
+- Sicherung: `custom_components/einkaufsliste/_rollback_20261027_v064_to_v073/` (Backend 0.6.4 + `RESTORE.md`; Karte 1.11.3 = Commit 52aeafe, unverändert unter `custom_components/einkaufsliste/www/`).
+- HA neu gestartet: 18 Dienste registriert, `sensor.einkaufsliste_bon_ausstehend` vorhanden, keine Fehler im Log. Synthetischer Test-PDF-Import erfolgreich (pypdf installiert) und anschließend verworfen; keine Preise gespeichert.
+- Offen: Praxistest in der HA-iPhone-App mit eigenem Bon (Frontend-Cache leeren).
