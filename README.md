@@ -1,8 +1,14 @@
 # Einkaufsliste – Produktpreise direkt in Home Assistant
 
-## Kaufland-Bonimport vereinheitlicht – Feature-Branch (27.10.2026)
+## iPhone-Bon-Upload in der Flex-Karte – Feature-Branch (27.10.2026)
 
-**Nur auf `feature/kaufland-unified-receipt-confirm-20261027`, nicht nach `main` gemergt und nicht in Home Assistant installiert.** Kandidatenversionen: Backend **0.7.2**, Einkauf-Flex-Karte **1.12.1**. Hauptbranch enthält derzeit Backend **0.6.4** und Karte **1.11.3**; die Abweichung zwischen tatsächlichem Manifest und einzelnen älteren PR-Titeln wurde berücksichtigt.
+**Nur auf `feature/iphone-bon-upload-20261027` (Pull Request), nicht nach `main` gemergt und nicht in Home Assistant installiert.** Kandidatenversion Einkauf-Flex-Karte **1.13.0**; Backend unverändert **0.7.2**. Im laufenden Home Assistant ist derzeit noch eine ältere Version ohne die PDF-Dienste installiert (Dienstliste am 27.10.2026 geprüft).
+
+Die Einkauf-Flex-Karte zeigt **ausschließlich auf dem iPhone** einen Upload-Knopf: PDF aus Dateien/iCloud Drive wählen, erkannte Positionen im Dialog prüfen, EAN je Artikel eintragen, dann „Geprüfte übernehmen“ (`confirm_receipt_pending`) oder „Bon verwerfen“ (`clear_receipt_pending`). Die Karte ist nur ein weiterer Client des einzigen PDF-Eingangs `import_receipt_pdf`; kein Token, keine URL und kein Kurzbefehl nötig. Keine automatische EAN-Zuordnung per Produktname. Anleitung: [docs/ios-bon-import.md](docs/ios-bon-import.md).
+
+## Kaufland-Bonimport vereinheitlicht (27.10.2026)
+
+**Per PR #30 nach `main` gemergt, nicht in Home Assistant installiert.** Versionen auf `main`: Backend **0.7.2**, Einkauf-Flex-Karte **1.12.1**.
 
 Der in PR #27 gemergte **iOS-Teilen-Import** bleibt der einzige PDF-Eingang (`import_receipt_pdf` → Pending-Sensor). Neu: `confirm_receipt_pending` übernimmt nur bewusst bestätigte EANs und tatsächlich gezahlte Einzelpackungspreise; Preiszeilen und SHA-256-Bon-Fingerprint werden in **einem einzigen privaten, atomaren HA-Store-Snapshot** gespeichert. Unbestätigte, unklare oder bereits importierte Positionen werden nicht übernommen. Kein zweiter PDF-Upload, keine automatische Freigabe.
 

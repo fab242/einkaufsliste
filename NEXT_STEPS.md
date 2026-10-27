@@ -199,3 +199,11 @@ Hinweis: Frühere offene Installationsaufgaben sind als historische Planungsstä
 - [ ] Sicheren Bedienkomfort für iOS-Pending-Bestätigung verbessern; derzeit HA-Aktionsdienst mit JSON-Bestätigung.
 - [ ] HA-Rollout und Tests mit eigenen Bons nur nach separater Zustimmung.
 - [ ] Berechtigten deutschen Card-XTRA-API-Abruf separat klären.
+
+## iPhone-Bon-Upload – 27.10.2026
+
+- [x] Upload-Knopf nur auf dem iPhone in der Flex-Karte, Prüfdialog mit EAN-Eingabe, Bestätigen/Verwerfen.
+- [x] Komfort für die Pending-Bestätigung (bisher nur JSON-Aktionsdienst) über die Karte gelöst.
+- [ ] PR-/CI-Review; Merge nach `main` nur mit eigener Freigabe.
+- [ ] Backend 0.7.2 + Flex 1.13.0 in HA installieren (separate Freigabe), Karten-Cache in der App leeren.
+- [ ] Praxistest in der HA-iPhone-App mit eigenem Text-PDF-Bon.

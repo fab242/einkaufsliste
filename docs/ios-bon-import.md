@@ -1,6 +1,25 @@
-# iOS Bon-Import – Kaufland PDF per Teilen-Menü an Home Assistant
+# iOS Bon-Import – Kaufland PDF an Home Assistant
 
-Dieser Workflow ermöglicht es, einen Kaufland-Kassenbon direkt aus einer iOS-App (Kaufland-App, Mail, Dateien, Safari) an Home Assistant weiterzuschicken – via Tailscale ohne öffentliche Erreichbarkeit.
+## Empfohlen: Upload-Knopf in der Einkauf-Flex-Karte (nur iPhone, ab Karte 1.13.0)
+
+Kein Kurzbefehl, kein Token, keine URL. Die Karte nutzt die normale Anmeldung der Home-Assistant-App und denselben einzigen PDF-Eingang `einkaufsliste.import_receipt_pdf`.
+
+1. Kaufland-Bon-PDF einmal ablegen: in Kaufland-App/Mail **Teilen → In Dateien sichern** (z. B. iCloud Drive).
+2. In der Home-Assistant-App auf dem iPhone in der Einkauf-Flex-Karte oben auf das **Upload-Symbol** tippen.
+3. **PDF auswählen** → Datei aus Dateien/iCloud Drive wählen. Die erkannten Positionen erscheinen im Dialog.
+4. Je Artikel die **EAN am Produkt prüfen** und eintragen (Vorschläge kommen nur aus bereits ausdrücklich gewählten oder bestätigten EANs). Leere Zeilen werden übersprungen; Pfand, Rückgaben und Gewichtsware sind nicht übernehmbar.
+5. Bei Bonrabatten den tatsächlich bezahlten Einzelpreis selbst eintragen; ohne Rabatt ist der Bonpreis fest.
+6. **Geprüfte übernehmen** ruft `confirm_receipt_pending` auf und schließt den Bon ab. **Bon verwerfen** entfernt nur die Vorschau.
+
+Der Knopf erscheint ausschließlich bei iPhone-Geräten (User-Agent `iPhone`/`iPod`), nicht auf iPad, Android oder Desktop. Ein Zähler am Knopf zeigt noch nicht geprüfte Bons. Grenzen: Text-PDF, max. 500 KB; Scans/Fotos werden abgelehnt. Die ausstehende Vorschau lebt nur im Arbeitsspeicher und verschwindet bei einem HA-Neustart.
+
+---
+
+## Alternative: eigener Kurzbefehl über die REST-API
+
+**Hinweis:** iOS importiert seit iOS 15 nur von Apple signierte Kurzbefehle (iCloud-Link oder Signatur am Mac). Eine generierte `.shortcut`-Datei lässt sich nicht importieren; der Kurzbefehl muss von Hand angelegt werden. Für die meisten ist der Karten-Upload oben einfacher.
+
+Dieser Workflow schickt einen Kaufland-Kassenbon aus einer iOS-App (Kaufland-App, Mail, Dateien, Safari) per Teilen-Menü an Home Assistant – via Tailscale ohne öffentliche Erreichbarkeit.
 
 ---
 
