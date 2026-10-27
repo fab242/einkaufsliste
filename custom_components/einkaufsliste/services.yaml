@@ -272,3 +272,67 @@ list_receipt_prices:
       selector:
         select:
           options: [kaufland, dm, aldi, nahkauf]
+
+list_kaufland_packages:
+  name: Bestätigte Kaufland-Packungen anzeigen
+  description: Zeigt ausschließlich im eigenen HA gespeicherte bestätigte EAN-/Packungszuordnungen und die vorhandenen Produktvarianten. Kein externer Aufruf.
+  fields:
+    entry_id:
+      name: Konfigurationseintrag
+      required: true
+      selector:
+        text: {}
+
+confirm_kaufland_package:
+  name: Kaufland-EAN und Packung einmalig bestätigen
+  description: Speichert die ausdrücklich am Produkt geprüfte EAN, Packungsmenge und Variante privat und atomar. Kein Bonimport, keine Preisänderung.
+  fields:
+    entry_id:
+      name: Konfigurationseintrag
+      required: true
+      selector:
+        text: {}
+    product_code:
+      name: Am Produkt geprüfte EAN-8 oder EAN-13
+      required: true
+      selector:
+        text: {}
+    variant_id:
+      name: Exakte Produktvariante
+      required: true
+      selector:
+        text: {}
+    pack_quantity:
+      name: Packungsmenge als ganze Zahl
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 1000000
+          mode: box
+    pack_unit:
+      name: Einheit
+      required: true
+      selector:
+        select:
+          options: [g, ml, Stück]
+    confirmed:
+      name: EAN, Produktvariante und Packung ausdrücklich selbst geprüft
+      required: true
+      selector:
+        boolean: {}
+
+revoke_kaufland_package:
+  name: Kaufland-Packungsbestätigung widerrufen
+  description: Entfernt nur die Bestätigung dieser EAN. Alte Bonpreise und Dublettenkennungen bleiben erhalten.
+  fields:
+    entry_id:
+      name: Konfigurationseintrag
+      required: true
+      selector:
+        text: {}
+    product_code:
+      name: Bestätigte EAN widerrufen
+      required: true
+      selector:
+        text: {}
