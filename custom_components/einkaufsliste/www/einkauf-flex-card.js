@@ -1,5 +1,5 @@
 /* Einkauf Flex Card – eine Einkaufsliste mit Favoriten in Kategorien, Neumorph-Stil (Home Flex) */
-const EFC_VERSION = "1.11.3";
+const EFC_VERSION = "1.11.4";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const norm = (s) => String(s || "").trim().toLowerCase();
 
@@ -233,8 +233,8 @@ input::placeholder{color:var(--sub)}
 .err{color:var(--warn);font-size:12px;margin-top:10px}.err:empty{display:none}
 `;
 
-const EFC_PRICE_CSS = "\n.prbtn{display:inline-flex;align-items:center;gap:4px;border:0;background:var(--bg);color:var(--sub);border-radius:10px;padding:6px;cursor:pointer}\n.prbtn ha-icon{--mdc-icon-size:19px}.prbtn span{font-size:12px;font-weight:700}\n.prshade{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:15px}\n.prshade[hidden]{display:none}.prdialog{width:min(540px,100%);max-height:90vh;overflow:auto;background:var(--bg);color:var(--text);padding:20px;border-radius:20px}\n.prdialog h3{margin:0 0 14px}.prfields{display:flex;gap:8px;margin-bottom:10px}\n.prfields select,.prfields input{flex:1;min-width:0;padding:10px;border-radius:10px;color:var(--text);background:var(--bg);border:1px solid var(--sub)}\n.prfields button,.prfoot button{border:1px solid var(--sub);border-radius:10px;padding:10px;color:var(--text);background:var(--bg);cursor:pointer}\n.prline{display:flex;gap:10px;justify-content:space-between;width:100%;text-align:left;padding:12px;margin-bottom:6px;background:var(--bg);border:1px solid var(--sub);border-radius:12px;color:var(--text);cursor:pointer}\n.prline b{font-size:14px}.prline small{display:block;color:var(--sub);font-size:12px}\n.prline strong{white-space:nowrap}.prhelp{font-size:12px;color:var(--sub);line-height:1.5}.prfoot{display:flex;gap:8px;justify-content:flex-end;margin:12px 0}\n" + ".prtabs{display:flex;gap:7px;margin:10px 0}.prtab{flex:1;padding:10px;border:1px solid var(--sub);border-radius:10px;background:var(--bg);color:var(--text);cursor:pointer}.prtab.active{font-weight:700;outline:2px solid var(--ac)}.prline strong{font-size:13px;text-align:right;max-width:135px;white-space:normal}";
-
+const EFC_PRICE_CSS = "\n.prbtn{display:inline-flex;align-items:center;gap:4px;border:0;background:var(--bg);color:var(--sub);border-radius:10px;padding:6px;cursor:pointer}\n.prbtn ha-icon{--mdc-icon-size:19px}.prbtn span{font-size:12px;font-weight:700}\n.prshade{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:15px}\n.prshade[hidden]{display:none}.prdialog{width:min(540px,100%);max-height:90vh;overflow:auto;background:var(--bg);color:var(--text);padding:20px;border-radius:20px}\n.prdialog h3{margin:0 0 14px}.prfields{display:flex;gap:8px;margin-bottom:10px}\n.prfields select,.prfields input{flex:1;min-width:0;padding:10px;border-radius:10px;color:var(--text);background:var(--bg);border:1px solid var(--sub)}\n.prfields button,.prfoot button{border:1px solid var(--sub);border-radius:10px;padding:10px;color:var(--text);background:var(--bg);cursor:pointer}\n.prline{display:flex;gap:10px;justify-content:space-between;width:100%;text-align:left;padding:12px;margin-bottom:6px;background:var(--bg);border:1px solid var(--sub);border-radius:12px;color:var(--text);cursor:pointer}\n.prline b{font-size:14px}.prline small{display:block;color:var(--sub);font-size:12px}\n.prline strong{white-space:nowrap}.prhelp{font-size:12px;color:var(--sub);line-height:1.5}.prfoot{display:flex;gap:8px;justify-content:flex-end;margin:12px 0}\n" + ".prtabs{display:flex;gap:7px;margin:10px 0}.prtab{flex:1;padding:10px;border:1px solid var(--sub);border-radius:10px;background:var(--bg);color:var(--text);cursor:pointer}.prtab.active{font-weight:700;outline:2px solid var(--ac)}.prline strong{font-size:13px;text-align:right;max-width:135px;white-space:normal}"+".prpackage{border-top:1px solid var(--sub);margin-top:14px;padding-top:12px}.prpackage h4{margin:0 0 8px}.prpackage label{display:block;margin:8px 0}.prpackage .prfields{margin-top:8px}.prpackage .prfields input,.prpackage .prfields select{width:100%}.prpackrow{border-top:1px solid var(--sub);padding:7px 0}.prpackrow button{float:right;background:var(--bg);border:1px solid var(--sub);border-radius:8px;color:var(--text);padding:6px;cursor:pointer}.prpackerror{color:var(--warn)}";
+ 
 class EinkaufFlexCard extends HTMLElement {
   setConfig(config) {
     this._c = Object.assign({
@@ -260,6 +260,12 @@ class EinkaufFlexCard extends HTMLElement {
     this._priceQuery = "";
     this._priceError = "";
     this._priceLoading = false;
+    this._pricePackageOpen = false;
+    this._pricePackageData = null;
+    this._pricePackageError = "";
+    this._pricePackageNotice = "";
+    this._pricePackageLoading = false;
+    this._pricePackageBusy = false;
     this._priceSensorId = null;
     this._priceFingerprint = null;
     this._favs = this._favs || [];
@@ -433,6 +439,12 @@ class EinkaufFlexCard extends HTMLElement {
     this._priceResults = [];
     this._priceError = "";
     this._priceLoading = false;
+    this._pricePackageOpen = false;
+    this._pricePackageData = null;
+    this._pricePackageError = "";
+    this._pricePackageNotice = "";
+    this._pricePackageLoading = false;
+    this._pricePackageBusy = false;
     this.shadowRoot.getElementById("prshade").hidden = false;
     this._drawPriceDialog();
     await this._lookupPrice();
@@ -458,6 +470,130 @@ class EinkaufFlexCard extends HTMLElement {
     this._priceResults = [];
     this._priceError = "";
     this._lookupPrice();
+  }
+  _drawKauflandPackages(current) {
+    if (this._priceMarket !== "kaufland") return "";
+    if (!this._pricePackageOpen) {
+      return '<section class="prpackage"><button type="button" class="prtab" data-act="prpackopen">'+
+        'Kaufland: EAN und Packung bestätigen / verwalten</button>'+
+        '<p class="prhelp">Nur ausdrücklich am Produkt geprüfte EAN-/Packungsvarianten werden für zukünftige Bonimporte vorgemerkt. Kein automatischer Bonabruf.</p></section>';
+    }
+    const data = this._pricePackageData;
+    const variants = (data?.variants || []).map(p =>
+      '<option value="'+esc(p.variant_id)+'">'+esc(p.name)+'</option>').join("");
+    const confirmed = (data?.confirmed || []).map(p => {
+      const name = data.variants.find(v => v.variant_id === p.variant_id)?.name ||
+        p.variant_id;
+      return '<div class="prpackrow"><button type="button" data-act="prpackrevoke" data-code="'+
+        esc(p.product_code)+'">Widerrufen</button><b>'+esc(name)+'</b><br>'+
+        esc(p.product_code)+' · '+esc(p.pack_quantity)+' '+esc(p.pack_unit)+'</div>';
+    }).join("");
+    const input = data && !this._pricePackageBusy
+      ? '<p class="prhelp">Packungsgröße vom Produkt ablesen, nicht aus Produktnamen ableiten.</p>'+
+        '<div class="prfields"><input id="prpackean" aria-label="EAN am Produkt" inputmode="numeric" maxlength="13" '+
+        'placeholder="EAN-8 oder EAN-13" value="'+esc(current?.selected_product_code || '')+'"></div>'+
+        '<div class="prfields"><select id="prpackvariant" aria-label="Bestätigte Produktvariante">'+
+        '<option value="">Variante auswählen</option>'+variants+'</select></div>'+
+        '<div class="prfields"><input id="prpackquantity" aria-label="Packungsmenge als ganze Zahl" '+
+        'inputmode="numeric" placeholder="Packungsmenge, z. B. 500">'+
+        '<select id="prpackunit" aria-label="Packungseinheit">'+
+        '<option value="g">g</option><option value="ml">ml</option>'+
+        '<option value="Stück">Stück</option></select></div>'+
+        '<label class="prhelp"><input id="prpackconfirmed" type="checkbox"> '+
+        'Ich habe EAN, Produktvariante und Packungsgröße am Produkt selbst geprüft.</label>'+
+        '<button type="button" class="prtab" data-act="prpacksave">Packung ausdrücklich bestätigen</button>'
+      : "";
+    return '<section class="prpackage"><h4>Kaufland: bestätigte Packungen</h4>'+
+      (this._pricePackageLoading ? '<p class="prhelp">Gespeicherte Packungen werden geladen…</p>' : '')+
+      (this._pricePackageError ? '<p class="prhelp prpackerror" role="alert">'+esc(this._pricePackageError)+'</p>' : '')+
+      (this._pricePackageNotice ? '<p class="prhelp" role="status">'+esc(this._pricePackageNotice)+'</p>' : '')+
+      input+(confirmed ? '<p class="prhelp"><b>Bereits bestätigte Packungen</b></p>'+confirmed : '')+
+      '</section>';
+  }
+  async _loadKauflandPackages() {
+    if (!this._priceName || !this._priceEntry) return;
+    const name = this._priceName;
+    this._pricePackageOpen = true;
+    this._pricePackageLoading = true;
+    this._pricePackageError = "";
+    this._drawPriceDialog();
+    try {
+      const response = await this._hass.callWS({
+        type:"call_service",domain:"einkaufsliste",service:"list_kaufland_packages",
+        service_data:{entry_id:this._priceEntry},return_response:true
+      });
+      if (name !== this._priceName) return;
+      const data = response?.response || response;
+      if (!Array.isArray(data?.variants) || !Array.isArray(data?.confirmed)) {
+        throw Error("Ungültige Packungsdaten");
+      }
+      this._pricePackageData = data;
+    } catch (err) {
+      if (name === this._priceName)
+        this._pricePackageError = "Bestätigte Packungen konnten nicht geladen werden.";
+    } finally {
+      if (name === this._priceName) {
+        this._pricePackageLoading = false;
+        this._drawPriceDialog();
+      }
+    }
+  }
+  async _saveKauflandPackage() {
+    if (!this._priceName || !this._priceEntry || !this._pricePackageData ||
+        this._pricePackageBusy) return;
+    const root = this.shadowRoot;
+    const code = (root.getElementById("prpackean")?.value || "").trim();
+    const variant_id = root.getElementById("prpackvariant")?.value || "";
+    const quantityRaw = (root.getElementById("prpackquantity")?.value || "").trim();
+    const pack_unit = root.getElementById("prpackunit")?.value || "";
+    const confirmed = root.getElementById("prpackconfirmed")?.checked === true;
+    const pack_quantity = Number(quantityRaw);
+    // Client check is convenience only; the HA service revalidates everything.
+    const digits = code.split("").map(Number);
+    const checksum = digits.length === 8 || digits.length === 13 ?
+      (10 - digits.slice(0,-1).reduce((sum,d,i) =>
+        sum + d * (((digits.length - 2 - i) % 2 === 0) ? 3 : 1),0) % 10) % 10 : -1;
+    if (!/^(?:\d{8}|\d{13})$/.test(code) || checksum !== digits[digits.length-1] ||
+        !this._pricePackageData.variants.some(x => x.variant_id === variant_id) ||
+        !/^[1-9]\d{0,6}$/.test(quantityRaw) || pack_quantity > 1000000 ||
+        !["g","ml","Stück"].includes(pack_unit) || !confirmed) {
+      this._pricePackageError = "EAN, Variante, ganze Packungsmenge und ausdrückliche Bestätigung prüfen.";
+      this._drawPriceDialog();
+      return;
+    }
+    this._pricePackageBusy = true;
+    this._pricePackageError = "";
+    try {
+      await this._hass.callService("einkaufsliste","confirm_kaufland_package",{
+        entry_id:this._priceEntry,product_code:code,variant_id,pack_quantity,
+        pack_unit,confirmed:true
+      });
+      this._pricePackageNotice = "EAN und Packungsgröße lokal bestätigt.";
+      await this._loadKauflandPackages();
+    } catch (err) {
+      this._pricePackageError = "Packung konnte nicht bestätigt werden. Bestehende Bestätigung ggf. zuerst widerrufen.";
+    } finally {
+      this._pricePackageBusy = false;
+      this._drawPriceDialog();
+    }
+  }
+  async _revokeKauflandPackage(code) {
+    if (!this._priceName || !this._priceEntry || this._pricePackageBusy ||
+        !this._pricePackageData?.confirmed?.some(x => x.product_code === code)) return;
+    this._pricePackageBusy = true;
+    this._pricePackageError = "";
+    try {
+      await this._hass.callService("einkaufsliste","revoke_kaufland_package",{
+        entry_id:this._priceEntry,product_code:code
+      });
+      this._pricePackageNotice = "Bestätigung widerrufen. Historische Preise bleiben bestehen.";
+      await this._loadKauflandPackages();
+    } catch (err) {
+      this._pricePackageError = "Packungsbestätigung konnte nicht widerrufen werden.";
+    } finally {
+      this._pricePackageBusy = false;
+      this._drawPriceDialog();
+    }
   }
   _drawPriceDialog() {
     if (!this._priceName) return;
@@ -554,6 +690,7 @@ class EinkaufFlexCard extends HTMLElement {
        this._priceTab === "catalog" && this._priceHasMore
        ? '<div class="prfoot"><button type="button" data-act="prmore">Weitere Produkte laden</button></div>' : '')+
       receiptForm+
+      this._drawKauflandPackages(current)+
       '<div class="prfoot"><button type="button" data-act="priceclose">Schließen</button>'+
       (current?.selected_market
         ? '<button type="button" data-act="priceclear">Auswahl zurücksetzen</button>'
@@ -1059,6 +1196,9 @@ class EinkaufFlexCard extends HTMLElement {
       case "pricechoose": return this._savePrice(d.code, d.kind);
       case "priceclear": return this._clearPrice();
       case "prreceipt": return this._recordReceiptPrice();
+      case "prpackopen": return this._loadKauflandPackages();
+      case "prpacksave": return this._saveKauflandPackage();
+      case "prpackrevoke": return this._revokeKauflandPackage(d.code);
       case "priceempty": return this._savePrice("");
       case "cat":
         this._openCat = this._openCat === d.cat ? null : d.cat; return this._renderDyn();
