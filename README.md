@@ -1,5 +1,18 @@
 # Einkaufsliste – Produktpreise direkt in Home Assistant
 
+## Kaufland-Bonimport vereinheitlicht – Feature-Branch (27.10.2026)
+
+**Nur auf `feature/kaufland-unified-receipt-confirm-20261027`, nicht nach `main` gemergt und nicht in Home Assistant installiert.** Kandidatenversionen: Backend **0.7.2**, Einkauf-Flex-Karte **1.12.1**. Hauptbranch enthält derzeit Backend **0.6.4** und Karte **1.11.3**; die Abweichung zwischen tatsächlichem Manifest und einzelnen älteren PR-Titeln wurde berücksichtigt.
+
+Der in PR #27 gemergte **iOS-Teilen-Import** bleibt der einzige PDF-Eingang (`import_receipt_pdf` → Pending-Sensor). Neu: `confirm_receipt_pending` übernimmt nur bewusst bestätigte EANs und tatsächlich gezahlte Einzelpackungspreise; Preiszeilen und SHA-256-Bon-Fingerprint werden in **einem einzigen privaten, atomaren HA-Store-Snapshot** gespeichert. Unbestätigte, unklare oder bereits importierte Positionen werden nicht übernommen. Kein zweiter PDF-Upload, keine automatische Freigabe.
+
+Außerdem enthält der Branch die im noch offenen PR #29 entwickelten, einmaligen **EAN-/Packungsbestätigungen samt Widerruf** im bestehenden Einkaufsdialog. Vorhandene Favoriten, Produktwahlen, manuelle Preise, alte PDF- und Sensorfunktionen bleiben erhalten. Das automatische Kaufland-Card-XTRA-Abholen bleibt gesperrt; keine echte API oder HA-Verbindung wurde benutzt.
+
+Die [iOS-Anleitung](docs/ios-bon-import.md) verwendet keine echte HA-`entry_id` mehr und erklärt Tokensicherheit und die manuelle Bestätigung. Der alte PR #22 wird **nicht** vollständig übernommen; seine zusätzliche PDF-Uploadebene wäre redundant. Der frühere PR #29 bleibt unverändert und wird nicht automatisch gemergt. Beide bestehenden PRs benötigen gesonderte Review-/Statusentscheidungen.
+
+---
+
+
 ## Kaufland-DE: idempotenter Offline-Import in den HA-Speicher (Feature-Branch, 2026-10-27)
 
 **Nur in `feature/kaufland-ha-idempotent-offline-import-20261027` als PR, nicht nach `main` gemergt und nicht in HA installiert.** Der interne Importbaustein `kaufland_ha_import.py` speichert geprüfte historische Bonpreise und HMAC-Dublettenkennungen gemeinsam in **einem privaten, atomar schreibenden Home-Assistant-Store**. Bereits gespeicherte Favoriten, Produktauswahlen und manuelle Bonpreise werden nicht verändert. Parallele PreferenceStore-Schreiber werden gesperrt; Fehler vor erfolgreichem Speichern verändern den aktiven Zustand nicht.

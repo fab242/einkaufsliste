@@ -188,3 +188,14 @@ Hinweis: Frühere offene Installationsaufgaben sind als historische Planungsstä
 - [ ] Vor einem zukünftigen HA-Rollout aktuelle Installation sichern und separat freigeben.
 - [ ] Exakte Packungsbestätigung und Aufrufer-/Berechtigungsprüfung für einen späteren Importservice separat planen.
 - [ ] Offizielle deutsche Card-XTRA-API-/Authentifizierungsfreigabe abklären; keine privaten API-Aufrufe vor Bestätigung.
+
+## Kaufland-Bonimport zusammenführen – 27.10.2026
+
+- [x] Bereits gemergten iOS-PDF-Import als einzigen PDF-Eingang erhalten.
+- [x] Explizite EAN-/Preisbestätigung für ausstehende Bonpositionen mit privater atomarer Bon-/Fingerprintpersistenz ergänzen.
+- [x] Einmalige EAN-/Packungsbestätigung samt Widerruf aus PR #29 übernehmen, ohne PR #29 zu mergen.
+- [x] iOS-Config-ID redigieren, Backend/Flex-Kandidatenversionen auf 0.7.2/1.12.1 vereinheitlichen.
+- [ ] PR- und CI-Review; Merge nach main nur mit eigener Freigabe.
+- [ ] Sicheren Bedienkomfort für iOS-Pending-Bestätigung verbessern; derzeit HA-Aktionsdienst mit JSON-Bestätigung.
+- [ ] HA-Rollout und Tests mit eigenen Bons nur nach separater Zustimmung.
+- [ ] Berechtigten deutschen Card-XTRA-API-Abruf separat klären.

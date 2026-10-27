@@ -9,11 +9,15 @@ from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from .kaufland_pending_confirm import async_commit_pending
 from .const import DOMAIN, PLATFORMS, SENSOR_RECEIPT_PENDING
 from .coordinator import EinkaufslisteCoordinator
 from .product_catalog import DEFAULT_CATALOG, normalize
 from .shopping_planner import choose_markets
 from .open_prices import valid_ean
+from .kaufland_package_confirmation import (
+    async_confirm_package, async_revoke_package, list_confirmations,
+)
 from .dm_mcp import fetch_dm_product_page
 from .receipt_prices import (
     validate_receipt_line, parse_receipt_import, append_receipts,
@@ -34,8 +38,12 @@ SERVICE_RECEIPT_ADD = "record_receipt_price"
 SERVICE_RECEIPT_IMPORT = "import_receipt_prices"
 SERVICE_RECEIPT_REMOVE = "remove_receipt_price"
 SERVICE_RECEIPT_LIST = "list_receipt_prices"
+SERVICE_KAUFLAND_PACKAGES = "list_kaufland_packages"
+SERVICE_KAUFLAND_PACKAGE_CONFIRM = "confirm_kaufland_package"
+SERVICE_KAUFLAND_PACKAGE_REVOKE = "revoke_kaufland_package"
 SERVICE_RECEIPT_PDF = "import_receipt_pdf"
 SERVICE_RECEIPT_PDF_CLEAR = "clear_receipt_pending"
+SERVICE_RECEIPT_PDF_CONFIRM = "confirm_receipt_pending"
 
 
 class PreferenceStore:
@@ -93,6 +101,33 @@ async def _async_link_barcode(call: ServiceCall):
         coordinator.store.data.setdefault("barcode_links", {})[variant_id] = barcode
         await coordinator.store.async_save()
     await coordinator.async_request_refresh()
+
+
+async def _async_list_kaufland_packages(call: ServiceCall):
+    """Only authenticated HA service callers receive confirmed EAN/pack data."""
+    coordinator = _find_entry(call.hass, call.data["entry_id"])
+    async with coordinator.store.lock:
+        return list_confirmations(coordinator.store.data)
+
+
+async def _async_confirm_kaufland_package(call: ServiceCall):
+    coordinator = _find_entry(call.hass, call.data["entry_id"])
+    try:
+        await async_confirm_package(
+            coordinator.store, call.data["product_code"],
+            call.data["variant_id"], call.data["pack_quantity"],
+            call.data["pack_unit"], confirmed=call.data["confirmed"],
+        )
+    except ValueError as err:
+        raise vol.Invalid(str(err)) from err
+
+
+async def _async_revoke_kaufland_package(call: ServiceCall):
+    coordinator = _find_entry(call.hass, call.data["entry_id"])
+    try:
+        await async_revoke_package(coordinator.store, call.data["product_code"])
+    except ValueError as err:
+        raise vol.Invalid(str(err)) from err
 
 
 async def _async_link_kaufland_offer(call: ServiceCall):
@@ -312,12 +347,15 @@ async def _async_import_receipt_pdf(call: ServiceCall):
         raise vol.Invalid("Bon-Sensor nicht gefunden – Integration neu laden")
 
     imported_at = datetime.now(timezone.utc).isoformat()
+    if result["fingerprint"] in coordinator.store.data.get("kaufland_receipt_hashes", []):
+        raise vol.Invalid("Bon wurde bereits übernommen")
     sensor.set_pending(
         fingerprint=result["fingerprint"],
         bon_date=result["date"],
         bon_store=result.get("store_label", ""),
         imported_at=imported_at,
         items=result["items"],
+        manual_price_required=result["manual_price_required"],
     )
     return {
         "fingerprint": result["fingerprint"],
@@ -326,6 +364,25 @@ async def _async_import_receipt_pdf(call: ServiceCall):
         "item_count": len(result["items"]),
         "items": result["items"],
     }
+
+
+async def _async_confirm_receipt_pending(call: ServiceCall):
+    """Explicitly confirmed historical price rows from existing iOS pending PDF."""
+    coordinator = _find_entry(call.hass, call.data["entry_id"])
+    sensor = _receipt_pending_sensor(call.hass, call.data["entry_id"])
+    fingerprint = call.data["fingerprint"]
+    if sensor is None or fingerprint not in sensor._pending:
+        raise vol.Invalid("Kein passender, noch ausstehender Kassenbon")
+    pending = sensor._pending[fingerprint]
+    try:
+        count = await async_commit_pending(
+            coordinator.store, pending, fingerprint, call.data["selections_json"])
+    except ValueError as err:
+        raise vol.Invalid(str(err)) from err
+    sensor.clear_pending(fingerprint)
+    coordinator._selected_price_cache.clear()
+    await coordinator.async_request_refresh()
+    return {"imported": count, "market": "kaufland"}
 
 
 async def _async_clear_receipt_pending(call: ServiceCall):
@@ -370,6 +427,29 @@ async def async_setup_entry(hass, entry):
                 vol.Required("barcode"): str,
             }),
         )
+    # Package confirmations are explicit HA service actions. They neither
+    # fetch receipts nor trigger their import or any other background task.
+    if not hass.services.has_service(DOMAIN, SERVICE_KAUFLAND_PACKAGES):
+        hass.services.async_register(
+            DOMAIN, SERVICE_KAUFLAND_PACKAGES, _async_list_kaufland_packages,
+            schema=vol.Schema({vol.Required("entry_id"): str}),
+            supports_response=SupportsResponse.ONLY)
+        hass.services.async_register(
+            DOMAIN, SERVICE_KAUFLAND_PACKAGE_CONFIRM, _async_confirm_kaufland_package,
+            schema=vol.Schema({
+                vol.Required("entry_id"): str,
+                vol.Required("product_code"): str,
+                vol.Required("variant_id"): str,
+                vol.Required("pack_quantity"): vol.All(vol.IsInstance(int), vol.Range(min=1, max=1000000)),
+                vol.Required("pack_unit"): vol.In(("g", "ml", "Stück")),
+                vol.Required("confirmed"): bool,
+            }))
+        hass.services.async_register(
+            DOMAIN, SERVICE_KAUFLAND_PACKAGE_REVOKE, _async_revoke_kaufland_package,
+            schema=vol.Schema({
+                vol.Required("entry_id"): str,
+                vol.Required("product_code"): str,
+            }))
     if not hass.services.has_service(DOMAIN, SERVICE_KAUFLAND):
         hass.services.async_register(
             DOMAIN, SERVICE_KAUFLAND, _async_link_kaufland_offer,
@@ -448,6 +528,13 @@ async def async_setup_entry(hass, entry):
                 vol.Required("pdf_base64"): vol.All(str, vol.Length(min=10, max=700_000)),
             }), supports_response=SupportsResponse.OPTIONAL)
         hass.services.async_register(
+            DOMAIN, SERVICE_RECEIPT_PDF_CONFIRM, _async_confirm_receipt_pending,
+            schema=vol.Schema({
+                vol.Required("entry_id"): str,
+                vol.Required("fingerprint"): vol.Match(r"^[0-9a-f]{64}$"),
+                vol.Required("selections_json"): vol.All(str, vol.Length(min=2, max=15000)),
+            }), supports_response=SupportsResponse.ONLY)
+        hass.services.async_register(
             DOMAIN, SERVICE_RECEIPT_PDF_CLEAR, _async_clear_receipt_pending,
             schema=vol.Schema({
                 vol.Required("entry_id"): str,
@@ -479,6 +566,10 @@ async def async_unload_entry(hass, entry):
             hass.services.async_remove(DOMAIN, SERVICE_RECEIPT_IMPORT)
             hass.services.async_remove(DOMAIN, SERVICE_RECEIPT_REMOVE)
             hass.services.async_remove(DOMAIN, SERVICE_RECEIPT_LIST)
+            hass.services.async_remove(DOMAIN, SERVICE_KAUFLAND_PACKAGES)
+            hass.services.async_remove(DOMAIN, SERVICE_KAUFLAND_PACKAGE_CONFIRM)
+            hass.services.async_remove(DOMAIN, SERVICE_KAUFLAND_PACKAGE_REVOKE)
             hass.services.async_remove(DOMAIN, SERVICE_RECEIPT_PDF)
+            hass.services.async_remove(DOMAIN, SERVICE_RECEIPT_PDF_CONFIRM)
             hass.services.async_remove(DOMAIN, SERVICE_RECEIPT_PDF_CLEAR)
     return unloaded

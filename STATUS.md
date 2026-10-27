@@ -157,3 +157,11 @@
 - Keine Veränderung bestehender Favoriten, manueller Bonpreise, Benutzerlisten oder Produktzuordnungen; der HMAC-Schlüssel bleibt nur im späteren privaten HA-Store.
 - Kein registrierter Importservice, keine Account-Daten, keine Kaufland-API-Abfrage und keine Installation in HA. Feature-Branch nicht nach `main` gemergt.
 - Offline-Tests für Neustart, fehlerhafte Daten, doppelte und parallele Importe sowie Schreibfehler vorbereitet.
+
+## 2026-10-27 – Vereinheitlichung auf Feature-Branch
+
+- PR #27 auf main: iOS-PDF-Import mit Pending-Sensor; keine bestätigte HA-Installation.
+- Neuer Feature-Branch enthält atomare Freigabe von Pending-Bonpositionen sowie bestätigte EAN-/Packungsvarianten aus PR #29; kein zweiter PDF-Eingang.
+- Kandidatenversionen Backend 0.7.2/Flex 1.12.1; main-Dateien bisher 0.6.4/1.11.3.
+- Persönliche HA-entry_id aus iOS-Anleitung durch Platzhalter ersetzt; keine Secrets in Git.
+- Kein Merge, keine Live-Kaufland-Abfragen oder HA-Änderungen.

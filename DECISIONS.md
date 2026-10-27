@@ -93,3 +93,8 @@
 - Unbekannte PDF-Felder/Layouts, Summendifferenzen, fehlende EAN-Bestätigung, Pfand/Rückgaben und unklare Mengen als **Fehler oder nicht importierbare Position** behandeln, niemals Beträge auf plausible Produkte raten. Bei Rabatten muss der Kunde den tatsächlich bezahlten Einzelpreis bewusst verifizieren.
 - Persönliche Rohbons nicht speichern; Export nur aus minimalen Bonpreisfeldern. Lokaler Bon-Fingerabdruck zur Export-Dublettenvermeidung; serverseitige Import-Wiederholungen bleiben ein dokumentierter offener Punkt, keine unbewiesene Sicherheit behaupten.
 - Code nur auf Feature-Branch, PR; Merge und Home-Assistant-Installation jeweils gesondert freigeben.
+
+
+## 2026-10-27 – Einzelner PDF-Eingang und atomare manuelle Freigabe
+
+Der iOS-PDF-Import aus PR #27 bleibt der einzige PDF-Eingang. Die Übernahme in Preiszeilen muss ausdrücklich EAN und bezahlten Einzelpreis prüfen und Preisarchiv plus PDF-Fingerprint in einem privaten atomaren Store-Snapshot persistieren. Die Packungsbestätigung aus PR #29 bleibt eine davon unabhängige ausdrückliche Benutzeraktion. Keine automatisierte Kaufland-API und kein automatischer Import.
