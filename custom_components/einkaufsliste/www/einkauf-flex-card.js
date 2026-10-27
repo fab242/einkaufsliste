@@ -1,5 +1,5 @@
 /* Einkauf Flex Card – eine Einkaufsliste mit Favoriten in Kategorien, Neumorph-Stil (Home Flex) */
-const EFC_VERSION = "1.13.0";
+const EFC_VERSION = "1.14.0";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const norm = (s) => String(s || "").trim().toLowerCase();
 
@@ -17,6 +17,13 @@ const efcValidEan = (code) => {
   const d = String(code).split("").map(Number);
   const sum = d.slice(0, -1).reduce((s, x, i) => s + x * ((d.length - 2 - i) % 2 === 0 ? 3 : 1), 0);
   return (10 - (sum % 10)) % 10 === d[d.length - 1];
+};
+// Scanner-Ergebnis -> EAN; UPC-A (12 Ziffern) wird zur gleichwertigen EAN-13.
+const efcScanToEan = (raw) => {
+  const t = String(raw || "").trim();
+  if (efcValidEan(t)) return t;
+  if (/^\d{12}$/.test(t) && efcValidEan("0" + t)) return "0" + t;
+  return null;
 };
 const efcDeDate = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || "")); return m ? `${m[3]}.${m[2]}.${m[1]}` : String(iso || ""); };
 const efcEuro = (v) => String(v ?? "").replace(".", ",");
@@ -259,7 +266,8 @@ input::placeholder{color:var(--sub)}
 
 const EFC_PRICE_CSS = "\n.prbtn{display:inline-flex;align-items:center;gap:4px;border:0;background:var(--bg);color:var(--sub);border-radius:10px;padding:6px;cursor:pointer}\n.prbtn ha-icon{--mdc-icon-size:19px}.prbtn span{font-size:12px;font-weight:700}\n.prshade{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:15px}\n.prshade[hidden]{display:none}.prdialog{width:min(540px,100%);max-height:90vh;overflow:auto;background:var(--bg);color:var(--text);padding:20px;border-radius:20px}\n.prdialog h3{margin:0 0 14px}.prfields{display:flex;gap:8px;margin-bottom:10px}\n.prfields select,.prfields input{flex:1;min-width:0;padding:10px;border-radius:10px;color:var(--text);background:var(--bg);border:1px solid var(--sub)}\n.prfields button,.prfoot button{border:1px solid var(--sub);border-radius:10px;padding:10px;color:var(--text);background:var(--bg);cursor:pointer}\n.prline{display:flex;gap:10px;justify-content:space-between;width:100%;text-align:left;padding:12px;margin-bottom:6px;background:var(--bg);border:1px solid var(--sub);border-radius:12px;color:var(--text);cursor:pointer}\n.prline b{font-size:14px}.prline small{display:block;color:var(--sub);font-size:12px}\n.prline strong{white-space:nowrap}.prhelp{font-size:12px;color:var(--sub);line-height:1.5}.prfoot{display:flex;gap:8px;justify-content:flex-end;margin:12px 0}\n" + ".prtabs{display:flex;gap:7px;margin:10px 0}.prtab{flex:1;padding:10px;border:1px solid var(--sub);border-radius:10px;background:var(--bg);color:var(--text);cursor:pointer}.prtab.active{font-weight:700;outline:2px solid var(--ac)}.prline strong{font-size:13px;text-align:right;max-width:135px;white-space:normal}"+".prpackage{border-top:1px solid var(--sub);margin-top:14px;padding-top:12px}.prpackage h4{margin:0 0 8px}.prpackage label{display:block;margin:8px 0}.prpackage .prfields{margin-top:8px}.prpackage .prfields input,.prpackage .prfields select{width:100%}.prpackrow{border-top:1px solid var(--sub);padding:7px 0}.prpackrow button{float:right;background:var(--bg);border:1px solid var(--sub);border-radius:8px;color:var(--text);padding:6px;cursor:pointer}.prpackerror{color:var(--warn)}";
 const EFC_BON_CSS = ".bonbtn{position:relative}.bonbadge{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--warn);color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center;box-sizing:border-box}.bonbadge[hidden]{display:none}" +
-  ".bonitem{border-top:1px solid var(--sub);padding:8px 0}.bonitem small{display:block;color:var(--sub);font-size:12px;margin-top:2px}.bonitem .prfields{margin:6px 0 0}.bonitem input{font-size:16px}.bonitem input[data-bonprice]{flex:0 0 96px}.bonitem input[readonly]{opacity:.7}.bonmuted{opacity:.55}.bonpick{justify-content:flex-start}.bonpick .prtab{flex:none}";
+  ".bonitem{border-top:1px solid var(--sub);padding:8px 0}.bonitem small{display:block;color:var(--sub);font-size:12px;margin-top:2px}.bonitem .prfields{margin:6px 0 0}.bonitem input{font-size:16px}.bonitem input[data-bonprice]{flex:0 0 96px}.bonitem input[readonly]{opacity:.7}.bonmuted{opacity:.55}.bonpick{justify-content:flex-start}.bonpick .prtab{flex:none}" +
+  ".bonscan{flex:none;width:44px;border:1px solid var(--sub);border-radius:10px;background:var(--bg);color:var(--ac);display:grid;place-items:center;padding:0}.bonscan ha-icon{--mdc-icon-size:22px}";
 
 class EinkaufFlexCard extends HTMLElement {
   setConfig(config) {
@@ -302,6 +310,8 @@ class EinkaufFlexCard extends HTMLElement {
     this._bonStamp = null;
     this._bonReceipts = this._bonReceipts || [];
     this._bonSuggest = [];
+    this._bonScanned = new Map();
+    this._bonScanKey = null;
     this._favs = this._favs || [];
     this._syms = this._syms || [];
     this._symFor = null;
@@ -351,7 +361,7 @@ class EinkaufFlexCard extends HTMLElement {
   }
 
   connectedCallback() { if (this._hass && !this._subs) this._subscribe(); }
-  disconnectedCallback() { this._unsub(); }
+  disconnectedCallback() { this._unsub(); if (this._bonBusWrapper) this._releaseBonScan(); }
   getCardSize() { return 10; }
   getGridOptions() { return { columns: "full", rows: "auto" }; }
   static getStubConfig() { return { entity: "todo.wocheneinkauf", favorites: "todo.einkauf_favoriten", symbols: "todo.einkauf_symbole" }; }
@@ -507,6 +517,7 @@ class EinkaufFlexCard extends HTMLElement {
   }
   _closeBon() {
     this._bonOpen = false;
+    this._releaseBonScan();
     const shade = this.shadowRoot?.getElementById("bonshade");
     if (shade) shade.hidden = true;
   }
@@ -552,6 +563,7 @@ class EinkaufFlexCard extends HTMLElement {
     if (!body) return;
     const keep = this._bonInputs();
     const busy = this._bonBusy ? " disabled" : "";
+    const scanAvailable = this._bonScanAvailable();
     const parts = ['<h3>Kaufland-Bon importieren</h3>',
       '<p class="prhelp">Text-PDF des Kaufland-Bons aus Dateien oder iCloud Drive wählen (max. 500 KB). ' +
       'Preise werden erst übernommen, wenn du je Artikel die EAN am Produkt geprüft hast.</p>',
@@ -575,11 +587,17 @@ class EinkaufFlexCard extends HTMLElement {
             (it?.reason ? ' (' + esc(it.reason) + ')' : '') + '</small></div>');
           return;
         }
-        const ean = keep.has("e" + key) ? keep.get("e" + key) : (it?.product_code || "");
+        const scanned = this._bonScanned.get(key);
+        if (scanned) this._bonScanned.delete(key);
+        const ean = scanned || (keep.has("e" + key) ? keep.get("e" + key) : (it?.product_code || it?.suggested_code || ""));
+        const remembered = !it?.product_code && it?.suggested_code && ean === it.suggested_code;
         const price = keep.has("p" + key) ? keep.get("p" + key) : (manual ? "" : efcEuro(it?.unit_eur));
-        parts.push('<div class="bonitem"><b>' + esc(it?.name) + '</b><small>' + line + '</small><div class="prfields">' +
+        parts.push('<div class="bonitem"><b>' + esc(it?.name) + '</b><small>' + line +
+          (scanned ? ' · gescannt' : remembered ? ' · EAN gemerkt' : '') + '</small><div class="prfields">' +
           '<input data-bonean="' + esc(key) + '" aria-label="EAN für ' + esc(it?.name) + '" inputmode="numeric" maxlength="13" autocomplete="off" list="bonsuggest" ' +
-          'placeholder="EAN am Produkt (leer = überspringen)" value="' + esc(ean) + '">' +
+          'placeholder="' + (scanAvailable ? 'EAN scannen (leer = überspringen)' : 'EAN am Produkt (leer = überspringen)') + '" value="' + esc(ean) + '">' +
+          (scanAvailable ? '<button type="button" class="bonscan" data-act="bonscan" data-key="' + esc(key) +
+            '" aria-label="Strichcode für ' + esc(it?.name) + ' scannen"' + busy + '><ha-icon icon="mdi:barcode-scan"></ha-icon></button>' : '') +
           '<input data-bonprice="' + esc(key) + '" aria-label="Bezahlter Einzelpreis für ' + esc(it?.name) + '" inputmode="decimal" ' +
           (manual ? 'placeholder="max. ' + esc(efcEuro(it?.unit_eur)) + ' €"' : 'readonly') + ' value="' + esc(price) + '"></div></div>');
       });
@@ -692,6 +710,53 @@ class EinkaufFlexCard extends HTMLElement {
       this._bonBusy = false;
       this._drawBonDialog();
     }
+  }
+  // Barcode-Scanner der Home-Assistant-App (External Bus: bar_code/scan).
+  _bonScanAvailable() {
+    const ext = this._hass?.auth?.external;
+    return !!(ext && ext.config?.hasBarCodeScanner && typeof window !== "undefined" &&
+      typeof window.externalBus === "function");
+  }
+  _scanBon(key) {
+    const ext = this._hass?.auth?.external;
+    if (this._bonBusy || !key || !this._bonScanAvailable()) return;
+    this._bonScanKey = key;
+    // Antworten der App laufen über window.externalBus. Nur während dieses Scans
+    // mithören und jede Nachricht unverändert an Home Assistant weiterreichen.
+    if (window.externalBus !== this._bonBusWrapper) {
+      const orig = window.externalBus;
+      this._bonBusOrig = orig;
+      this._bonBusWrapper = (msg) => {
+        try { this._onBonScanMessage(msg); } catch (err) { /* nie den App-Kanal blockieren */ }
+        return orig(msg);
+      };
+      window.externalBus = this._bonBusWrapper;
+    }
+    ext.fireMessage({ type: "bar_code/scan", payload: {
+      title: "EAN scannen", description: "Strichcode des Artikels ins Bild halten" } });
+  }
+  _releaseBonScan() {
+    this._bonScanKey = null;
+    if (typeof window !== "undefined" && window.externalBus === this._bonBusWrapper && this._bonBusOrig)
+      window.externalBus = this._bonBusOrig;
+    this._bonBusWrapper = null;
+    this._bonBusOrig = null;
+  }
+  _onBonScanMessage(msg) {
+    if (!this._bonScanKey || msg?.type !== "command") return;
+    const ext = this._hass?.auth?.external;
+    if (msg.command === "bar_code/aborted") { this._releaseBonScan(); return; }
+    if (msg.command !== "bar_code/scan_result") return;
+    const ean = efcScanToEan(msg.payload?.rawValue);
+    if (!ean) {
+      ext?.fireMessage({ type: "bar_code/notify", payload: { message: "Kein EAN-Strichcode erkannt – bitte erneut scannen." } });
+      return;
+    }
+    const key = this._bonScanKey;
+    ext?.fireMessage({ type: "bar_code/close" });
+    this._releaseBonScan();
+    this._bonScanned.set(key, ean);
+    this._drawBonDialog();
   }
 
 
@@ -1474,6 +1539,7 @@ class EinkaufFlexCard extends HTMLElement {
       case "bonpick": return this._pickBon();
       case "bonconfirm": return this._confirmBon(d.fp);
       case "bondiscard": return this._discardBon(d.fp);
+      case "bonscan": return this._scanBon(d.key);
       case "cat":
         this._openCat = this._openCat === d.cat ? null : d.cat; return this._renderDyn();
       case "qplus":

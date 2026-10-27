@@ -106,3 +106,8 @@ Der iOS-PDF-Import aus PR #27 bleibt der einzige PDF-Eingang. Die Übernahme in 
 - Die Karte ist nur ein weiterer Client des **einzigen PDF-Eingangs** `import_receipt_pdf`; Bestätigung über `confirm_receipt_pending`, Verwerfen über `clear_receipt_pending`. Kein Backend-Umbau.
 - EAN-Eingabe bleibt ausdrücklich je Artikel; Vorschläge nur aus bereits gewählten/bestätigten EANs, keine Namenszuordnung. Ohne Rabatt ist der Bon-Stückpreis fest, bei Rabatt muss der bezahlte Preis selbst eingetragen werden.
 - Netzwerkordner-Variante (Samba + Ordnerüberwachung) verworfen: mehr Einrichtung und Abhängigkeit vom HA-Installationstyp.
+
+## 2026-10-27 – EAN scannen und gemerkte Bon-Text-Zuordnung
+
+- EANs werden nicht mehr abgetippt: Die Flex-Karte nutzt den Barcode-Scanner der HA-App (External Bus `bar_code/scan`). Die Karte hört nur während eines eigenen Scans auf `window.externalBus` mit und reicht jede Nachricht unverändert an Home Assistant weiter; danach wird der Originalkanal wiederhergestellt. UPC-A wird zur gleichwertigen EAN-13.
+- Nach erfolgreicher Bestätigung wird „normalisierter Bon-Text → EAN“ (nur Groß-/Kleinschreibung und Leerzeichen, keine unscharfe Suche) im selben atomaren Store-Snapshot gespeichert, max. 500 Einträge, neueste Bestätigung gewinnt. Beim nächsten Import ist sie nur ein Vorschlag (`suggested_code`); ohne ausdrückliches „Geprüfte übernehmen“ wird kein Preis gespeichert.

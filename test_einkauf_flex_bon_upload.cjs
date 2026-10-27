@@ -16,12 +16,12 @@ const UA_MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.
 const UA_ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129 Mobile";
 const UA_WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129";
 
-function load(ua) {
+function load(ua, win) {
   const elements = new Map();
   const sandbox = {
     HTMLElement: class {},
     customElements: { get: n => elements.get(n), define: (n, c) => elements.set(n, c) },
-    window: { customCards: [] },
+    window: win || { customCards: [] },
     console, setTimeout, clearTimeout, btoa,
   };
   if (ua !== undefined) sandbox.navigator = { userAgent: ua };
@@ -241,6 +241,63 @@ async function run() {
     card._act("bonclose", {});
     assert.equal(fields.bonshade.hidden, true);
     assert.equal(card._bonOpen, false);
+  }
+
+
+  // 12. Remembered EAN is pre-filled and marked; product_code on the bon wins.
+  {
+    const { card, fields } = makeCard(Flex);
+    const rec = pendingReceipt(false);
+    rec.items[0].suggested_code = "4006381333931";
+    rec.items[2].suggested_code = "4066447319637";
+    rec.items[2].product_code = "4006381333931";
+    card._bonReceipts = [rec];
+    card._drawBonDialog();
+    const html = fields.bonbody.innerHTML;
+    assert.match(html, new RegExp(`data-bonean="${FP}:0"[^>]*value="4006381333931"`));
+    assert.match(html, /Synthetisches Produkt A<\/b><small>[^<]*EAN gemerkt/);
+    assert.match(html, new RegExp(`data-bonean="${FP}:2"[^>]*value="4006381333931"`));
+    assert.doesNotMatch(html, /Synthetisches Produkt B<\/b><small>[^<]*gemerkt/);
+    assert.doesNotMatch(html, /data-act="bonscan"/, "no scan button without app scanner");
+  }
+
+  // 13. Scan via the HA app external bus: only while scanning, messages pass through.
+  {
+    const forwarded = [];
+    const win = { customCards: [] };
+    win.externalBus = msg => { forwarded.push(msg); };
+    const original = win.externalBus;
+    const FlexApp = load(UA_IPHONE, win);
+    const { card, fields } = makeCard(FlexApp);
+    const sent = [];
+    card._hass = { auth: { external: { config: { hasBarCodeScanner: 1 }, fireMessage: m => sent.push(m) } } };
+    card._bonReceipts = [pendingReceipt(false)];
+    card._drawBonDialog();
+    assert.match(fields.bonbody.innerHTML, new RegExp(`data-act="bonscan" data-key="${FP}:0"`));
+    card._act("bonscan", { key: `${FP}:0` });
+    assert.equal(sent[0].type, "bar_code/scan");
+    assert.notEqual(win.externalBus, original, "listens only during the scan");
+    // Unrelated app command is forwarded untouched.
+    win.externalBus({ type: "command", id: 1, command: "navigate", payload: { path: "/x" } });
+    assert.equal(forwarded.length, 1);
+    // A QR code is rejected, scanner stays open.
+    win.externalBus({ type: "command", id: 2, command: "bar_code/scan_result", payload: { rawValue: "https://x", format: "qr_code" } });
+    assert.equal(sent[1].type, "bar_code/notify");
+    // UPC-A result becomes EAN-13, scanner closes, bus restored, field filled.
+    win.externalBus({ type: "command", id: 3, command: "bar_code/scan_result", payload: { rawValue: "036000291452", format: "upc_a" } });
+    assert.equal(sent[2].type, "bar_code/close");
+    assert.equal(win.externalBus, original, "original bus restored");
+    assert.equal(forwarded.length, 3, "every message still reaches Home Assistant");
+    assert.match(fields.bonbody.innerHTML, new RegExp(`data-bonean="${FP}:0"[^>]*value="0036000291452"`));
+    assert.match(fields.bonbody.innerHTML, /gescannt/);
+    // Abort restores the bus too.
+    card._act("bonscan", { key: `${FP}:2` });
+    win.externalBus({ type: "command", id: 4, command: "bar_code/aborted", payload: { reason: "canceled" } });
+    assert.equal(win.externalBus, original);
+    // Closing the dialog while scanning restores the bus.
+    card._act("bonscan", { key: `${FP}:2` });
+    card._act("bonclose", {});
+    assert.equal(win.externalBus, original);
   }
 
   console.log("einkauf-flex bon upload contract tests passed");
