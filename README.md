@@ -1,5 +1,16 @@
 # Einkaufsliste – Produktpreise direkt in Home Assistant
 
+## Kaufland-DE: Offline-Sicherheitsnachbesserung (PR in Prüfung, 2026-10-27)
+
+**Basismodul:** Offline-DE-Parser und HMAC-Dublettenkennung aus PR #24 sind bereits in `main` (Merge-Commit `52aeafedc386`). **Neu:** Der separate Feature-Branch `feature/kaufland-offline-safety-hardening-20261027` enthält erweiterte Bon-/Rabattabstimmung, eine strenge EAN-**und**-Packungszuordnung sowie ein lokales SQLite-Ledger mit atomarer Dubletten- und Preiszeilenspeicherung. Diese Erweiterungen sind **noch nicht nach `main` gemergt und nicht in Home Assistant installiert**.
+
+Ein Bon wird für automatische Preisberechtigung nur vorgemerkt, wenn die Cent-Summen stimmen, keine Rabatte/Rückgaben vorhanden sind und die ausdrücklich bestätigte EAN-Packungsvariante exakt passt. Ohne Gesamtbetrag oder bestätigte Packung bleibt nur die kontrollierte Vorschau. Das lokale SQLite-Ledger ist **kein** serverseitiger HA-Import und führt keine API-, Konto- oder HA-Aufrufe aus. Deutsche Card-XTRA-API-Kompatibilität/Nutzungserlaubnis bleiben ungeklärt.
+
+Sicherheitsvertrag, Einschränkungen und Tests: [Offline-DE-Dokumentation](docs/kaufland-de-offline-phase-b.md). Merge und HA-Eingriffe benötigen gesonderte Freigaben.
+
+---
+
+
 
 ## Kaufland: sicherer Offline-Bonimport / gesperrter API-Adapter – Feature-Branch
 

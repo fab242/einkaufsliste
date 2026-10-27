@@ -141,3 +141,11 @@
 - Keine vollständigen Bons, Einkaufslisten, Zahlungsdaten oder Zugangsdaten in GitHub. Private Ausgabe mit Modus 0600; SHA-256-basierter lokaler Export-Dublettenindex. Der separate HA-Importservice existiert bereits und muss **zusätzlich manuell** ausgeführt werden; eine neue Dashboard-Uploadfunktion oder serverseitige Dublettenerkennung für diese manuelle Übergabe wurde nicht implementiert.
 - Strikt deaktivierter, netzwerkfreier API-Antwortadapter mit synthetischer DE/EUR-Prüfung, keine Kaufland-Anmeldung, keine realen Transaktionsabfragen.
 - Unverändert auf main/HA: Backend 0.6.4, Flex-Karte 1.11.3. **Kein Merge, kein HA-Rollout.** CI- und Integrationstests im PR prüfen.
+
+## 2026-10-27 – Kaufland-DE Offline-Sicherheitsnachbesserung (Feature-Branch)
+
+- PR #24 (`52aeafedc386`) enthält den Offline-DE-Parser in `main`; keine dadurch bestätigte HA-Installation.
+- Neuer Branch `feature/kaufland-offline-safety-hardening-20261027`: centgenaue Bon-/Rabattabstimmung, fehlende oder unklare Summen nicht preisberechtigt, bestätigter EAN- und Packungsabgleich.
+- Separater lokaler SQLite-Transaktionsspeicher erlaubt idempotente und atomare Persistenz der *eigenen* HMAC-Bonkennungen und bestätigten Preiszeilen. Ein synchroner/atomarer Import in den produktiven HA-Speicher ist nicht enthalten.
+- Offline-Regressionstests für unbekannte Rabatte, Summendifferenzen, Varianten, SQLite-Neuöffnung und Rollback ergänzt; PR-/CI-Abnahme separat.
+- Keine deutschen Kaufland-API-Abfragen, keine Anmeldung, keine Änderungen in Home Assistant. Neuer Branch nicht gemergt.

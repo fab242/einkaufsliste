@@ -57,27 +57,109 @@ def duplicate_key(receipt_id: str, *, secret: bytes) -> str:
                     hashlib.sha256).hexdigest()
 
 
-def parse_synthetic(payload: object, *, secret: bytes,
-                    known_keys: frozenset[str] = frozenset()) -> tuple[list[dict], frozenset[str]]:
-    """Return safe preview and new HMAC keys; never commit imports.
+def _discount_total(value: object) -> int:
+    """Explicit synthetic reductions, separately stated in integer cents."""
+    if value is None:
+        return 0
+    if type(value) is not list or len(value) > MAX_ITEMS:
+        raise ValueError("Unsupported discount representation")
+    amount = 0
+    for row in value:
+        if type(row) is not dict or set(row) != {"amount"}:
+            raise ValueError("Unknown discount fields")
+        cents = _cents(row["amount"])
+        if cents == 0:
+            raise ValueError("Zero discount")
+        amount += cents
+    return amount
 
-    A caller must persist the returned keys atomically *with* its confirmed
-    import to prevent double imports. Unknown/discounted items need review.
+
+def _package(value: object) -> tuple[int, str] | None:
+    if value is None:
+        return None
+    if type(value) is not dict or set(value) != {"quantity", "unit"}:
+        raise ValueError("Unsupported package")
+    qty, unit = value["quantity"], value["unit"]
+    if type(qty) is not int or not 1 <= qty <= 1_000_000:
+        raise ValueError("Invalid package quantity")
+    if unit not in ("g", "ml", "Stück"):
+        raise ValueError("Invalid package unit")
+    return qty, unit
+
+
+def _trusted(verified_products: object) -> dict:
+    """Only explicitly confirmed exact variants may produce eligible prices."""
+    if type(verified_products) is not dict or len(verified_products) > MAX_ITEMS:
+        raise ValueError("Invalid trusted product map")
+    normalized = {}
+    for ean, product in verified_products.items():
+        if not _valid_ean(ean) or type(product) is not dict or set(product) != {
+                "variant_id", "pack_quantity", "pack_unit"}:
+            raise ValueError("Invalid trusted product")
+        variant = product["variant_id"]
+        if type(variant) is not str or not _ID.fullmatch(variant):
+            raise ValueError("Invalid trusted variant id")
+        pack = _package({"quantity": product["pack_quantity"], "unit": product["pack_unit"]})
+        normalized[ean] = (variant, pack)
+    return normalized
+
+
+def _position(row: object) -> tuple[dict, int, int, bool, tuple[int, str] | None]:
+    if type(row) is not dict or type(row.get("name")) is not str or not (1 <= len(row["name"]) <= 100):
+        raise ValueError("Invalid item name")
+    qty = row.get("quantity")
+    if type(qty) is not int or not 1 <= qty <= 100:
+        raise ValueError("Unverified quantity")
+    if row.get("quantityUnit") not in (None, "", "ST", "Stück"):
+        raise ValueError("Unverified unit")
+    unit_cents = _cents(row.get("unitPrice"))
+    total_cents = _cents(row.get("total"))
+    if unit_cents == 0 or total_cents == 0:
+        raise ValueError("Zero unit price or total")
+    discount = _discount_total(row.get("discounts"))
+    if unit_cents * qty - discount != total_cents:
+        raise ValueError("Quantity, position total or item discount mismatch")
+    ean = row.get("gtin")
+    good_ean = ean if _valid_ean(ean) else None
+    pack = _package(row.get("package"))
+    fields = {"name", "quantity", "quantityUnit", "unitPrice", "total",
+              "gtin", "package", "discounts"}
+    safe_fields = not (set(row) - fields)
+    out = {"name": row["name"], "quantity": qty, "ean": good_ean,
+           "unit_price_eur": str((Decimal(unit_cents) / 100).quantize(Decimal("0.01"))),
+           "total_eur": str((Decimal(total_cents) / 100).quantize(Decimal("0.01"))),
+           "unit_price_cents": unit_cents}
+    return out, total_cents, discount, safe_fields, pack
+
+
+def parse_synthetic(payload: object, *, secret: bytes,
+                    known_keys: frozenset[str] = frozenset(),
+                    verified_products: dict | None = None) -> tuple[list[dict], frozenset[str]]:
+    """Offline preview, never a live read or direct Home Assistant write.
+
+    Compatibility: legacy synthetic receipts without a sum still parse but
+    are *never* price eligible. Only exact trusted EAN+package variants with
+    a cent-exact reconciled receipt and no discounts/refunds are eligible.
     """
     if not isinstance(known_keys, frozenset) or not all(
             isinstance(k, str) and re.fullmatch(r"[0-9a-f]{64}", k) for k in known_keys):
         raise ValueError("Invalid known keys")
-    if not isinstance(payload, dict) or set(payload) != {"transactions"}:
+    catalog = _trusted({} if verified_products is None else verified_products)
+    if type(payload) is not dict or set(payload) != {"transactions"}:
         raise ValueError("Unexpected transaction envelope")
-    if len(json.dumps(payload, ensure_ascii=False, default=str).encode()) > MAX_BYTES:
+    try:
+        data_size = len(json.dumps(payload, ensure_ascii=False, allow_nan=False).encode())
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("Invalid JSON payload") from exc
+    if data_size > MAX_BYTES:
         raise ValueError("Payload exceeds offline size bound")
     receipts = payload["transactions"]
-    if not isinstance(receipts, list) or len(receipts) > MAX_RECEIPTS:
+    if type(receipts) is not list or len(receipts) > MAX_RECEIPTS:
         raise ValueError("Invalid receipt count")
     previews = []
     new_keys: set[str] = set()
     for receipt in receipts:
-        if not isinstance(receipt, dict):
+        if type(receipt) is not dict:
             raise ValueError("Invalid receipt")
         if receipt.get("country") != "DE" or receipt.get("currency") != "EUR":
             raise ValueError("Only DE/EUR receipts are accepted")
@@ -90,36 +172,65 @@ def parse_synthetic(payload: object, *, secret: bytes,
         purchase_date = _day(receipt.get("date"))
         positions = receipt.get("positions")
         refunds = receipt.get("refundPositions", [])
-        if not isinstance(positions, list) or len(positions) > MAX_ITEMS or not isinstance(refunds, list):
+        if type(positions) is not list or len(positions) > MAX_ITEMS or type(refunds) is not list:
             raise ValueError("Invalid positions")
         if len(refunds) > MAX_ITEMS:
             raise ValueError("Too many refunds")
+        unknown_receipt_fields = set(receipt) - {
+            "id", "country", "currency", "date", "positions",
+            "refundPositions", "sum", "saving", "discounts"}
+        receipt_discounts = _discount_total(receipt.get("discounts"))
+        saving = _cents(receipt["saving"]) if "saving" in receipt else None
         items = []
-        for p in positions:
-            if not isinstance(p, dict) or not isinstance(p.get("name"), str) or not (1 <= len(p["name"]) <= 100):
-                raise ValueError("Invalid item name")
-            qty = p.get("quantity")
-            if type(qty) is not int or not (1 <= qty <= 100):
-                raise ValueError("Unverified quantity")
-            unit = p.get("quantityUnit")
-            if unit not in (None, "", "ST", "Stück"):
-                raise ValueError("Unverified unit")
-            unit_cents = _cents(p.get("unitPrice"))
-            total_cents = _cents(p.get("total"))
-            if unit_cents == 0 or unit_cents * qty != total_cents:
-                raise ValueError("Inconsistent totals")
-            ean = p.get("gtin")
-            verified_ean = ean if _valid_ean(ean) else None
-            discounted = bool(receipt.get("saving") or receipt.get("discounts") or p.get("discounts"))
-            items.append({
-                "name": p["name"], "quantity": qty,
-                "ean": verified_ean,
-                "unit_price_eur": str(Decimal(unit_cents) / 100),
-                "total_eur": str(Decimal(total_cents) / 100),
-                "eligible_for_automatic_price": bool(verified_ean and not discounted and not refunds),
-                "requires_confirmation": not bool(verified_ean and not discounted and not refunds),
-            })
-        # Opaque HMAC key is returned, never the identifying receipt number.
-        previews.append({"duplicate_key": key, "purchase_date": purchase_date,
-                         "items": items, "has_refunds": bool(refunds)})
+        position_net = 0
+        item_discounts = 0
+        safe_positions = True
+        for row in positions:
+            item, net, discounted, safe, pack = _position(row)
+            position_net += net
+            item_discounts += discounted
+            safe_positions = safe_positions and safe
+            ean = item["ean"]
+            matched = catalog.get(ean)
+            match = matched is not None and matched[1] == pack and pack is not None
+            item["verified_variant_id"] = matched[0] if match else None
+            item["package_verified"] = bool(match)
+            items.append(item)
+        refund_net = 0
+        refund_complete = True
+        for row in refunds:
+            # Legacy refund markers can still be previewed, but never reconciled.
+            if type(row) is not dict or not {"name", "quantity", "unitPrice", "total"} <= set(row):
+                refund_complete = False
+                continue
+            _, net, _, safe, _ = _position(row)
+            refund_net += net
+            refund_complete = refund_complete and safe
+        discounts_total = receipt_discounts + item_discounts
+        savings_known = saving in (None, discounts_total)
+        # An aggregate saving without itemized evidence cannot be allocated.
+        if saving not in (None, 0) and discounts_total == 0:
+            savings_known = False
+        if "sum" in receipt:
+            receipt_total = _cents(receipt["sum"])
+            if refund_complete and savings_known and not unknown_receipt_fields and safe_positions:
+                if receipt_total != position_net - refund_net - receipt_discounts:
+                    raise ValueError("Receipt total does not reconcile to positions and discounts")
+        else:
+            receipt_total = None
+        reconciled = bool(receipt_total is not None and refund_complete and savings_known
+                          and not unknown_receipt_fields and safe_positions)
+        has_discounts = bool(discounts_total or (saving or 0))
+        safe_receipt = reconciled and not has_discounts and not refunds
+        for item in items:
+            eligible = bool(safe_receipt and item["package_verified"])
+            item["eligible_for_automatic_price"] = eligible
+            item["requires_confirmation"] = not eligible
+        previews.append({
+            "duplicate_key": key, "purchase_date": purchase_date,
+            "items": items, "has_refunds": bool(refunds),
+            "has_discounts": has_discounts, "reconciled": reconciled,
+            "receipt_total_eur": (str((Decimal(receipt_total) / 100).quantize(Decimal("0.01")))
+                                  if receipt_total is not None else None)
+        })
     return previews, frozenset(new_keys - known_keys)

@@ -14,3 +14,5 @@ jobs:
           python-version: "3.11"
       - run: python -m pip install pypdf==6.21.2
       - run: python -m unittest discover -v
+      # The tests/ directory has no __init__.py; default discovery skips it.
+      - run: python -m unittest discover -s tests -p 'test_kaufland_de_offline.py' -v

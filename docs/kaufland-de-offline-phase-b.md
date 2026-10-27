@@ -1,52 +1,90 @@
-# Kaufland Card XTRA: Offline-DE-Adapter (Phase B, 2026-10-27)
+# Kaufland Card XTRA: Offline-DE-Belegprüfung (Stand 27.10.2026)
 
-**Status: experimentell, ausschließlich Feature-Branch. Kein Merge nach main, kein HA-Deployment.**
+**PR #24 ist nach main gemergt.** Diese Sicherheitsnachbesserungen liegen
+nur auf `feature/kaufland-offline-safety-hardening-20261027` und benötigen
+eine gesonderte Merge-Freigabe. Kein Kaufland-Login, kein API-Abruf, kein
+HA-Deployment und keine automatische Bonübertragung.
 
-`custom_components/einkaufsliste/kaufland_de_offline.py` ist ein
-standardmäßig inaktives, rein funktionales Modul. Es führt keine Netzwerkaufrufe,
-Anmeldung, Dateizugriffe, geplanten Abrufe, HA-Services oder Datenpersistenz aus.
-Die bestehende gesperrte Abruffunktion in `kaufland_receipt_api.py` bleibt unverändert.
-Ein vollständiger automatischer Betrieb ist **nicht** Bestandteil dieser Phase.
+Die zwei voneinander getrennten Module:
+- `kaufland_de_offline.py`: rein funktionaler Parser, keinerlei Datei-,
+  Netzwerk- oder HA-Zugriffe.
+- `kaufland_de_ledger.py`: optionaler *lokaler* SQLite-Transaktionsspeicher
+  für HMAC-Dublettenkennungen und zuvor vollständig geprüfte Preisbeobachtungen;
+  keine Home-Assistant-Integration.
 
-## Eingabe und Ausgabe
+## Synthetisches Eingabeformat (nicht aus realer DE-API bestätigt)
 
-`parse_synthetic({"transactions": [...]}, secret=..., known_keys=frozenset())`
-akzeptiert maximal 20 synthetische DE/EUR-Belege (je 75 Positionen und maximal
-256 KiB Gesamtgröße) mit `id`, `date` (YYYY-MM-DD), `country`, `currency`,
-`positions` und optional `refundPositions`. Positionen haben `name`,
-`quantity`, `quantityUnit`, `unitPrice` und `total` in **Ganzzahl-Cent**,
-sowie optional `gtin`. Andere reale API-Schemata gelten ausdrücklich **nicht**
-als unterstützt. Keine EAN wird aus Produktnamen abgeleitet.
+`parse_synthetic({"transactions": [...]}, secret=..., verified_products=...)`
+akzeptiert begrenzt maximal 20 DE/EUR-Belege (75 Positionen je Bon, Gesamtgröße
+256 KiB), Datum `YYYY-MM-DD`, eine Bonkennung und nur ganzzahlige Euro-Cent.
+Jeder Artikel hat `name`, `quantity`, `quantityUnit`, `unitPrice`,
+`total`, `gtin` und optional
+`package={"quantity": 500, "unit": "g"}`. Für eine vollständige
+Bonabstimmung ist `sum` (Cent) Pflicht. Optional:
+`refundPositions` sowie `discounts=[{"amount": 20}]` (Bonrabatte),
+Positionsrabatte ebenfalls als `discounts=[{"amount": 20}]`,
+und `saving` als nachweislich gleich hoher Gesamtrabatt (Cent).
 
-Rückgabe: sichere Vorschauen mit Kauftag, Artikeln, EAN (nur bei gültiger Prüfziffer),
-Preisen, Prüfkennzeichen und eine Menge HMAC-SHA-256-Dublettenkennungen.
-Die Schlüssel werden mit einem privat aufzubewahrenden, mindestens 32 Byte langen
-zufälligen Secret aus der Beleg-ID abgeleitet. Secret, Rohbon, Beleg-ID, Benutzerdaten
-und Token dürfen nicht in GitHub, Diagnose-Logs oder CI-Artefakte gelangen.
+Der Parser prüft:
+1. **Centgenau** `total = quantity × unitPrice − Positionsrabatte`.
+2. **Bonabgleich** `sum = Summe(Positionsnetto) − Rückgaben − Bonrabatte`.
+   Die Summe muss exakt aufgehen. Unbekannte Rabatte und Rückgabeformate,
+   nicht erklärte `saving`-Werte sowie unbekannte Bon- oder Positionsfelder
+   führen zu `reconciled=False` oder zur Ablehnung. Keine Preisfreigabe.
+3. **Identität** durch gültige EAN-Prüfziffer, dieselbe Packungsmenge und
+   Einheit im Bon und in einer **zuvor ausdrücklich vertrauenswürdig
+   bestätigten** Produktzuordnung:
+   `verified_products={"4066447319637": {"variant_id": "test_500g",
+   "pack_quantity": 500, "pack_unit": "g"}}`.
+   Ein bekannter EAN allein genügt nicht. Synthetische EAN im Beispiel ist
+   kein Nachweis einer Kaufland-Produkteigenschaft.
+4. **Automatische Preisberechtigung** nur bei vollständig abgestimmtem
+   rabatt- und rückgabefreiem Bon mit exakt identifizierter Packungsvariante.
+   Selbst diese Berechtigung führt zu **keinem automatischen HA-Import**.
 
-Rabatte, Rückgaben, fehlende EAN und inkonsistente Mengen/Preise werden konservativ
-behandelt: inkonsistente Beträge werden abgelehnt, unklare Preise sind nicht
-automatisch übernahmefähig. Die vom Parser berechnete Berechtigung bedeutet
-**noch keine Freigabe zur Übernahme**: Die Packungs-/EAN-Zuordnung muss bereits
-aus einer vertrauenswürdigen, ausdrücklich bestätigten Produktidentität stammen.
-Eine zukünftige Integration muss Preisübernahme und Dublettenindex atomar
-persistieren, sonst entstehen bei Abstürzen Mehrfachimporte. Bestehende Daten
-werden durch dieses Modul nicht verändert.
+Alte synthetische Bon-Eingaben ohne `sum` werden zur Vorschau weiterhin
+akzeptiert, sind aber niemals für automatische Preisübernahme geeignet.
+Belege mit Rabatt oder Rückgabe werden nie automatisch preisberechtigt.
+Das Rohformat, Feldnamen und Rabattsemantik der deutschen Card-XTRA-API
+sind bisher **nicht belegt**. Jegliche Live-Implementierung benötigt
+separat genehmigten, belegten Datenvertrag.
 
-## Offline-Test
+## Durable Offline-Dublettenprüfung
+
+Die getrennte Funktion `initialize_ledger(connection)` erzeugt Tabellen in
+einer vom Aufrufer **privat angelegten und geschützt gespeicherten** SQLite-DB.
+`commit_verified_receipt(connection, receipt, secret=..., verified_products=...)`
+prüft den synthetischen Bon nochmals vollständig, beginnt eine
+`BEGIN IMMEDIATE`-Transaktion und schreibt den **HMAC-SHA-256-Bon-Schlüssel**
+mit allen historischen Preiszeilen gemeinsam. Wiederholungen liefern
+`False`; Fehler rollen sämtliche Zeilen und die Bonkennung zurück.
+Die DB speichert EAN, lokale Varianten-IDs, Mengen, Preise und Kaufdatum
+(private Kaufdaten) **nur lokal** – niemals in GitHub, Logs oder CI-Artefakten.
+Bonnummer, Passwort, Zugangstoken und HMAC-Schlüssel werden nicht gespeichert.
+Der Aufrufer muss mindestens 32 zufällige Secret-Bytes selbst privat halten
+und Datenbankrechte (z. B. 0600), Backup und Löschung selbst absichern.
+
+**Grenze:** Das atomare Ledger garantiert Idempotenz nur für seine **eigenen
+SQLite-Preiszeilen**. Eine separate Übernahme in den laufenden
+Home-Assistant-Preisspeicher ist dadurch **nicht** transaktionssicher:
+Diese Verknüpfung bleibt ausdrücklich unimplementiert und benötigt
+eine eigene Freigabe samt serverseitiger Dublettenprüfung.
+
+## Tests (ohne echte Bons)
 
 ```sh
 python -m unittest discover -s tests -p 'test_kaufland_de_offline.py' -v
 ```
 
-Tests verwenden ausschließlich synthetische Belege; kein echtes Konto nötig.
+Regressionen prüfen Bon- und Positionssummen, Einzel- und Bonrabatte,
+Rückgaben, unbekannte Zusatzfelder, fehlerhafte Centwerte, ungültige EAN,
+fehlende oder abweichende Packungen, Dubletten nach DB-Neuöffnung sowie
+Rollback bei absichtlich fehlgeschlagenem zweiten SQLite-Schreibschritt.
 
-## Vor späterem Produktiveinsatz offen
+## Noch offen
 
-- Deutsche Card-XTRA-API-Kompatibilität und autorisierte Nutzungsbedingungen
-- Sichere, separat genehmigte Authentifizierung ohne Passwortablage
-- Serverseitige atomare Dublettenpersistenz und idempotente Importe
-- EAN/Packungszuordnung, Positionen mit Rabatten, Pfand, Rückgaben und Gewichtsware
-- Home-Assistant-UI, Scheduler, Betriebslimits und getrennte Live-Freigabe
-
-**Kein Kaufland-Login, kein Live-Test und kein HA-Zugriff in Phase B.**
+- DE Card-XTRA-API-Kompatibilität und Zulässigkeit einer automatischen Abfrage
+- Autorisierte, sichere Authentifizierung ohne Passwortübergabe an fremde Clients
+- Datenvertrag für reale deutsche Boni, Pfand, Leergut, Gewicht und Rabatte
+- Serverseitig **atomarer** HA-Import und dauerhafte produktive Idempotenz
+- Gesonderte Freigaben für Merge und für jede Home-Assistant-Installation
