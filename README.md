@@ -1,17 +1,25 @@
 # Einkaufsliste – Produktpreise direkt in Home Assistant
 
-## Kaufland-DE: idempotenter Offline-Import in den HA-Speicher (Feature-Branch, 2026-10-27)
+## Kaufland: EAN-/Packungsbestätigung und Widerruf – Feature-Branch (27.10.2026)
 
-**Nur in `feature/kaufland-ha-idempotent-offline-import-20261027` als PR, nicht nach `main` gemergt und nicht in HA installiert.** Der interne Importbaustein `kaufland_ha_import.py` speichert geprüfte historische Bonpreise und HMAC-Dublettenkennungen gemeinsam in **einem privaten, atomar schreibenden Home-Assistant-Store**. Bereits gespeicherte Favoriten, Produktauswahlen und manuelle Bonpreise werden nicht verändert. Parallele PreferenceStore-Schreiber werden gesperrt; Fehler vor erfolgreichem Speichern verändern den aktiven Zustand nicht.
+**Nur auf `feature/kaufland-package-confirmation-20261027`; nicht nach `main` gemergt, nicht in Home Assistant installiert.** Im bestehenden Einkauf-Flex-Produktdialog können EAN, konkrete Variante, Packungsmenge und Einheit einmalig **ausdrücklich** bestätigt und einzeln widerrufen werden. Kein bereits gewähltes Produkt wird dadurch automatisch bestätigt. Die Änderung speichert nur in `kaufland_verified_products` des privaten atomaren HA-Stores, lässt alle bisherigen Favoriten, Bonpreise, Auswahl- und Dublettenkennungen unverändert und aktiviert **keinen Bonabruf und keinen Bonpreisimport**.
+
+**Geplante Versionen nur auf dem Branch:** Backend **0.6.5**, Einkauf Flex **1.11.4**. Auf `main` bleibt der Backend-Code vor dieser Änderung **0.6.4**, Einkauf Flex **1.11.3**. Keine HA-Installation bestätigt. [Funktionsumfang und Tests](docs/kaufland-package-confirmation.md). Merge und HA-Deployment separat freigeben.
+
+---
+
+## Kaufland-DE: idempotenter Offline-Import in main (PR #26, 2026-10-27)
+
+**PR #26 ist nach `main` gemergt (Commit `6559dec47854`); eine HA-Installation ist nicht bestätigt.** Der interne Importbaustein `kaufland_ha_import.py` speichert geprüfte historische Bonpreise und HMAC-Dublettenkennungen gemeinsam in **einem privaten, atomar schreibenden Home-Assistant-Store**. Bereits gespeicherte Favoriten, Produktauswahlen und manuelle Bonpreise werden nicht verändert. Parallele PreferenceStore-Schreiber werden gesperrt; Fehler vor erfolgreichem Speichern verändern den aktiven Zustand nicht.
 
 **Standardmäßig inaktiv:** kein neuer HA-Service, kein GUI-Import, keine Kaufland-API-Abfrage, kein Login und keine automatische Synchronisation. Nur zuvor unabhängig verifizierte EAN-/Packungszuordnungen sind zulässig. Deutsche API-Kompatibilität und Nutzungserlaubnis weiterhin offen. Details und Offline-Tests: [Kaufland HA Offline-Import](docs/kaufland-ha-offline-import.md).
 
 ---
 
 
-## Kaufland-DE: Offline-Sicherheitsnachbesserung (PR in Prüfung, 2026-10-27)
+## Kaufland-DE: Offline-Sicherheitsnachbesserung in main (PR #25, 2026-10-27)
 
-**Basismodul:** Offline-DE-Parser und HMAC-Dublettenkennung aus PR #24 sind bereits in `main` (Merge-Commit `52aeafedc386`). **Neu:** Der separate Feature-Branch `feature/kaufland-offline-safety-hardening-20261027` enthält erweiterte Bon-/Rabattabstimmung, eine strenge EAN-**und**-Packungszuordnung sowie ein lokales SQLite-Ledger mit atomarer Dubletten- und Preiszeilenspeicherung. Diese Erweiterungen sind **noch nicht nach `main` gemergt und nicht in Home Assistant installiert**.
+**Basismodul:** Offline-DE-Parser und HMAC-Dublettenkennung aus PR #24 sind bereits in `main` (Merge-Commit `52aeafedc386`). **PR #25 ist nach `main` gemergt (Commit `e958c9077125`):** erweiterte Bon-/Rabattabstimmung, strenge EAN-**und**-Packungszuordnung sowie ein lokales SQLite-Ledger mit atomarer Dubletten- und Preiszeilenspeicherung. Kein HA-Rollout bestätigt.
 
 Ein Bon wird für automatische Preisberechtigung nur vorgemerkt, wenn die Cent-Summen stimmen, keine Rabatte/Rückgaben vorhanden sind und die ausdrücklich bestätigte EAN-Packungsvariante exakt passt. Ohne Gesamtbetrag oder bestätigte Packung bleibt nur die kontrollierte Vorschau. Das lokale SQLite-Ledger ist **kein** serverseitiger HA-Import und führt keine API-, Konto- oder HA-Aufrufe aus. Deutsche Card-XTRA-API-Kompatibilität/Nutzungserlaubnis bleiben ungeklärt.
 
@@ -21,9 +29,9 @@ Sicherheitsvertrag, Einschränkungen und Tests: [Offline-DE-Dokumentation](docs/
 
 
 
-## Kaufland: sicherer Offline-Bonimport / gesperrter API-Adapter – Feature-Branch
+## Kaufland: sicherer Offline-Bonimport / gesperrter API-Adapter
 
-**Stand:** Nur auf dem Feature-Branch feature/kaufland-receipts-safe-import-20261026. Auf main und in Home Assistant verbleiben Backend **0.6.4** und Flex-Karte **1.11.3**. Kein Merge und kein HA-Rollout im Rahmen dieser Umsetzung.
+**Stand:** Die lokalen Offline- und gesperrten API-Bausteine sind im aktuellen GitHub-`main` vorhanden. Dies bestätigt keine Installation oder Freischaltung in Home Assistant. Backend in `main`: **0.6.4**; Flex-Karte **1.11.3**.
 
 **Stufe 1 – lokal und kontrolliert:** Ein offline ausführbares Werkzeug unter tools/kaufland_receipt_import.py liest einen zuvor selbst heruntergeladenen, textbasierten deutschen Kaufland-Bon als PDF. Es verlangt die exakte, extern am Produkt geprüfte EAN sowie den bezahlten Einzelpreis für jede gewünschte Position. Ohne ausdrücklich eingegebenes Bestätigungswort **IMPORTIEREN** entsteht keine Datei. Das resultierende JSON enthält ausschließlich die bereits unterstützten Felder EAN, Händler, historischer Preis, Kaufdatum und Rabattkennzeichen.
 
