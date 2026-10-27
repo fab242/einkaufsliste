@@ -157,3 +157,11 @@
 - Keine Veränderung bestehender Favoriten, manueller Bonpreise, Benutzerlisten oder Produktzuordnungen; der HMAC-Schlüssel bleibt nur im späteren privaten HA-Store.
 - Kein registrierter Importservice, keine Account-Daten, keine Kaufland-API-Abfrage und keine Installation in HA. Feature-Branch nicht nach `main` gemergt.
 - Offline-Tests für Neustart, fehlerhafte Daten, doppelte und parallele Importe sowie Schreibfehler vorbereitet.
+
+## 2026-10-27 – Kaufland EAN-/Packungsbestätigung (Feature-Branch)
+
+- PR #26 ist in `main` gemergt (Commit `6559dec47854`): privater, intern noch inaktiver und idempotenter Bonimport-Baustein. **Nicht als in HA installiert bestätigt.**
+- Feature-Branch `feature/kaufland-package-confirmation-20261027`: explizite Produkt-/Packungsbestätigung (EAN-Prüfziffer, Katalog-Varianten-ID, Packungsmenge und -einheit) und Widerruf im vorhandenen Flex-Produktdialog.
+- Die lokalen Dienste `list_kaufland_packages`, `confirm_kaufland_package`, `revoke_kaufland_package` verwenden den bestehenden gemeinsamen privaten HA-Store und Lock. Keine Bonimporte, Kaufland-Netzwerkaufrufe, Login-Vorgänge oder HA-Rollouts.
+- Backend-Version `0.6.5` und Flex-Karte `1.11.4` sind ausschließlich für diesen Feature-Branch vorgesehen; `main` bleibt bis zu eigenständiger Mergefreigabe auf `0.6.4`/`1.11.3`.
+- Tests für exakte Packung, fehlende Bestätigung, ungültige EAN/Variante, konkurrierende Bestätigung, fehlgeschlagenen Store-Save, Widerruf und Frontend-Dialog ergänzt.
