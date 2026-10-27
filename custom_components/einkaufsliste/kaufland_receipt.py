@@ -200,7 +200,16 @@ def extract_pdf_text(data: bytes) -> str:
 
 
 def parse_kaufland_pdf(data: bytes, *, today: date | None = None) -> dict:
-    return parse_kaufland_text(extract_pdf_text(data), today=today)
+    """Parse PDF bytes into a structured result suitable for HA sensor storage.
+
+    Returns keys: fingerprint, date (ISO), store_label, items, sum_eur,
+    discount_eur, manual_price_required.
+    """
+    result = parse_kaufland_text(extract_pdf_text(data), today=today)
+    # Normalise field names for the HA service layer
+    result.setdefault("date", result.pop("purchased_on", None))
+    result.setdefault("store_label", "Kaufland")
+    return result
 
 
 def confirmed_rows(preview: dict, confirmations: list[dict]) -> list[dict]:

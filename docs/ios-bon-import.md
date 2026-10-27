@@ -1,0 +1,106 @@
+# iOS Bon-Import – Kaufland PDF per Teilen-Menü an Home Assistant
+
+Dieser Workflow ermöglicht es, einen Kaufland-Kassenbon direkt aus einer iOS-App (Kaufland-App, Mail, Dateien, Safari) an Home Assistant weiterzuschicken – via Tailscale ohne öffentliche Erreichbarkeit.
+
+---
+
+## Voraussetzungen
+
+| Bedingung | Details |
+|---|---|
+| Tailscale | Auf iPhone **und** HA-Host aktiv; Tailscale-IP des HA bekannt |
+| HA-Zugriffstoken | Langlebiges Token in HA unter Profil → Sicherheit → Langlebige Zugriffstoken |
+| HA-entry_id | `01M5SHRJNPC6GK1E69ECDZRGZ4` (aus `sensor.einkaufsliste_preisübersicht` → entry_id) |
+| iOS-Kurzbefehle | App vorinstalliert (ab iOS 13) |
+| PDF | Textbasierter Kaufland-Bon (kein Foto/Scan), max 512 KiB |
+
+---
+
+## Schritt 1 – Kurzbefehl anlegen
+
+1. **Kurzbefehle-App** öffnen → **+** (neuer Kurzbefehl)
+2. Name: **„Kaufland Bon importieren"**
+3. Aktionen in dieser Reihenfolge hinzufügen:
+
+### Aktion 1 – Eingabe aus Teilen-Menü empfangen
+- **„Kurzbefehl-Eingabe"** → Eingabetyp: **Dateien** (PDF)
+- „Im Teilen-Blatt anzeigen" aktivieren
+
+### Aktion 2 – PDF-Daten holen
+- **„Inhalt der URL"** → Eingabe: `Kurzbefehl-Eingabe`
+- Ergebnis speichern in Variable: `pdf_daten`
+
+### Aktion 3 – Base64 kodieren
+- **„Base64 kodieren"** → Eingabe: Variable `pdf_daten`
+- Kodierung: **Base64-kodieren**
+- Ergebnis speichern in Variable: `pdf_base64`
+
+### Aktion 4 – JSON-Body zusammenbauen
+- **„Text"**-Aktion mit folgendem Inhalt (Variablen per Magic Variable einfügen):
+```
+{"entry_id":"01M5SHRJNPC6GK1E69ECDZRGZ4","pdf_base64":"[pdf_base64]"}
+```
+- Ergebnis speichern in Variable: `body`
+
+### Aktion 5 – HTTP-Request an HA senden
+- **„Inhalt der URL"**:
+  - URL: `http://<TAILSCALE-IP>:8123/api/services/einkaufsliste/import_receipt_pdf`
+  - Methode: **POST**
+  - Header hinzufügen:
+    - `Authorization`: `Bearer <DEIN_HA_TOKEN>`
+    - `Content-Type`: `application/json`
+  - Anfrage-Text: Variable `body`
+- Ergebnis speichern in Variable: `antwort`
+
+### Aktion 6 – Ergebnis anzeigen
+- **„Ergebnis anzeigen"** → Eingabe: Variable `antwort`
+
+---
+
+## Schritt 2 – Kurzbefehl testen
+
+1. Kassenbon-PDF auf dem iPhone öffnen (z. B. in Mail oder Dateien)
+2. Teilen-Menü → **„Kaufland Bon importieren"**
+3. Kurzbefehl läuft durch; Antwort zeigt:
+   ```json
+   {"item_count": 12, "bon_date": "2026-10-25", ...}
+   ```
+4. In HA: `sensor.einkaufsliste_receipt_pending` zeigt jetzt **12 Positionen**
+
+---
+
+## Schritt 3 – Positionen in HA bestätigen
+
+Der Sensor `sensor.einkaufsliste_receipt_pending` enthält alle erkannten Positionen mit:
+- `name` – Artikelbezeichnung vom Bon
+- `total_eur` – Gesamtbetrag der Position
+- `product_code` – EAN, falls direkt auf dem Bon erkannt (kann `null` sein)
+- `eligible` – `true` wenn keine Pfand-/Gewichtsposition
+
+### Für jede gewünschte Position:
+1. EAN am Artikel scannen / prüfen
+2. Service `einkaufsliste.import_receipt_prices` aufrufen mit bestätigter EAN + Preis
+3. Nach allen Bestätigungen: Service `einkaufsliste.clear_receipt_pending` mit `fingerprint` aufrufen
+
+---
+
+## Sicherheitshinweise
+
+- **Tailscale-only**: Der Webhook ist nicht öffentlich erreichbar – nur im Tailscale-Netz
+- **PDF wird nicht gespeichert**: Nur Textinhalt wird geparst, keine Bilddaten
+- **Kein Auto-Import**: Alle Preise müssen manuell mit EAN bestätigt werden
+- **Token sichern**: HA-Langzeittoken nicht in der Notizen-App speichern; Keychain des iPhones nutzen
+- **Keine Bondaten in GitHub**: Weder PDF noch Boninhalt ins Repository kopieren
+
+---
+
+## Troubleshooting
+
+| Problem | Lösung |
+|---|---|
+| `"Bon konnte nicht gelesen werden"` | PDF ist ein Scan/Foto (Bild-PDF) – nur Text-PDFs werden unterstützt |
+| `"PDF zu groß"` | Bon hat mehr als 512 KiB – kommt bei normalen Kaufland-Bons nicht vor |
+| `403 Forbidden` | HA-Token abgelaufen oder falsch eingegeben |
+| Keine Antwort / Timeout | Tailscale auf iPhone und HA-Host aktiv? HA läuft? |
+| `item_count: 0` | Bon-Layout nicht erkannt – Layout an fab242/einkaufsliste melden (anonymisiert) |
+| Doppelter Bon | Gleicher Bon wird automatisch abgewiesen (Fingerprint-Schutz) |

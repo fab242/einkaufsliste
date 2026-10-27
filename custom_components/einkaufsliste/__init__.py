@@ -1,11 +1,13 @@
 """Einkaufsliste integration for read-only Home Assistant shopping-price display."""
+import base64
 import voluptuous as vol
+from datetime import datetime, timezone
 
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import DOMAIN, PLATFORMS
+from .const import DOMAIN, PLATFORMS, SENSOR_RECEIPT_PENDING
 from .coordinator import EinkaufslisteCoordinator
 from .product_catalog import DEFAULT_CATALOG, normalize
 from .shopping_planner import choose_markets
@@ -30,6 +32,8 @@ SERVICE_RECEIPT_ADD = "record_receipt_price"
 SERVICE_RECEIPT_IMPORT = "import_receipt_prices"
 SERVICE_RECEIPT_REMOVE = "remove_receipt_price"
 SERVICE_RECEIPT_LIST = "list_receipt_prices"
+SERVICE_RECEIPT_PDF = "import_receipt_pdf"
+SERVICE_RECEIPT_PDF_CLEAR = "clear_receipt_pending"
 
 
 class PreferenceStore:
@@ -250,6 +254,73 @@ async def _async_clear_product(call: ServiceCall):
         await coordinator.async_request_refresh()
 
 
+def _receipt_pending_sensor(hass, entry_id):
+    """Return the ReceiptPendingSensor for a config entry, or None."""
+    from .sensor import ReceiptPendingSensor  # avoid circular at module level
+    for platform in hass.data.get("entity_registry", {}).values() if False else []:
+        pass  # unused path kept for clarity
+    # Walk entity_component for the sensor platform
+    component = hass.data.get("sensor")
+    if component is None:
+        return None
+    for entity in component.entities:
+        if (isinstance(entity, ReceiptPendingSensor)
+                and entity._entry.entry_id == entry_id):
+            return entity
+    return None
+
+
+async def _async_import_receipt_pdf(call: ServiceCall):
+    """Parse a base64-encoded Kaufland PDF bon and store parsed items as pending."""
+    from .kaufland_receipt import parse_kaufland_pdf  # local import
+
+    coordinator = _find_entry(call.hass, call.data["entry_id"])
+    raw_b64 = call.data["pdf_base64"].strip()
+    # Validate size before decoding (base64 overhead ~4/3)
+    if len(raw_b64) > 700_000:
+        raise vol.Invalid("PDF zu groß (max 512 KiB)")
+    try:
+        pdf_bytes = base64.b64decode(raw_b64, validate=True)
+    except Exception as err:
+        raise vol.Invalid("Ungültiges Base64") from err
+    if len(pdf_bytes) > 512_000:
+        raise vol.Invalid("PDF zu groß (max 512 KiB)")
+
+    try:
+        result = parse_kaufland_pdf(pdf_bytes)
+    except ValueError as err:
+        raise vol.Invalid(f"Bon konnte nicht gelesen werden: {err}") from err
+
+    sensor = _receipt_pending_sensor(call.hass, call.data["entry_id"])
+    if sensor is None:
+        raise vol.Invalid("Bon-Sensor nicht gefunden – Integration neu laden")
+
+    imported_at = datetime.now(timezone.utc).isoformat()
+    sensor.set_pending(
+        fingerprint=result["fingerprint"],
+        bon_date=result["date"],
+        bon_store=result.get("store_label", ""),
+        imported_at=imported_at,
+        items=result["items"],
+    )
+    return {
+        "fingerprint": result["fingerprint"],
+        "bon_date": result["date"],
+        "bon_store": result.get("store_label", ""),
+        "item_count": len(result["items"]),
+        "items": result["items"],
+    }
+
+
+async def _async_clear_receipt_pending(call: ServiceCall):
+    """Discard pending receipt items (after manual confirmation or rejection)."""
+    _find_entry(call.hass, call.data["entry_id"])
+    sensor = _receipt_pending_sensor(call.hass, call.data["entry_id"])
+    if sensor is None:
+        return
+    sensor.clear_pending(call.data["fingerprint"])
+
+
 async def async_setup_entry(hass, entry):
     storage = Store(hass, 1, DOMAIN + "_" + entry.entry_id)
     store = PreferenceStore(storage, await storage.async_load() or {"choices": {}})
@@ -353,6 +424,18 @@ async def async_setup_entry(hass, entry):
                 vol.Required("product_code"): str,
                 vol.Optional("market"): vol.In(("kaufland", "dm", "aldi", "nahkauf")),
             }), supports_response=SupportsResponse.ONLY)
+        hass.services.async_register(
+            DOMAIN, SERVICE_RECEIPT_PDF, _async_import_receipt_pdf,
+            schema=vol.Schema({
+                vol.Required("entry_id"): str,
+                vol.Required("pdf_base64"): vol.All(str, vol.Length(min=10, max=700_000)),
+            }), supports_response=SupportsResponse.OPTIONAL)
+        hass.services.async_register(
+            DOMAIN, SERVICE_RECEIPT_PDF_CLEAR, _async_clear_receipt_pending,
+            schema=vol.Schema({
+                vol.Required("entry_id"): str,
+                vol.Required("fingerprint"): vol.All(str, vol.Length(min=16, max=128)),
+            }))
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
@@ -379,4 +462,6 @@ async def async_unload_entry(hass, entry):
             hass.services.async_remove(DOMAIN, SERVICE_RECEIPT_IMPORT)
             hass.services.async_remove(DOMAIN, SERVICE_RECEIPT_REMOVE)
             hass.services.async_remove(DOMAIN, SERVICE_RECEIPT_LIST)
+            hass.services.async_remove(DOMAIN, SERVICE_RECEIPT_PDF)
+            hass.services.async_remove(DOMAIN, SERVICE_RECEIPT_PDF_CLEAR)
     return unloaded

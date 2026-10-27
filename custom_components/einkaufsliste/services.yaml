@@ -272,3 +272,39 @@ list_receipt_prices:
       selector:
         select:
           options: [kaufland, dm, aldi, nahkauf]
+
+import_receipt_pdf:
+  name: Kaufland-Bon als PDF importieren (iOS Share)
+  description: >
+    Liest einen base64-kodierten deutschen Kaufland-Kassenbon (Text-PDF, max 512 KiB).
+    Erkannte Positionen werden im Sensor einkaufsliste_receipt_pending abgelegt
+    und müssen dort manuell mit EAN bestätigt werden, bevor sie in die Preis-Historie
+    übernommen werden können. PDF und persönliche Bondaten werden nicht gespeichert.
+  fields:
+    entry_id:
+      name: Konfigurationseintrag
+      required: true
+      selector:
+        text: {}
+    pdf_base64:
+      name: Kassenbon als Base64-kodiertes PDF
+      description: Direkt aus dem iOS-Kurzbefehl übergeben; maximal 512 KiB unkodiert.
+      required: true
+      selector:
+        text:
+          multiline: true
+
+clear_receipt_pending:
+  name: Ausstehende Bon-Positionen verwerfen
+  description: Löscht einen zuvor per PDF-Import erkannten Bon aus dem Pending-Sensor (nach Bestätigung oder Ablehnung).
+  fields:
+    entry_id:
+      name: Konfigurationseintrag
+      required: true
+      selector:
+        text: {}
+    fingerprint:
+      name: Bon-Fingerprint (aus import_receipt_pdf)
+      required: true
+      selector:
+        text: {}
