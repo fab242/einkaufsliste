@@ -1,5 +1,14 @@
 # Einkaufsliste – Produktpreise direkt in Home Assistant
 
+## Kaufland-DE: idempotenter Offline-Import in den HA-Speicher (Feature-Branch, 2026-10-27)
+
+**Nur in `feature/kaufland-ha-idempotent-offline-import-20261027` als PR, nicht nach `main` gemergt und nicht in HA installiert.** Der interne Importbaustein `kaufland_ha_import.py` speichert geprüfte historische Bonpreise und HMAC-Dublettenkennungen gemeinsam in **einem privaten, atomar schreibenden Home-Assistant-Store**. Bereits gespeicherte Favoriten, Produktauswahlen und manuelle Bonpreise werden nicht verändert. Parallele PreferenceStore-Schreiber werden gesperrt; Fehler vor erfolgreichem Speichern verändern den aktiven Zustand nicht.
+
+**Standardmäßig inaktiv:** kein neuer HA-Service, kein GUI-Import, keine Kaufland-API-Abfrage, kein Login und keine automatische Synchronisation. Nur zuvor unabhängig verifizierte EAN-/Packungszuordnungen sind zulässig. Deutsche API-Kompatibilität und Nutzungserlaubnis weiterhin offen. Details und Offline-Tests: [Kaufland HA Offline-Import](docs/kaufland-ha-offline-import.md).
+
+---
+
+
 ## Kaufland-DE: Offline-Sicherheitsnachbesserung (PR in Prüfung, 2026-10-27)
 
 **Basismodul:** Offline-DE-Parser und HMAC-Dublettenkennung aus PR #24 sind bereits in `main` (Merge-Commit `52aeafedc386`). **Neu:** Der separate Feature-Branch `feature/kaufland-offline-safety-hardening-20261027` enthält erweiterte Bon-/Rabattabstimmung, eine strenge EAN-**und**-Packungszuordnung sowie ein lokales SQLite-Ledger mit atomarer Dubletten- und Preiszeilenspeicherung. Diese Erweiterungen sind **noch nicht nach `main` gemergt und nicht in Home Assistant installiert**.

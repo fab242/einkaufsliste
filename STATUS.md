@@ -149,3 +149,11 @@
 - Separater lokaler SQLite-Transaktionsspeicher erlaubt idempotente und atomare Persistenz der *eigenen* HMAC-Bonkennungen und bestätigten Preiszeilen. Ein synchroner/atomarer Import in den produktiven HA-Speicher ist nicht enthalten.
 - Offline-Regressionstests für unbekannte Rabatte, Summendifferenzen, Varianten, SQLite-Neuöffnung und Rollback ergänzt; PR-/CI-Abnahme separat.
 - Keine deutschen Kaufland-API-Abfragen, keine Anmeldung, keine Änderungen in Home Assistant. Neuer Branch nicht gemergt.
+
+
+## 2026-10-27 – Kaufland: Home-Assistant-Store-Import (Feature-Branch)
+
+- `feature/kaufland-ha-idempotent-offline-import-20261027`: privater, atomar schreibender HA-Store mit internem Offline-Import für synthetisch validierte DE/EUR-Bons, HMAC-Dublettenkennungen und verifizierte EAN-/Packungspreise.
+- Keine Veränderung bestehender Favoriten, manueller Bonpreise, Benutzerlisten oder Produktzuordnungen; der HMAC-Schlüssel bleibt nur im späteren privaten HA-Store.
+- Kein registrierter Importservice, keine Account-Daten, keine Kaufland-API-Abfrage und keine Installation in HA. Feature-Branch nicht nach `main` gemergt.
+- Offline-Tests für Neustart, fehlerhafte Daten, doppelte und parallele Importe sowie Schreibfehler vorbereitet.

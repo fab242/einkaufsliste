@@ -1,5 +1,7 @@
 """Einkaufsliste integration for read-only Home Assistant shopping-price display."""
+import asyncio
 import base64
+
 import voluptuous as vol
 from datetime import datetime, timezone
 
@@ -40,6 +42,8 @@ class PreferenceStore:
     def __init__(self, store, data):
         self.store = store
         self.data = data
+        # Shared across all preference/receipt writers, including offline bridge.
+        self.lock = asyncio.Lock()
 
     async def async_save(self):
         await self.store.async_save(self.data)
@@ -71,8 +75,9 @@ async def _async_choose_variant(call: ServiceCall):
     allowed = {v.id for v in DEFAULT_CATALOG.identify(name).candidates}
     if variant_id not in allowed:
         raise vol.Invalid("Variante ist keine gültige Auswahl für diesen Produktnamen")
-    coordinator.store.data.setdefault("choices", {})[normalize(name)] = variant_id
-    await coordinator.store.async_save()
+    async with coordinator.store.lock:
+        coordinator.store.data.setdefault("choices", {})[normalize(name)] = variant_id
+        await coordinator.store.async_save()
     await coordinator.async_request_refresh()
 
 
@@ -84,8 +89,9 @@ async def _async_link_barcode(call: ServiceCall):
         raise vol.Invalid("Unbekannte Variante")
     if not valid_ean(barcode):
         raise vol.Invalid("Ungültige EAN-8/EAN-13")
-    coordinator.store.data.setdefault("barcode_links", {})[variant_id] = barcode
-    await coordinator.store.async_save()
+    async with coordinator.store.lock:
+        coordinator.store.data.setdefault("barcode_links", {})[variant_id] = barcode
+        await coordinator.store.async_save()
     await coordinator.async_request_refresh()
 
 
@@ -101,9 +107,10 @@ async def _async_link_kaufland_offer(call: ServiceCall):
     ]
     if len(matches) != 1:
         raise vol.Invalid("Artikelnummer nicht eindeutig in aktuellen Kaufland-Angeboten")
-    coordinator.store.data.setdefault("kaufland_offer_links", {})[
-        variant_id] = article_no
-    await coordinator.store.async_save()
+    async with coordinator.store.lock:
+        coordinator.store.data.setdefault("kaufland_offer_links", {})[
+            variant_id] = article_no
+        await coordinator.store.async_save()
     await coordinator.async_request_refresh()
 
 
@@ -111,9 +118,10 @@ async def _async_unlink_kaufland_offer(call: ServiceCall):
     coordinator = _find_entry(call.hass, call.data["entry_id"])
     if call.data["variant_id"] not in {v.id for v in DEFAULT_CATALOG.variants}:
         raise vol.Invalid("Unbekannte Produktvariante")
-    coordinator.store.data.setdefault("kaufland_offer_links", {}).pop(
-        call.data["variant_id"], None)
-    await coordinator.store.async_save()
+    async with coordinator.store.lock:
+        coordinator.store.data.setdefault("kaufland_offer_links", {}).pop(
+            call.data["variant_id"], None)
+        await coordinator.store.async_save()
     await coordinator.async_request_refresh()
 
 
@@ -197,9 +205,10 @@ async def _async_choose_product(call: ServiceCall):
                 current_market="kaufland")
     except ValueError as err:
         raise vol.Invalid(str(err)) from err
-    coordinator.store.data.setdefault("item_selections", {})[
-        selection_key(name)] = selection
-    await coordinator.store.async_save()
+    async with coordinator.store.lock:
+        coordinator.store.data.setdefault("item_selections", {})[
+            selection_key(name)] = selection
+        await coordinator.store.async_save()
     await coordinator.async_request_refresh()
 
 
@@ -209,8 +218,9 @@ async def _async_record_receipt_price(call: ServiceCall):
     row = validate_receipt_line({
         k: v for k, v in call.data.items() if k != "entry_id"
     })
-    append_receipts(coordinator.store.data, [row])
-    await coordinator.store.async_save()
+    async with coordinator.store.lock:
+        append_receipts(coordinator.store.data, [row])
+        await coordinator.store.async_save()
     coordinator._selected_price_cache.clear()
     await coordinator.async_request_refresh()
 
@@ -219,8 +229,9 @@ async def _async_import_receipt_prices(call: ServiceCall):
     """Atomic JSON import: accept only a small array of validated receipt lines."""
     coordinator = _find_entry(call.hass, call.data["entry_id"])
     rows = parse_receipt_import(call.data["lines_json"])
-    append_receipts(coordinator.store.data, rows)
-    await coordinator.store.async_save()
+    async with coordinator.store.lock:
+        append_receipts(coordinator.store.data, rows)
+        await coordinator.store.async_save()
     coordinator._selected_price_cache.clear()
     await coordinator.async_request_refresh()
 
@@ -236,8 +247,11 @@ async def _async_list_receipt_prices(call: ServiceCall):
 
 async def _async_remove_receipt_price(call: ServiceCall):
     coordinator = _find_entry(call.hass, call.data["entry_id"])
-    if remove_receipt(coordinator.store.data, call.data["receipt_id"]):
-        await coordinator.store.async_save()
+    async with coordinator.store.lock:
+        changed = remove_receipt(coordinator.store.data, call.data["receipt_id"])
+        if changed:
+            await coordinator.store.async_save()
+    if changed:
         coordinator._selected_price_cache.clear()
         await coordinator.async_request_refresh()
 
@@ -245,12 +259,14 @@ async def _async_remove_receipt_price(call: ServiceCall):
 async def _async_clear_product(call: ServiceCall):
     coordinator = _find_entry(call.hass, call.data["entry_id"])
     try:
-        choices = coordinator.store.data.setdefault("item_selections", {})
-        changed = clear_selection(choices, call.data["product"])
+        async with coordinator.store.lock:
+            choices = coordinator.store.data.setdefault("item_selections", {})
+            changed = clear_selection(choices, call.data["product"])
+            if changed:
+                await coordinator.store.async_save()
     except ValueError as err:
         raise vol.Invalid(str(err)) from err
     if changed:
-        await coordinator.store.async_save()
         await coordinator.async_request_refresh()
 
 
@@ -322,7 +338,8 @@ async def _async_clear_receipt_pending(call: ServiceCall):
 
 
 async def async_setup_entry(hass, entry):
-    storage = Store(hass, 1, DOMAIN + "_" + entry.entry_id)
+    storage = Store(hass, 1, DOMAIN + "_" + entry.entry_id,
+                    private=True, atomic_writes=True)
     store = PreferenceStore(storage, await storage.async_load() or {"choices": {}})
     coordinator = EinkaufslisteCoordinator(hass, entry, store)
     await coordinator.async_config_entry_first_refresh()
