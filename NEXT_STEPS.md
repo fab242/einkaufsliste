@@ -178,3 +178,13 @@ Hinweis: Frühere offene Installationsaufgaben sind als historische Planungsstä
 - [ ] Vor echtem Import einen anonymisierten deutschen Kaufland-Text-PDF-Bon lokal gegen den Parser testen; Bonlayouts abweichender Versionen scheitern absichtlich.
 - [ ] Separater HA-Rollout nur nach ausdrücklicher Freigabe und Backup.
 - [ ] Live-Kaufland-API und Kontoanmeldung bleiben aus, bis DE-Card-XTRA-Kompatibilität, sicherer Login und Nutzungsrecht geklärt sind; dafür eigene Freigabe.
+
+
+## Kaufland HA Offline-Import (27.10.2026)
+
+- [x] Parser und sicheren, idempotenten Import in denselben privaten HA-Store als Feature-Branch implementieren.
+- [x] HMAC-Bonkennungen und Preiszeilen in einem Store-Schreibvorgang speichern; keine getrennten Ledger-Commits.
+- [ ] CI-Ergebnisse und PR prüfen; Merge nach `main` ausschließlich nach eigenständiger ausdrücklicher Freigabe.
+- [ ] Vor einem zukünftigen HA-Rollout aktuelle Installation sichern und separat freigeben.
+- [ ] Exakte Packungsbestätigung und Aufrufer-/Berechtigungsprüfung für einen späteren Importservice separat planen.
+- [ ] Offizielle deutsche Card-XTRA-API-/Authentifizierungsfreigabe abklären; keine privaten API-Aufrufe vor Bestätigung.
