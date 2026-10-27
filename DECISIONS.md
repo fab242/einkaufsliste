@@ -93,3 +93,5 @@
 - Unbekannte PDF-Felder/Layouts, Summendifferenzen, fehlende EAN-Bestätigung, Pfand/Rückgaben und unklare Mengen als **Fehler oder nicht importierbare Position** behandeln, niemals Beträge auf plausible Produkte raten. Bei Rabatten muss der Kunde den tatsächlich bezahlten Einzelpreis bewusst verifizieren.
 - Persönliche Rohbons nicht speichern; Export nur aus minimalen Bonpreisfeldern. Lokaler Bon-Fingerabdruck zur Export-Dublettenvermeidung; serverseitige Import-Wiederholungen bleiben ein dokumentierter offener Punkt, keine unbewiesene Sicherheit behaupten.
 - Code nur auf Feature-Branch, PR; Merge und Home-Assistant-Installation jeweils gesondert freigeben.
+
+- 2026-10-27: Kaufland-Preisimport setzt eine **eigene ausdrückliche Bestätigung** der Kombination aus EAN, vorhandener Produktvariante, Packungsmenge und Einheit voraus. Gewöhnliche Barcode-Links oder Produktauswahlen gelten nicht automatisch als bestätigt. Speicherung und Widerruf nur lokal im gemeinsamen privaten, atomaren HA-Store; Widerruf erhält historische Preise und Bon-Dublettenkennungen. Kein Kaufland-Netzwerkzugriff oder automatischer Bonimport in dieser Phase.
