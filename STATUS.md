@@ -165,3 +165,10 @@
 - Kandidatenversionen Backend 0.7.2/Flex 1.12.1; main-Dateien bisher 0.6.4/1.11.3.
 - Persönliche HA-entry_id aus iOS-Anleitung durch Platzhalter ersetzt; keine Secrets in Git.
 - Kein Merge, keine Live-Kaufland-Abfragen oder HA-Änderungen.
+
+## 2026-10-27 – iPhone-Bon-Upload (Feature-Branch)
+
+- PR #30 ist auf `main` (Backend 0.7.2 / Flex 1.12.1). Im laufenden HA fehlen die PDF-Dienste noch; dort ist eine ältere Version installiert.
+- Branch `feature/iphone-bon-upload-20261027`: Flex-Karte 1.13.0 mit Upload-Knopf nur auf dem iPhone, Prüfdialog, Bestätigen/Verwerfen.
+- Node-Vertragstests und Browserprüfung (iPhone/iPad/Android/Desktop-Emulation) bestanden; kein Test mit echtem Bon und kein Test in der echten HA-App.
+- Kein Merge, keine HA-Installation.

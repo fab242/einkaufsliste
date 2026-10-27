@@ -1,7 +1,31 @@
 /* Einkauf Flex Card – eine Einkaufsliste mit Favoriten in Kategorien, Neumorph-Stil (Home Flex) */
-const EFC_VERSION = "1.12.1";
+const EFC_VERSION = "1.13.0";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const norm = (s) => String(s || "").trim().toLowerCase();
+
+// Kaufland-Bon-Upload (nur iPhone). Client des einzigen PDF-Eingangs
+// einkaufsliste.import_receipt_pdf; das Backend prüft alles erneut.
+const EFC_BON_MAX_BYTES = 512000;
+const efcIsIphone = (ua) => /\b(iPhone|iPod)\b/.test(String(ua || ""));
+const efcBytesToB64 = (bytes) => {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+};
+const efcValidEan = (code) => {
+  if (!/^(?:\d{8}|\d{13})$/.test(String(code || ""))) return false;
+  const d = String(code).split("").map(Number);
+  const sum = d.slice(0, -1).reduce((s, x, i) => s + x * ((d.length - 2 - i) % 2 === 0 ? 3 : 1), 0);
+  return (10 - (sum % 10)) % 10 === d[d.length - 1];
+};
+const efcDeDate = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || "")); return m ? `${m[3]}.${m[2]}.${m[1]}` : String(iso || ""); };
+const efcEuro = (v) => String(v ?? "").replace(".", ",");
+const efcCents = (v) => {
+  const t = String(v ?? "").trim().replace(",", ".");
+  if (!/^\d{1,4}(?:\.\d{1,2})?$/.test(t)) return null;
+  const n = Number(t);
+  return n > 0 ? n.toFixed(2) : null;
+};
 
 const EFC_DEFAULT_CATS = [
   { name: "Obst & Gemüse", icon: "mdi:food-apple-outline" },
@@ -234,7 +258,9 @@ input::placeholder{color:var(--sub)}
 `;
 
 const EFC_PRICE_CSS = "\n.prbtn{display:inline-flex;align-items:center;gap:4px;border:0;background:var(--bg);color:var(--sub);border-radius:10px;padding:6px;cursor:pointer}\n.prbtn ha-icon{--mdc-icon-size:19px}.prbtn span{font-size:12px;font-weight:700}\n.prshade{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:15px}\n.prshade[hidden]{display:none}.prdialog{width:min(540px,100%);max-height:90vh;overflow:auto;background:var(--bg);color:var(--text);padding:20px;border-radius:20px}\n.prdialog h3{margin:0 0 14px}.prfields{display:flex;gap:8px;margin-bottom:10px}\n.prfields select,.prfields input{flex:1;min-width:0;padding:10px;border-radius:10px;color:var(--text);background:var(--bg);border:1px solid var(--sub)}\n.prfields button,.prfoot button{border:1px solid var(--sub);border-radius:10px;padding:10px;color:var(--text);background:var(--bg);cursor:pointer}\n.prline{display:flex;gap:10px;justify-content:space-between;width:100%;text-align:left;padding:12px;margin-bottom:6px;background:var(--bg);border:1px solid var(--sub);border-radius:12px;color:var(--text);cursor:pointer}\n.prline b{font-size:14px}.prline small{display:block;color:var(--sub);font-size:12px}\n.prline strong{white-space:nowrap}.prhelp{font-size:12px;color:var(--sub);line-height:1.5}.prfoot{display:flex;gap:8px;justify-content:flex-end;margin:12px 0}\n" + ".prtabs{display:flex;gap:7px;margin:10px 0}.prtab{flex:1;padding:10px;border:1px solid var(--sub);border-radius:10px;background:var(--bg);color:var(--text);cursor:pointer}.prtab.active{font-weight:700;outline:2px solid var(--ac)}.prline strong{font-size:13px;text-align:right;max-width:135px;white-space:normal}"+".prpackage{border-top:1px solid var(--sub);margin-top:14px;padding-top:12px}.prpackage h4{margin:0 0 8px}.prpackage label{display:block;margin:8px 0}.prpackage .prfields{margin-top:8px}.prpackage .prfields input,.prpackage .prfields select{width:100%}.prpackrow{border-top:1px solid var(--sub);padding:7px 0}.prpackrow button{float:right;background:var(--bg);border:1px solid var(--sub);border-radius:8px;color:var(--text);padding:6px;cursor:pointer}.prpackerror{color:var(--warn)}";
- 
+const EFC_BON_CSS = ".bonbtn{position:relative}.bonbadge{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--warn);color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center;box-sizing:border-box}.bonbadge[hidden]{display:none}" +
+  ".bonitem{border-top:1px solid var(--sub);padding:8px 0}.bonitem small{display:block;color:var(--sub);font-size:12px;margin-top:2px}.bonitem .prfields{margin:6px 0 0}.bonitem input{font-size:16px}.bonitem input[data-bonprice]{flex:0 0 96px}.bonitem input[readonly]{opacity:.7}.bonmuted{opacity:.55}.bonpick{justify-content:flex-start}.bonpick .prtab{flex:none}";
+
 class EinkaufFlexCard extends HTMLElement {
   setConfig(config) {
     this._c = Object.assign({
@@ -268,6 +294,14 @@ class EinkaufFlexCard extends HTMLElement {
     this._pricePackageBusy = false;
     this._priceSensorId = null;
     this._priceFingerprint = null;
+    this._bonEnabled = efcIsIphone(typeof navigator !== "undefined" ? navigator.userAgent : "");
+    this._bonOpen = false;
+    this._bonBusy = false;
+    this._bonError = "";
+    this._bonNotice = "";
+    this._bonStamp = null;
+    this._bonReceipts = this._bonReceipts || [];
+    this._bonSuggest = [];
     this._favs = this._favs || [];
     this._syms = this._syms || [];
     this._symFor = null;
@@ -298,6 +332,19 @@ class EinkaufFlexCard extends HTMLElement {
       this._priceRows = new Map((sensor.attributes?.items || [])
         .map(x => [norm(x.name), x]));
       if (this._built) this._renderDyn();
+    }
+    if (this._bonEnabled) {
+      const pend = Object.values(hass.states).find(x => x.entity_id.startsWith("sensor.") &&
+        Array.isArray(x.attributes?.pending_receipts) &&
+        (!this._priceEntry || x.attributes?.entry_id === this._priceEntry));
+      const stamp = pend ? pend.entity_id + "|" + pend.last_updated : "";
+      if (stamp !== this._bonStamp) {
+        this._bonStamp = stamp;
+        this._bonReceipts = pend?.attributes?.pending_receipts || [];
+        this._bonEntry = pend?.attributes?.entry_id;
+        this._updateBonBadge();
+        if (this._bonOpen && !this._bonBusy) this._drawBonDialog();
+      }
     }
     if (!this.shadowRoot || !this._built) this._build();
     if (!this._subs) this._subscribe();
@@ -337,11 +384,12 @@ class EinkaufFlexCard extends HTMLElement {
   _build() {
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
     const root = this.shadowRoot;
-    root.innerHTML = `<style>${EFC_CSS}${EFC_PRICE_CSS}</style>
+    root.innerHTML = `<style>${EFC_CSS}${EFC_PRICE_CSS}${EFC_BON_CSS}</style>
       <ha-card>
         <div class="head">
           <div class="ico raised"><ha-icon icon="mdi:cart-outline"></ha-icon></div>
           <div class="ttl"><div class="t">${esc(this._c.title)}</div><div class="s" id="count">…</div></div>
+          ${this._bonButtonHtml()}
           <button class="btn raised" data-act="print" title="Einkaufszettel drucken" aria-label="Drucken"><ha-icon icon="mdi:printer-outline"></ha-icon></button>
         </div>
         <form class="add" id="form">
@@ -352,6 +400,7 @@ class EinkaufFlexCard extends HTMLElement {
         <div class="pick" id="pick"></div>
         <div class="panel inset" id="symed"></div>
         <input type="file" id="symfile" accept="image/*" hidden>
+        ${this._bonEnabled ? '<input type="file" id="bonfile" accept="application/pdf,.pdf" hidden>' : ""}
         <div class="sec"><button class="sech" data-act="togglefav" aria-label="Favoriten ein- oder ausklappen"><ha-icon id="favchev" icon="mdi:chevron-down"></ha-icon><span>Favoriten</span><span class="fs" id="favsum"></span></button><button class="link" data-act="edit" id="editbtn">Bearbeiten</button></div>
         <div id="favwrap">
           <div class="cats" id="cats"></div>
@@ -363,8 +412,15 @@ class EinkaufFlexCard extends HTMLElement {
         <div class="list inset" id="done"></div>
         <div class="err" id="err"></div>
       </ha-card>
-      <div id="prshade" class="prshade" hidden><div class="prdialog" role="dialog" aria-modal="true" aria-label="Produkt und Markt auswählen"><div id="prbody"></div></div></div>`;
+      <div id="prshade" class="prshade" hidden><div class="prdialog" role="dialog" aria-modal="true" aria-label="Produkt und Markt auswählen"><div id="prbody"></div></div></div>
+      ${this._bonEnabled ? '<div id="bonshade" class="prshade" hidden><div class="prdialog" role="dialog" aria-modal="true" aria-label="Kaufland-Bon importieren"><div id="bonbody"></div></div></div>' : ""}`;
     root.getElementById("form").addEventListener("submit", (ev) => { ev.preventDefault(); this._addTyped(); });
+    const bonFile = root.getElementById("bonfile");
+    if (bonFile) bonFile.addEventListener("change", (ev) => {
+      const f = ev.target.files && ev.target.files[0];
+      ev.target.value = "";
+      if (f) this._uploadBon(f);
+    });
     root.getElementById("symfile").addEventListener("change", (ev) => {
       const f = ev.target.files && ev.target.files[0];
       const name = this._upFor;
@@ -415,14 +471,227 @@ class EinkaufFlexCard extends HTMLElement {
         ev.preventDefault(); this._lookupPrice();
       }
       if (ev.key === "Escape" && this._priceName) this._closePrice();
+      if (ev.key === "Escape" && this._bonOpen) this._closeBon();
     });
     root.addEventListener("click", (ev) => {
       if (ev.target?.id === "prshade") { this._closePrice(); return; }
+      if (ev.target?.id === "bonshade") { this._closeBon(); return; }
       const el = ev.target.closest("[data-act]");
       if (el && root.contains(el)) this._act(el.dataset.act, el.dataset);
     });
     this._built = true;
     this._renderDyn();
+    this._updateBonBadge();
+  }
+
+  _bonButtonHtml() {
+    if (!this._bonEnabled) return "";
+    return '<button class="btn raised bonbtn" data-act="bonopen" title="Kaufland-Bon (PDF) importieren" aria-label="Kaufland-Bon importieren">' +
+      '<ha-icon icon="mdi:file-upload-outline"></ha-icon><span class="bonbadge" id="bonbadge" hidden></span></button>';
+  }
+  _updateBonBadge() {
+    const badge = this.shadowRoot?.getElementById("bonbadge");
+    if (!badge) return;
+    const n = (this._bonReceipts || []).length;
+    badge.textContent = n ? String(n) : "";
+    badge.hidden = !n;
+  }
+  _openBon() {
+    this._bonOpen = true;
+    this._bonError = "";
+    this._bonNotice = "";
+    const shade = this.shadowRoot.getElementById("bonshade");
+    if (shade) shade.hidden = false;
+    this._drawBonDialog();
+    return this._loadBonSuggest();
+  }
+  _closeBon() {
+    this._bonOpen = false;
+    const shade = this.shadowRoot?.getElementById("bonshade");
+    if (shade) shade.hidden = true;
+  }
+  _pickBon() {
+    // Synchron im Klick auslösen, sonst blockiert iOS die Dateiauswahl.
+    if (this._bonBusy) return;
+    const input = this.shadowRoot.getElementById("bonfile");
+    if (input) input.click();
+  }
+  async _loadBonSuggest() {
+    // Nur Vorschläge aus bereits ausdrücklich gewählten/bestätigten EANs; keine Zuordnung per Name.
+    const entry = this._bonEntry || this._priceEntry;
+    const seen = new Set(), list = [];
+    const add = (code, label) => {
+      const c = String(code || "");
+      if (efcValidEan(c) && !seen.has(c)) { seen.add(c); list.push({ code: c, label: String(label || "") }); }
+    };
+    for (const [name, row] of this._priceRows || []) add(row?.selected_product_code, row?.selected_article_name || name);
+    this._bonSuggest = list;
+    if (entry && this._hass?.callWS) {
+      try {
+        const res = await this._hass.callWS({
+          type: "call_service", domain: "einkaufsliste", service: "list_kaufland_packages",
+          service_data: { entry_id: entry }, return_response: true,
+        });
+        const data = res?.response || res;
+        const names = new Map((data?.variants || []).map(v => [v.variant_id, v.name]));
+        for (const p of data?.confirmed || [])
+          add(p.product_code, `${names.get(p.variant_id) || p.variant_id} · ${p.pack_quantity} ${p.pack_unit}`);
+        this._bonSuggest = list;
+      } catch (err) { /* Vorschläge sind optional */ }
+    }
+    if (this._bonOpen) this._drawBonDialog();
+  }
+  _bonInputs() {
+    const values = new Map();
+    for (const el of this.shadowRoot?.querySelectorAll?.("[data-bonean],[data-bonprice]") || [])
+      values.set(el.dataset.bonean ? "e" + el.dataset.bonean : "p" + el.dataset.bonprice, String(el.value || "").trim());
+    return values;
+  }
+  _drawBonDialog() {
+    const body = this.shadowRoot?.getElementById("bonbody");
+    if (!body) return;
+    const keep = this._bonInputs();
+    const busy = this._bonBusy ? " disabled" : "";
+    const parts = ['<h3>Kaufland-Bon importieren</h3>',
+      '<p class="prhelp">Text-PDF des Kaufland-Bons aus Dateien oder iCloud Drive wählen (max. 500 KB). ' +
+      'Preise werden erst übernommen, wenn du je Artikel die EAN am Produkt geprüft hast.</p>',
+      '<div class="prfoot bonpick"><button type="button" class="prtab" data-act="bonpick"' + busy + '>' +
+      (this._bonBusy ? "Bitte warten…" : "PDF auswählen") + '</button></div>'];
+    if (this._bonError) parts.push('<p class="prhelp prpackerror" role="alert">' + esc(this._bonError) + '</p>');
+    if (this._bonNotice) parts.push('<p class="prhelp" role="status">' + esc(this._bonNotice) + '</p>');
+    const receipts = this._bonReceipts || [];
+    for (const r of receipts) {
+      const fp = String(r?.bon_fingerprint || "");
+      const items = Array.isArray(r?.items) ? r.items : [];
+      const manual = !!r?.manual_price_required;
+      parts.push('<section class="prpackage"><h4>Bon vom ' + esc(efcDeDate(r?.bon_date)) + ' · ' + items.length + ' Positionen</h4>');
+      if (manual) parts.push('<p class="prhelp">Der Bon enthält Rabatte: bezahlten Einzelpreis je Artikel selbst eintragen.</p>');
+      items.forEach((it, i) => {
+        const key = fp + ":" + i;
+        const line = esc(efcEuro(it?.quantity)) + ' × ' + (it?.unit_eur != null ? esc(efcEuro(it.unit_eur)) + ' €' : '–') +
+          ' = ' + esc(efcEuro(it?.total_eur)) + ' €';
+        if (!it?.eligible) {
+          parts.push('<div class="bonitem bonmuted"><b>' + esc(it?.name) + '</b><small>' + line + ' · nicht übernehmbar' +
+            (it?.reason ? ' (' + esc(it.reason) + ')' : '') + '</small></div>');
+          return;
+        }
+        const ean = keep.has("e" + key) ? keep.get("e" + key) : (it?.product_code || "");
+        const price = keep.has("p" + key) ? keep.get("p" + key) : (manual ? "" : efcEuro(it?.unit_eur));
+        parts.push('<div class="bonitem"><b>' + esc(it?.name) + '</b><small>' + line + '</small><div class="prfields">' +
+          '<input data-bonean="' + esc(key) + '" aria-label="EAN für ' + esc(it?.name) + '" inputmode="numeric" maxlength="13" autocomplete="off" list="bonsuggest" ' +
+          'placeholder="EAN am Produkt (leer = überspringen)" value="' + esc(ean) + '">' +
+          '<input data-bonprice="' + esc(key) + '" aria-label="Bezahlter Einzelpreis für ' + esc(it?.name) + '" inputmode="decimal" ' +
+          (manual ? 'placeholder="max. ' + esc(efcEuro(it?.unit_eur)) + ' €"' : 'readonly') + ' value="' + esc(price) + '"></div></div>');
+      });
+      parts.push('<p class="prhelp">Beim Übernehmen wird der Bon abgeschlossen; Positionen ohne EAN werden nicht gespeichert.</p>' +
+        '<div class="prfoot"><button type="button" data-act="bondiscard" data-fp="' + esc(fp) + '"' + busy + '>Bon verwerfen</button>' +
+        '<button type="button" data-act="bonconfirm" data-fp="' + esc(fp) + '"' + busy + '>Geprüfte übernehmen</button></div></section>');
+    }
+    if (!receipts.length && !this._bonBusy) parts.push('<p class="prhelp">Kein Bon in Prüfung.</p>');
+    parts.push('<datalist id="bonsuggest">' + (this._bonSuggest || []).map(s =>
+      '<option value="' + esc(s.code) + '">' + esc(s.label) + '</option>').join("") + '</datalist>');
+    parts.push('<div class="prfoot"><button type="button" data-act="bonclose">Schließen</button></div>');
+    body.innerHTML = parts.join("");
+  }
+  async _uploadBon(file) {
+    if (this._bonBusy) return;
+    const entry = this._bonEntry || this._priceEntry;
+    this._bonError = "";
+    this._bonNotice = "";
+    if (!entry) this._bonError = "Einkaufsliste-Integration nicht gefunden.";
+    else if (!file || !(file.size > 0)) this._bonError = "Die Datei ist leer.";
+    else if (file.size > EFC_BON_MAX_BYTES) this._bonError = "PDF ist zu groß (max. 500 KB). Nur Text-PDFs vom Kaufland-Bon werden unterstützt.";
+    if (this._bonError) { this._drawBonDialog(); return; }
+    this._bonBusy = true;
+    this._drawBonDialog();
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (String.fromCharCode.apply(null, bytes.subarray(0, 5)) !== "%PDF-") throw new Error("Keine PDF-Datei.");
+      const res = await this._hass.callWS({
+        type: "call_service", domain: "einkaufsliste", service: "import_receipt_pdf",
+        service_data: { entry_id: entry, pdf_base64: efcBytesToB64(bytes) }, return_response: true,
+      });
+      const data = res?.response || res || {};
+      this._bonNotice = "Bon vom " + efcDeDate(data.bon_date) + " gelesen: " + (data.item_count ?? 0) +
+        " Positionen. EANs prüfen und übernehmen.";
+    } catch (err) {
+      this._bonError = String((err && (err.message || err.code)) || err || "Bon konnte nicht gelesen werden.");
+    } finally {
+      this._bonBusy = false;
+      this._drawBonDialog();
+    }
+  }
+  async _confirmBon(fp) {
+    if (this._bonBusy) return;
+    const entry = this._bonEntry || this._priceEntry;
+    const rec = (this._bonReceipts || []).find(r => r?.bon_fingerprint === fp);
+    if (!rec || !entry) return;
+    const items = Array.isArray(rec.items) ? rec.items : [];
+    const manual = !!rec.manual_price_required;
+    const inputs = this._bonInputs();
+    const selections = [];
+    this._bonError = "";
+    this._bonNotice = "";
+    for (let i = 0; i < items.length && !this._bonError; i++) {
+      const it = items[i];
+      if (!it?.eligible) continue;
+      const code = (inputs.get("e" + fp + ":" + i) || "").replace(/\s+/g, "");
+      if (!code) continue;
+      if (!efcValidEan(code)) {
+        this._bonError = `EAN bei „${it.name}“ ist ungültig (EAN-8 oder EAN-13 mit Prüfziffer).`;
+      } else if (it.product_code && it.product_code !== code) {
+        this._bonError = `EAN bei „${it.name}“ weicht von der EAN auf dem Bon ab.`;
+      } else {
+        let price = String(it.unit_eur ?? "");
+        if (manual) {
+          price = efcCents(inputs.get("p" + fp + ":" + i));
+          if (!price || Math.round(Number(price) * 100) > Math.round(Number(it.unit_eur) * 100))
+            this._bonError = `Bezahlten Einzelpreis bei „${it.name}“ prüfen (max. ${efcEuro(it.unit_eur)} €).`;
+        }
+        if (!this._bonError) selections.push({ index: i, product_code: code, price_eur: price });
+      }
+    }
+    if (!this._bonError && !selections.length) this._bonError = "Mindestens bei einem Artikel die geprüfte EAN eintragen.";
+    if (!this._bonError && selections.length > 50) this._bonError = "Höchstens 50 Artikel pro Bon übernehmen.";
+    if (this._bonError) { this._drawBonDialog(); return; }
+    this._bonBusy = true;
+    this._drawBonDialog();
+    try {
+      const res = await this._hass.callWS({
+        type: "call_service", domain: "einkaufsliste", service: "confirm_receipt_pending",
+        service_data: { entry_id: entry, fingerprint: fp, selections_json: JSON.stringify(selections) },
+        return_response: true,
+      });
+      const data = res?.response || res || {};
+      this._bonReceipts = (this._bonReceipts || []).filter(r => r?.bon_fingerprint !== fp);
+      this._bonNotice = (data.imported ?? selections.length) + " Bonpreise übernommen.";
+      this._updateBonBadge();
+      this._toast(this._bonNotice);
+    } catch (err) {
+      this._bonError = String((err && (err.message || err.code)) || err || "Übernahme fehlgeschlagen.");
+    } finally {
+      this._bonBusy = false;
+      this._drawBonDialog();
+    }
+  }
+  async _discardBon(fp) {
+    const entry = this._bonEntry || this._priceEntry;
+    if (this._bonBusy || !fp || !entry) return;
+    this._bonBusy = true;
+    this._bonError = "";
+    this._bonNotice = "";
+    this._drawBonDialog();
+    try {
+      await this._hass.callService("einkaufsliste", "clear_receipt_pending", { entry_id: entry, fingerprint: fp });
+      this._bonReceipts = (this._bonReceipts || []).filter(r => r?.bon_fingerprint !== fp);
+      this._bonNotice = "Bon verworfen. Er kann erneut hochgeladen werden.";
+      this._updateBonBadge();
+    } catch (err) {
+      this._bonError = String((err && (err.message || err.code)) || err || "Verwerfen fehlgeschlagen.");
+    } finally {
+      this._bonBusy = false;
+      this._drawBonDialog();
+    }
   }
 
 
@@ -1200,6 +1469,11 @@ class EinkaufFlexCard extends HTMLElement {
       case "prpacksave": return this._saveKauflandPackage();
       case "prpackrevoke": return this._revokeKauflandPackage(d.code);
       case "priceempty": return this._savePrice("");
+      case "bonopen": return this._openBon();
+      case "bonclose": return this._closeBon();
+      case "bonpick": return this._pickBon();
+      case "bonconfirm": return this._confirmBon(d.fp);
+      case "bondiscard": return this._discardBon(d.fp);
       case "cat":
         this._openCat = this._openCat === d.cat ? null : d.cat; return this._renderDyn();
       case "qplus":

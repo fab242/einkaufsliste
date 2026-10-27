@@ -98,3 +98,11 @@
 ## 2026-10-27 – Einzelner PDF-Eingang und atomare manuelle Freigabe
 
 Der iOS-PDF-Import aus PR #27 bleibt der einzige PDF-Eingang. Die Übernahme in Preiszeilen muss ausdrücklich EAN und bezahlten Einzelpreis prüfen und Preisarchiv plus PDF-Fingerprint in einem privaten atomaren Store-Snapshot persistieren. Die Packungsbestätigung aus PR #29 bleibt eine davon unabhängige ausdrückliche Benutzeraktion. Keine automatisierte Kaufland-API und kein automatischer Import.
+
+## 2026-10-27 – Bon-Upload in der Flex-Karte, nur iPhone
+
+- Ein generierter iOS-Kurzbefehl ist nicht importierbar: iOS akzeptiert seit iOS 15 nur von Apple signierte Kurzbefehle. Das Teilen-Menü der HA-Companion-App nimmt nur Text/URLs, keine Dateien an.
+- Stattdessen erhält die Einkauf-Flex-Karte einen Upload-Knopf, der **ausschließlich auf iPhone-Geräten** (User-Agent `iPhone`/`iPod`) erscheint. Er nutzt die HA-Anmeldung der App; kein Langzeit-Token, keine URL im Gerät.
+- Die Karte ist nur ein weiterer Client des **einzigen PDF-Eingangs** `import_receipt_pdf`; Bestätigung über `confirm_receipt_pending`, Verwerfen über `clear_receipt_pending`. Kein Backend-Umbau.
+- EAN-Eingabe bleibt ausdrücklich je Artikel; Vorschläge nur aus bereits gewählten/bestätigten EANs, keine Namenszuordnung. Ohne Rabatt ist der Bon-Stückpreis fest, bei Rabatt muss der bezahlte Preis selbst eingetragen werden.
+- Netzwerkordner-Variante (Samba + Ordnerüberwachung) verworfen: mehr Einrichtung und Abhängigkeit vom HA-Installationstyp.
