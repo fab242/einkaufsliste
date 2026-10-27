@@ -78,7 +78,7 @@ class ReceiptPendingSensor(SensorEntity):
     def __init__(self, entry):
         self._entry = entry
         self._attr_unique_id = f"{entry.entry_id}_{SENSOR_RECEIPT_PENDING}"
-        self._pending: dict = {}  # fingerprint → {items, bon_date, bon_store, imported_at}
+        self._pending: dict = {}  # ephemeral parsed bon positions; no raw PDF
 
     @property
     def native_value(self) -> int:
@@ -95,6 +95,7 @@ class ReceiptPendingSensor(SensorEntity):
                 ATTR_RECEIPT_BON_STORE: data.get("bon_store"),
                 ATTR_RECEIPT_IMPORTED_AT: data.get("imported_at"),
                 ATTR_RECEIPT_ITEMS: data.get("items", []),
+                "manual_price_required": bool(data.get("manual_price_required")),
             })
         return {
             "pending_receipts": receipts,
@@ -102,13 +103,14 @@ class ReceiptPendingSensor(SensorEntity):
         }
 
     def set_pending(self, fingerprint: str, bon_date: str, bon_store: str,
-                    imported_at: str, items: list) -> None:
+                    imported_at: str, items: list, manual_price_required=False) -> None:
         """Store parsed receipt items waiting for manual EAN confirmation."""
         self._pending[fingerprint] = {
             "bon_date": bon_date,
             "bon_store": bon_store,
             "imported_at": imported_at,
             "items": items,
+            "manual_price_required": manual_price_required,
         }
         self.async_write_ha_state()
 
