@@ -188,3 +188,12 @@ Hinweis: Frühere offene Installationsaufgaben sind als historische Planungsstä
 - [ ] Vor einem zukünftigen HA-Rollout aktuelle Installation sichern und separat freigeben.
 - [ ] Exakte Packungsbestätigung und Aufrufer-/Berechtigungsprüfung für einen späteren Importservice separat planen.
 - [ ] Offizielle deutsche Card-XTRA-API-/Authentifizierungsfreigabe abklären; keine privaten API-Aufrufe vor Bestätigung.
+
+## Kaufland: sichere EAN-/Packungsbestätigung (27.10.2026)
+
+- [x] Einmalige ausdrückliche EAN-/Packungsbestätigung innerhalb des Produktdialogs auf eigenem Feature-Branch implementieren.
+- [x] Ausdrücklichen Widerruf mit Erhalt historischer Preise und bestehender HMAC-Dublettenprüfung ergänzen.
+- [x] Bestätigungen für den gesperrten Offline-Bonimport passend zu `kaufland_verified_products` speichern, ohne bestehende automatische Produktwahl aufzuwerten.
+- [ ] CI und PR zur Version `0.6.5`/`1.11.4` prüfen; Merge nach `main` nur separat freigeben.
+- [ ] HA-Installation separat freigeben, aktuelle Dateien/Daten sichern und UI praktisch testen. Keine GitHub-/HACS-Installation annehmen.
+- [ ] Deutschen Kaufland-Card-XTRA-API-Vertrag und Erlaubnis zur automatischen Abfrage sowie authentifizierten sicheren Bon-Abruf klären; weiterhin keine API- oder Kontotests.
