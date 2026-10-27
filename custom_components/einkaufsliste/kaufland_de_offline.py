@@ -97,7 +97,7 @@ def _trusted(verified_products: object) -> dict:
                 "variant_id", "pack_quantity", "pack_unit"}:
             raise ValueError("Invalid trusted product")
         variant = product["variant_id"]
-        if type(variant) is not str or not _ID.fullmatch(variant):
+        if type(variant) is not str or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}", variant):
             raise ValueError("Invalid trusted variant id")
         pack = _package({"quantity": product["pack_quantity"], "unit": product["pack_unit"]})
         normalized[ean] = (variant, pack)
