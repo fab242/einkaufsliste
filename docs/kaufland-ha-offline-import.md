@@ -1,7 +1,6 @@
 # Kaufland: Offline-verifizierter Bonimport in den Home-Assistant-Store
 
-Stand: 27.10.2026. **Nur Feature-Branch, noch kein Merge nach main und
-keine Installation in Home Assistant.**
+Stand: 27.10.2026. **PR #26 ist auf main gemergt (Commit `6559dec47854`); keine Installation in Home Assistant bestätigt.**
 
 ## Grenzen und Sicherheitsmodell
 
