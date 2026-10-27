@@ -16,3 +16,14 @@ jobs:
       - run: python -m unittest discover -v
       # The tests/ directory has no __init__.py; default discovery skips it.
       - run: python -m unittest discover -s tests -p 'test_kaufland_de_offline.py' -v
+  ha-core-smoke:
+    # Loads the integration in real Home Assistant core (setup, service schemas,
+    # PDF intake, confirmation). Catches errors the stub-based tests cannot.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install pytest-homeassistant-custom-component==0.13.316 pypdf==6.21.2
+      - run: python -m pytest tests_ha -v -o asyncio_mode=auto -o asyncio_default_fixture_loop_scope=function -p no:cacheprovider
