@@ -1,5 +1,5 @@
 /* Einkauf Flex Card – eine Einkaufsliste mit Favoriten in Kategorien, Neumorph-Stil (Home Flex) */
-const EFC_VERSION = "1.11.4";
+const EFC_VERSION = "1.12.1";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const norm = (s) => String(s || "").trim().toLowerCase();
 
