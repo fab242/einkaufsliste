@@ -345,7 +345,7 @@ async def async_setup_entry(hass, entry):
                 vol.Required("entry_id"): str,
                 vol.Required("product_code"): str,
                 vol.Required("variant_id"): str,
-                vol.Required("pack_quantity"): vol.All(vol.Coerce(int), vol.Range(min=1, max=1000000)),
+                vol.Required("pack_quantity"): vol.All(vol.IsInstance(int), vol.Range(min=1, max=1000000)),
                 vol.Required("pack_unit"): vol.In(("g", "ml", "Stück")),
                 vol.Required("confirmed"): bool,
             }))
