@@ -9,8 +9,8 @@ Dieser Workflow ermöglicht es, einen Kaufland-Kassenbon direkt aus einer iOS-Ap
 | Bedingung | Details |
 |---|---|
 | Tailscale | Auf iPhone **und** HA-Host aktiv; Tailscale-IP des HA bekannt |
-| HA-Zugriffstoken | Langlebiges Token in HA unter Profil → Sicherheit → Langlebige Zugriffstoken |
-| HA-entry_id | `01M5SHRJNPC6GK1E69ECDZRGZ4` (aus `sensor.einkaufsliste_preisübersicht` → entry_id) |
+| HA-Zugriffstoken | Nur für privaten HA-Zugriff; Token wie ein Passwort behandeln, nicht in Git, Screenshots, Logs oder geteilten Kurzbefehlen speichern. Wenn möglich kürzer gültige, widerrufbare Anmeldemethode bevorzugen. |
+| HA-entry_id | `<DEINE_ENTRY_ID>` (aus `sensor.einkaufsliste_preisübersicht` → entry_id) |
 | iOS-Kurzbefehle | App vorinstalliert (ab iOS 13) |
 | PDF | Textbasierter Kaufland-Bon (kein Foto/Scan), max 512 KiB |
 
@@ -38,7 +38,7 @@ Dieser Workflow ermöglicht es, einen Kaufland-Kassenbon direkt aus einer iOS-Ap
 ### Aktion 4 – JSON-Body zusammenbauen
 - **„Text"**-Aktion mit folgendem Inhalt (Variablen per Magic Variable einfügen):
 ```
-{"entry_id":"01M5SHRJNPC6GK1E69ECDZRGZ4","pdf_base64":"[pdf_base64]"}
+{"entry_id":"<DEINE_ENTRY_ID>","pdf_base64":"[pdf_base64]"}
 ```
 - Ergebnis speichern in Variable: `body`
 
@@ -104,3 +104,43 @@ Der Sensor `sensor.einkaufsliste_receipt_pending` enthält alle erkannten Positi
 | Keine Antwort / Timeout | Tailscale auf iPhone und HA-Host aktiv? HA läuft? |
 | `item_count: 0` | Bon-Layout nicht erkannt – Layout an fab242/einkaufsliste melden (anonymisiert) |
 | Doppelter Bon | Gleicher Bon wird automatisch abgewiesen (Fingerprint-Schutz) |
+
+
+## Bestätigter Preisimport nach dem iOS-Teilen (Feature-Branch)
+
+Der bisherige iOS-Import über `import_receipt_pdf` und den Pending-Sensor bleibt
+unverändert. **Er speichert noch keine Preiszeilen.** Nur nach der bewussten
+Prüfung aller ausgewählten Produkt-EANs und bezahlten Stückpreise darf der
+neue HA-Dienst `einkaufsliste.confirm_receipt_pending` aufgerufen werden.
+
+Im Home-Assistant-Entwicklerwerkzeug Aktionen wird dafür der Fingerprint aus
+dem Pending-Sensor zusammen mit `entry_id` und einem JSON-Array ausdrücklich
+bestätigter Produkte verwendet:
+
+```yaml
+action: einkaufsliste.confirm_receipt_pending
+data:
+  entry_id: "<DEINE_ENTRY_ID>"
+  fingerprint: "<BON_FINGERPRINT>"
+  selections_json: '[{"index":0,"product_code":"4066447319637","price_eur":"1.25"}]'
+```
+
+Beispielwerte sind **synthetisch**, nicht aus persönlichen Bons. Der `index`
+bezieht sich auf die ausgewählte Position der Vorschau, `product_code`
+muss am Produkt geprüft und `price_eur` der tatsächliche Einzelpackungspreis
+sein. Ungenaue Gewichtsartikel, Pfand, Retouren und ungültige EANs werden
+verworfen. Bei Bonrabatten keine Stückpreise automatisch schätzen: den
+wirklich bezahlten Betrag gesondert prüfen. Vollständige Vorabprüfung,
+gemeinsamer privater atomarer Speicher von Preiszeilen und Fingerprint
+und dauerhafte Dublettenabwehr gelten nur für erfolgreich bestätigte Importe.
+Nach Erfolg wird die betreffende ausstehende Sensor-Vorschau gelöscht.
+
+**Sicherheit:** Keine echten Tokens, IPs, Konfigurationskennungen, echten
+Bons, kompletten HTTP-Antworten oder Einkaufsdaten in GitHub kopieren.
+Ein langlebiges Bearer-Token ist besonders schutzbedürftig.
+`http://` nur durch einen eigenen, ausdrücklich sicheren lokalen
+Verbindungspfad verwenden; vorzugsweise HTTPS mit gültigem Zertifikat
+über Tailscale. Ein geteiltes iOS-Kurzbefehl-Exportpaket darf niemals
+Zugangstoken enthalten. Für realen HA-Einsatz ist eine separate
+Installationsfreigabe erforderlich; der neue Dienst existiert bis dahin
+nur im Feature-Branch.
