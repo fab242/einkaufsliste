@@ -172,3 +172,4 @@
 - Branch `feature/iphone-bon-upload-20261027`: Flex-Karte 1.13.0 mit Upload-Knopf nur auf dem iPhone, Prüfdialog, Bestätigen/Verwerfen.
 - Node-Vertragstests und Browserprüfung (iPhone/iPad/Android/Desktop-Emulation) bestanden; kein Test mit echtem Bon und kein Test in der echten HA-App.
 - Kein Merge, keine HA-Installation.
+- Nachtrag: `manifest.json` deklarierte `pypdf` nicht, obwohl der PDF-Leser es importiert; Home Assistant hätte das Paket nicht installiert. Backend 0.7.3 ergänzt `pypdf==6.21.2` (gleiche Version wie CI) samt Regressionstest.

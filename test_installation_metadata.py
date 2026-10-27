@@ -23,6 +23,17 @@ class InstallationMetadataTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertTrue((INTEGRATION / path).is_file())
 
+    def test_pdf_dependency_declared(self):
+        # kaufland_receipt.py imports pypdf; Home Assistant only installs
+        # packages listed in the manifest. Keep the pin aligned with CI.
+        manifest = json.loads((INTEGRATION / "manifest.json").read_text(encoding="utf-8"))
+        receipt = (INTEGRATION / "kaufland_receipt.py").read_text(encoding="utf-8")
+        workflow = (ROOT / ".github" / "workflows" / "ha-validation.yml").read_text(encoding="utf-8")
+        self.assertIn("from pypdf import", receipt)
+        pins = [r for r in manifest["requirements"] if r.startswith("pypdf==")]
+        self.assertEqual(len(pins), 1)
+        self.assertIn(pins[0], workflow)
+
 
 if __name__ == "__main__":
     unittest.main()

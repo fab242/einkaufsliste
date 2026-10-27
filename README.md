@@ -1,8 +1,8 @@
 # Einkaufsliste – Produktpreise direkt in Home Assistant
 
-## iPhone-Bon-Upload in der Flex-Karte – Feature-Branch (27.10.2026)
+## iPhone-Bon-Upload in der Flex-Karte (27.10.2026)
 
-**Nur auf `feature/iphone-bon-upload-20261027` (Pull Request), nicht nach `main` gemergt und nicht in Home Assistant installiert.** Kandidatenversion Einkauf-Flex-Karte **1.13.0**; Backend unverändert **0.7.2**. Im laufenden Home Assistant ist derzeit noch eine ältere Version ohne die PDF-Dienste installiert (Dienstliste am 27.10.2026 geprüft).
+**Per PR #31 nach `main` gemergt.** Einkauf-Flex-Karte **1.13.0**; Backend **0.7.3** deklariert `pypdf` als Manifest-Abhängigkeit, damit Home Assistant den PDF-Leser installiert (vorher fehlte die Angabe). Installation in Home Assistant erfolgt separat und wird in `STATUS.md` dokumentiert.
 
 Die Einkauf-Flex-Karte zeigt **ausschließlich auf dem iPhone** einen Upload-Knopf: PDF aus Dateien/iCloud Drive wählen, erkannte Positionen im Dialog prüfen, EAN je Artikel eintragen, dann „Geprüfte übernehmen“ (`confirm_receipt_pending`) oder „Bon verwerfen“ (`clear_receipt_pending`). Die Karte ist nur ein weiterer Client des einzigen PDF-Eingangs `import_receipt_pdf`; kein Token, keine URL und kein Kurzbefehl nötig. Keine automatische EAN-Zuordnung per Produktname. Anleitung: [docs/ios-bon-import.md](docs/ios-bon-import.md).
 
