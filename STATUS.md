@@ -186,4 +186,11 @@
 
 - Branch `feature/bon-ean-scan-remember-20261027`: Backend 0.8.0, Flex-Karte 1.14.0. Scan-Knopf je Bonposition (HA-App-Scanner), gemerkte Bon-Text→EAN-Vorschläge.
 - Tests: Python (inkl. neuer Merk-Tests), Karten-Vertragstests (Scan über External Bus, UPC-A, Abbruch, Weiterleitung), HA-Core-Smoke-Test über zwei Bons, Browserprüfung. Kein Test mit dem echten App-Scanner.
-- Nicht gemergt, nicht in HA installiert.
+- Per PR #35 nach `main` gemergt (`1eea642`); Installation siehe nächster Abschnitt.
+
+## 2026-10-28 – HA-Installation Backend 0.8.0 / Flex-Karte 1.14.0
+
+- Nach ausdrücklicher Freigabe installiert: `kaufland_pending_confirm.py`, `__init__.py`, `manifest.json` (byte-genaue Größen geprüft) und Inline-Dashboard-Ressource der Flex-Karte 1.14.0 (SHA-256 identisch mit `main` `1eea642`).
+- Sicherung: `custom_components/einkaufsliste/_rollback_20261028_v073_to_v080/` (alte Datei + `RESTORE.md`; Vorstand Commit 3f46f6e, Karte 1.13.0).
+- HA neu gestartet: 18 Dienste, `sensor.einkaufsliste_bon_ausstehend` vorhanden, keine Fehler im Log. Synthetischer Test-Import liefert `suggested_count`/`suggested_code` (neuer Code aktiv); Testbon ohne Bestätigung verworfen, keine Preise oder Zuordnungen gespeichert.
+- Offen: Praxistest mit dem Barcode-Scanner der HA-iPhone-App (Frontend-Cache leeren).
