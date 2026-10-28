@@ -215,3 +215,11 @@
 - Branch `feature/bon-simple-0100`: Bon-Dialog „Was hast du gekauft?“ (Variante A+B): Einträge + Favoriten mit vorgeschlagener Bon-Zeile, EAN optional (gemerkt/Scan/Scan-Serie), ein Knopf „Preise speichern“.
 - Backend: `receipt_items.py`, Dienste `receipt_suggestions`, `receipt_match_scan`, `save_receipt_items`; Coordinator zeigt Bonpreis je Eintragsname; OFF-Einzelabruf nur bei unbekannter gescannter EAN.
 - **Nicht durchgeführt:** Merge, Installation (jeweils gesonderte Freigabe; vorher Backup).
+
+## 2026-10-28 – HA-Installation Backend 0.10.0 / Flex-Karte 1.16.0
+
+- PR #40 nach `main` gemergt (`6d9632d`). Vorher HA-Backup `b88a70ec` („vor einkaufsliste 0.10.0 2026-10-28“, ohne DB) bestätigt.
+- Installiert (byte-genaue Größen geprüft): `__init__.py`, `coordinator.py`, `manifest.json`, `off_catalog.py`, `price_reset.py`, `services.yaml`, neu `receipt_items.py`.
+- Flex-Karte 1.16.0 als Datei `/config/www/einkauf-flex-card-1.16.0.js` (106800 Bytes, identisch mit `main`); bestehende Dashboard-Ressource `ecc217be…` von Inline-Code auf `/local/einkauf-flex-card-1.16.0.js` umgestellt (versionierter Pfad gegen Browser-Cache).
+- HA neu gestartet: 22 Dienste inkl. `receipt_suggestions`, `receipt_match_scan`, `save_receipt_items`; Sensoren aktiv, keine Fehler im Log.
+- **Offen:** Praxistest mit echtem Kaufland-Bon und Scan-Serie in der HA-iOS-App (App ggf. neu laden).
