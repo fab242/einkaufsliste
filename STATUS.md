@@ -201,3 +201,11 @@
 - Löscht Bonpreise, Bon-/Import-Dubletten, offene Bons, gemerkte Bon-Text→EAN/Eintrag-Zuordnungen, Produkt-/Marktauswahl je Eintrag, Varianten-/Barcode-/Angebotsverknüpfungen und Kaufland-Paketbestätigungen. Liste, Favoriten, Marktauswahl und Konfiguration bleiben.
 - **Nicht durchgeführt:** Merge, Installation, Reset in HA (jeweils gesonderte Freigabe; vorher Backup).
 - Danach geplant: 0.10.0 vereinfachter Bon-Ablauf (Variante A+B: Listeneinträge mit automatischem Bon-Vorschlag, EAN automatisch/optional scannen, „alles nacheinander scannen").
+
+## 2026-10-28 – HA-Installation Backend 0.9.1 und Preisdaten-Reset
+
+- PR #37 (0.9.0) und PR #38 (0.9.1) nach `main` gemergt (`b0b2f11`).
+- Vor der Installation HA-Backup `7781dfaa` („vor einkaufsliste 0.9.1 reset 2026-10-28“, ohne DB) erstellt und in der Liste bestätigt.
+- Installiert (byte-genaue Größen geprüft): `__init__.py`, `kaufland_pending_confirm.py`, `sensor.py`, `services.yaml`, `manifest.json`, neu `price_reset.py`. HA neu gestartet; 19 Dienste inkl. `reset_price_data`, keine Fehler im Log.
+- Flex-Karte bleibt bewusst **1.14.0** (1.15.0 nicht ausgerollt; der Bon-Dialog wird in 0.10.0 ersetzt).
+- `reset_price_data` mit `confirm: true` ausgeführt: entfernt 1 Bonpreis, 1 Bon-Dublette, 1 gemerkte Bon-Text→EAN-Zuordnung, 1 Produktauswahl; keine offenen Bons. Danach: 0 Bonpreise, 0 Barcode-Links, keine Produktauswahl; Einkaufsliste unverändert.
