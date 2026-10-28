@@ -194,3 +194,10 @@
 - Sicherung: `custom_components/einkaufsliste/_rollback_20261028_v073_to_v080/` (alte Datei + `RESTORE.md`; Vorstand Commit 3f46f6e, Karte 1.13.0).
 - HA neu gestartet: 18 Dienste, `sensor.einkaufsliste_bon_ausstehend` vorhanden, keine Fehler im Log. Synthetischer Test-Import liefert `suggested_count`/`suggested_code` (neuer Code aktiv); Testbon ohne Bestätigung verworfen, keine Preise oder Zuordnungen gespeichert.
 - Offen: Praxistest mit dem Barcode-Scanner der HA-iPhone-App (Frontend-Cache leeren).
+
+## Update 2026-10-28: Preisdaten-Reset 0.9.1 (Feature-Branch)
+
+- Branch `feature/reset-price-data-091`: neuer Dienst `einkaufsliste.reset_price_data` (Pflichtfeld `confirm: true`), atomar im privaten HA-Store.
+- Löscht Bonpreise, Bon-/Import-Dubletten, offene Bons, gemerkte Bon-Text→EAN/Eintrag-Zuordnungen, Produkt-/Marktauswahl je Eintrag, Varianten-/Barcode-/Angebotsverknüpfungen und Kaufland-Paketbestätigungen. Liste, Favoriten, Marktauswahl und Konfiguration bleiben.
+- **Nicht durchgeführt:** Merge, Installation, Reset in HA (jeweils gesonderte Freigabe; vorher Backup).
+- Danach geplant: 0.10.0 vereinfachter Bon-Ablauf (Variante A+B: Listeneinträge mit automatischem Bon-Vorschlag, EAN automatisch/optional scannen, „alles nacheinander scannen").

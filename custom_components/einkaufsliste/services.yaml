@@ -395,3 +395,24 @@ confirm_receipt_pending:
       selector:
         text:
           multiline: true
+
+reset_price_data:
+  name: Alle Preisdaten zurücksetzen
+  description: >-
+    Löscht Bonpreise, Bon-Dubletten, offene Bons, gemerkte Bon-Zuordnungen,
+    Produkt-/Marktauswahl je Eintrag, Barcode-/Varianten-/Angebotsverknüpfungen
+    und Kaufland-Paketbestätigungen. Einkaufsliste, Favoriten, Marktauswahl und
+    Konfiguration bleiben erhalten. Nicht rückgängig zu machen – vorher Backup.
+  fields:
+    entry_id:
+      name: Konfigurationseintrag
+      required: true
+      selector:
+        config_entry:
+          integration: einkaufsliste
+    confirm:
+      name: Wirklich zurücksetzen
+      description: Muss aktiviert sein.
+      required: true
+      selector:
+        boolean: {}

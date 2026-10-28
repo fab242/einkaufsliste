@@ -10,6 +10,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .kaufland_pending_confirm import async_commit_pending, with_suggestions
+from .price_reset import async_reset_price_data
 from .const import DOMAIN, PLATFORMS, SENSOR_RECEIPT_PENDING
 from .coordinator import EinkaufslisteCoordinator
 from .product_catalog import DEFAULT_CATALOG, normalize
@@ -44,6 +45,7 @@ SERVICE_KAUFLAND_PACKAGE_REVOKE = "revoke_kaufland_package"
 SERVICE_RECEIPT_PDF = "import_receipt_pdf"
 SERVICE_RECEIPT_PDF_CLEAR = "clear_receipt_pending"
 SERVICE_RECEIPT_PDF_CONFIRM = "confirm_receipt_pending"
+SERVICE_PRICE_RESET = "reset_price_data"
 
 
 class PreferenceStore:
@@ -396,6 +398,21 @@ async def _async_clear_receipt_pending(call: ServiceCall):
     sensor.clear_pending(call.data["fingerprint"])
 
 
+async def _async_reset_price_data(call: ServiceCall):
+    """Explicitly wipe all price-related data (keeps list, markets, config)."""
+    coordinator = _find_entry(call.hass, call.data["entry_id"])
+    try:
+        removed = await async_reset_price_data(
+            coordinator.store, confirm=call.data["confirm"])
+    except ValueError as err:
+        raise vol.Invalid(str(err)) from err
+    sensor = _receipt_pending_sensor(call.hass, call.data["entry_id"])
+    pending = sensor.clear_all_pending() if sensor is not None else 0
+    coordinator._selected_price_cache.clear()
+    await coordinator.async_request_refresh()
+    return {"removed": removed, "pending_receipts_cleared": pending}
+
+
 async def async_setup_entry(hass, entry):
     storage = Store(hass, 1, DOMAIN + "_" + entry.entry_id,
                     private=True, atomic_writes=True)
@@ -542,6 +559,13 @@ async def async_setup_entry(hass, entry):
                 vol.Required("entry_id"): str,
                 vol.Required("fingerprint"): vol.All(str, vol.Length(min=16, max=128)),
             }))
+    if not hass.services.has_service(DOMAIN, SERVICE_PRICE_RESET):
+        hass.services.async_register(
+            DOMAIN, SERVICE_PRICE_RESET, _async_reset_price_data,
+            schema=vol.Schema({
+                vol.Required("entry_id"): str,
+                vol.Required("confirm"): bool,
+            }), supports_response=SupportsResponse.OPTIONAL)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
@@ -574,4 +598,5 @@ async def async_unload_entry(hass, entry):
             hass.services.async_remove(DOMAIN, SERVICE_RECEIPT_PDF)
             hass.services.async_remove(DOMAIN, SERVICE_RECEIPT_PDF_CONFIRM)
             hass.services.async_remove(DOMAIN, SERVICE_RECEIPT_PDF_CLEAR)
+            hass.services.async_remove(DOMAIN, SERVICE_PRICE_RESET)
     return unloaded

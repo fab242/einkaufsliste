@@ -150,5 +150,25 @@ async def test_setup_import_confirm_clear(hass):
         "entry_id": entry.entry_id, "pdf_base64": base64.b64encode(bon("000044")).decode()}, blocking=True)
     assert len(pending_state(hass).attributes["pending_receipts"]) == 1
 
+    # Explicit reset: refused without confirm, then wipes prices, pending bons and the
+    # duplicate register so the very same bon can be imported again.
+    assert "reset_price_data" in hass.services.async_services()[DOMAIN]
+    with pytest.raises(Exception):
+        await hass.services.async_call(DOMAIN, "reset_price_data", {
+            "entry_id": entry.entry_id, "confirm": False}, blocking=True)
+    assert len(pending_state(hass).attributes["pending_receipts"]) == 1
+    reset = await hass.services.async_call(DOMAIN, "reset_price_data", {
+        "entry_id": entry.entry_id, "confirm": True}, blocking=True, return_response=True)
+    print("reset response:", reset)
+    assert reset["removed"]["receipt_prices"] == 1 and reset["pending_receipts_cleared"] == 1
+    assert pending_state(hass).attributes["pending_receipts"] == []
+    rows = await hass.services.async_call(DOMAIN, "list_receipt_prices", {
+        "entry_id": entry.entry_id, "product_code": EAN}, blocking=True, return_response=True)
+    assert rows["count"] == 0, rows
+    again = await hass.services.async_call(DOMAIN, "import_receipt_pdf", {
+        "entry_id": entry.entry_id, "pdf_base64": base64.b64encode(bon("000042")).decode()},
+        blocking=True, return_response=True)
+    assert again["item_count"] == 2 and again["suggested_count"] == 0
+
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
