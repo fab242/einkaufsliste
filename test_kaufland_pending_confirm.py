@@ -166,3 +166,79 @@ class RememberedEanTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             asyncio.run(self.unit.async_commit_pending(prefs, pending(), FINGERPRINT, selections(price="1.20")))
         self.assertNotIn(self.unit.TEXT_EAN, prefs.data)
+
+
+def selections_with_item(ean=EAN, price="1.25", item="Wasser"):
+    return json.dumps([{"index": 0, "product_code": ean, "price_eur": price, "item": item}])
+
+
+class RememberedItemTests(unittest.TestCase):
+    """Confirmed bon text -> shopping-list-item pairs are remembered and only suggested."""
+
+    def setUp(self):
+        import_pure_module()
+        self.unit = importlib.import_module("custom_components.einkaufsliste.kaufland_pending_confirm")
+
+    def test_confirm_with_item_sets_item_selections(self):
+        prefs = Fixture()
+        asyncio.run(self.unit.async_commit_pending(prefs, pending(), FINGERPRINT, selections_with_item()))
+        disk = prefs.store.disk
+        # item_selections must contain an entry for "wasser" with the confirmed EAN
+        self.assertIn("wasser", disk["item_selections"])
+        sel = disk["item_selections"]["wasser"]
+        self.assertEqual(sel["product_code"], EAN)
+        self.assertEqual(sel["market"], "kaufland")
+        self.assertEqual(sel["product_source"], "receipt")
+
+    def test_confirm_without_item_does_not_overwrite_item_selections(self):
+        prefs = Fixture()
+        original = copy.deepcopy(prefs.data["item_selections"])
+        asyncio.run(self.unit.async_commit_pending(prefs, pending(), FINGERPRINT, selections()))
+        self.assertEqual(prefs.store.disk["item_selections"], original)
+
+    def test_confirm_with_item_remembers_text_item_mapping(self):
+        prefs = Fixture()
+        asyncio.run(self.unit.async_commit_pending(prefs, pending(), FINGERPRINT, selections_with_item()))
+        self.assertEqual(prefs.data[self.unit.TEXT_ITEM], {"synthetischer artikel": "Wasser"})
+
+    def test_with_suggestions_includes_suggested_item(self):
+        prefs = Fixture()
+        asyncio.run(self.unit.async_commit_pending(prefs, pending(), FINGERPRINT, selections_with_item()))
+        items = [
+            {"name": "Synthetischer Artikel", "eligible": True, "product_code": None},
+            {"name": "Anderes Produkt", "eligible": True, "product_code": None},
+            {"name": "Synthetischer Artikel", "eligible": False, "product_code": None},
+        ]
+        out = self.unit.with_suggestions(items, prefs.data)
+        self.assertEqual(out[0]["suggested_item"], "Wasser")
+        self.assertIsNone(out[1]["suggested_item"])
+        self.assertIsNone(out[2]["suggested_item"])
+        self.assertNotIn("suggested_item", items[0], "input items are not mutated")
+
+    def test_newer_item_confirmation_replaces_older(self):
+        prefs = Fixture()
+        asyncio.run(self.unit.async_commit_pending(prefs, pending(), FINGERPRINT, selections_with_item(item="Wasser")))
+        asyncio.run(self.unit.async_commit_pending(prefs, pending(), "b" * 64, selections_with_item(item="Mineralwasser")))
+        # TEXT_ITEM mapping always points to the most recently confirmed item name
+        self.assertEqual(prefs.data[self.unit.TEXT_ITEM], {"synthetischer artikel": "Mineralwasser"})
+        sel = prefs.data["item_selections"]
+        # New selection key is added; old one stays (user may keep it)
+        self.assertIn("mineralwasser", sel)
+        self.assertEqual(sel["mineralwasser"]["product_code"], EAN)
+
+    def test_item_with_whitespace_stripped(self):
+        prefs = Fixture()
+        asyncio.run(self.unit.async_commit_pending(prefs, pending(), FINGERPRINT, selections_with_item(item="  Wasser  ")))
+        self.assertEqual(prefs.data[self.unit.TEXT_ITEM], {"synthetischer artikel": "Wasser"})
+
+    def test_empty_item_not_stored(self):
+        prefs = Fixture()
+        asyncio.run(self.unit.async_commit_pending(prefs, pending(), FINGERPRINT, selections_with_item(item="")))
+        # Empty item string → mapping stays empty, item_selections unchanged
+        self.assertEqual(prefs.data.get(self.unit.TEXT_ITEM, {}), {})
+
+    def test_read_text_item_ignores_invalid_entries(self):
+        broken = {self.unit.TEXT_ITEM: {"x": "", "Upper Case": "Wasser", "ok": "Wasser"}}
+        result = self.unit.read_text_item(broken)
+        self.assertEqual(result, {"ok": "Wasser"})
+        self.assertEqual(self.unit.read_text_item({self.unit.TEXT_ITEM: ["bad"]}), {})
