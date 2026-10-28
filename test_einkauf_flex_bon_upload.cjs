@@ -96,7 +96,7 @@ async function run() {
     assert.equal(calls[0].service_data.entry_id, "test-entry");
     assert.equal(calls[0].service_data.pdf_base64, bytes.toString("base64"), "chunked base64 must be exact");
     assert.equal(card._bonBusy, false);
-    assert.match(fields.bonbody.innerHTML, /Bon vom 25\.10\.2026 gelesen: 3 Positionen/);
+    assert.match(fields.bonbody.innerHTML, /Bon vom 25\.10\.2026 gelesen \(3 Positionen\)/);
   }
 
   // 3. Too large / not a PDF / empty: no service call.
@@ -142,100 +142,145 @@ async function run() {
     assert.equal(off.card._bonReceipts.length, 0, "no pending tracking outside iPhone view");
   }
 
-  // 6. Dialog lists positions; ineligible rows have no inputs; price readonly without discounts.
-  {
-    const { card, fields } = makeCard(Flex);
-    card._bonReceipts = [pendingReceipt(false)];
-    card._drawBonDialog();
-    const html = fields.bonbody.innerHTML;
-    assert.match(html, /Bon vom 25\.10\.2026 · 3 Positionen/);
-    assert.match(html, /Synthetisches Produkt A/);
-    assert.match(html, /Pfand Synthetisch.*nicht übernehmbar \(Rueckgabe\/Pfand\)/);
-    assert.equal((html.match(/data-bonean=/g) || []).length, 2);
-    assert.doesNotMatch(html, new RegExp(`data-bonean="${FP}:1"`));
-    assert.match(html, new RegExp(`data-bonprice="${FP}:0"[^>]*readonly[^>]*value="1,29"`));
-    assert.match(html, /data-act="bonconfirm"/);
-    assert.match(html, /data-act="bondiscard"/);
-    assert.match(html, /data-act="bonpick"/);
-
-    const manual = makeCard(Flex);
-    manual.card._bonReceipts = [pendingReceipt(true)];
-    manual.card._drawBonDialog();
-    assert.match(manual.fields.bonbody.innerHTML, /enthält Rabatte/);
-    assert.match(manual.fields.bonbody.innerHTML, new RegExp(`data-bonprice="${FP}:0"[^>]*placeholder="max\\. 1,29 €"[^>]*value=""`));
-  }
-
-  // 7. Confirm sends only explicitly entered, valid EANs with bon unit price.
-  {
-    const inputs = [
-      input("bonean", `${FP}:0`, " 4006381333931 "),
-      input("bonprice", `${FP}:0`, "1,29"),
-      input("bonean", `${FP}:2`, ""),
-    ];
-    const { card, fields } = makeCard(Flex, { inputs });
-    card._bonReceipts = [pendingReceipt(false)];
-    const calls = [];
-    card._hass = { callWS: async msg => { calls.push(msg); return { response: { imported: 1, market: "kaufland" } }; } };
-    await card._confirmBon(FP);
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0].service, "confirm_receipt_pending");
-    assert.equal(calls[0].return_response, true);
-    assert.equal(calls[0].service_data.fingerprint, FP);
-    assert.deepEqual(JSON.parse(calls[0].service_data.selections_json),
-      [{ index: 0, product_code: "4006381333931", price_eur: "1.29" }]);
-    assert.equal(card._bonReceipts.length, 0);
-    assert.match(fields.bonbody.innerHTML, /1 Bonpreise übernommen/);
-  }
-
-  // 8. Invalid EAN, no EAN, or discounted price above bon price: nothing is written.
-  for (const [manual, inputs, pattern] of [
-    [false, [input("bonean", `${FP}:0`, "4006381333932")], /ungültig/],
-    [false, [], /Mindestens bei einem Artikel/],
-    [true, [input("bonean", `${FP}:0`, "4006381333931"), input("bonprice", `${FP}:0`, "1,30")], /Einzelpreis.*max\. 1,29/],
-  ]) {
-    const { card, fields } = makeCard(Flex, { inputs });
+  // Helper: card with list items/favourites and a hass mock answering by service.
+  const EAN1 = "4006381333931";
+  function flowCard(FlexCls, { manual = false, suggestions, scan, save, external } = {}) {
+    const made = makeCard(FlexCls);
+    const { card } = made;
+    card._items = [{ summary: "Produkt A", status: "completed" }, { summary: "Brot", status: "needs_action" }];
+    card._favs = [{ summary: "Produkt B" }, { summary: "Kaffee" }];
     card._bonReceipts = [pendingReceipt(manual)];
-    let writes = 0;
-    card._hass = { callWS: async () => { writes++; return {}; } };
+    const calls = [];
+    card._hass = {
+      ...(external ? { auth: { external } } : {}),
+      callWS: async msg => {
+        calls.push(JSON.parse(JSON.stringify(msg)));
+        if (msg.service === "receipt_suggestions") return { response: { assignments: suggestions || [
+          { name: "Produkt A", index: 0, source: "remembered", product_code: EAN1, ean_source: "remembered" },
+          { name: "Brot", index: null, source: null, product_code: null },
+          { name: "Produkt B", index: 2, source: "similar", product_code: null },
+          { name: "Kaffee", index: null, source: null, product_code: null },
+        ] } };
+        if (msg.service === "receipt_match_scan") return { response: scan };
+        if (msg.service === "save_receipt_items") return { response: save || { saved: 2, with_ean: 1 } };
+        return { response: {} };
+      },
+      callService: async () => {},
+    };
+    return { ...made, calls };
+  }
+
+  // 6. Suggestions: names = list (open + done) + favourites; one row per list entry
+  //    and per favourite that was found; ineligible bon lines never selectable.
+  {
+    const { card, fields, calls } = flowCard(Flex);
+    card._drawBonDialog();
+    assert.match(fields.bonbody.innerHTML, /Ordne Bon-Zeilen zu/);
+    await card._bonDraftsReady();
+    const sug = calls.find(c => c.service === "receipt_suggestions");
+    assert.deepEqual(sug.service_data.names, ["Produkt A", "Brot", "Produkt B", "Kaffee"]);
+    assert.equal(sug.service_data.fingerprint, FP);
+    const html = fields.bonbody.innerHTML;
+    assert.match(html, /Was hast du gekauft\?/);
+    assert.match(html, /2 von 3 Einträgen auf dem Bon gefunden/);
+    assert.match(html, /<b>Produkt A<\/b><small>gemerkt<\/small>/);
+    assert.match(html, /<b>Produkt B ☆<\/b><small>Vorschlag – prüfen<\/small>/);
+    assert.match(html, /bonitem bonmuted"><b>Brot<\/b>/);
+    assert.doesNotMatch(html, /<b>Kaffee/, "unmatched favourites are not listed");
+    assert.doesNotMatch(html, /<option value="1"/, "deposit line is not selectable");
+    assert.match(html, new RegExp(`data-bonean="${FP}:r0"[^>]*value="${EAN1}"`));
+    assert.match(html, /EAN ✓ gemerkt/);
+    assert.match(html, new RegExp(`data-bonprice="${FP}:r0"[^>]*readonly[^>]*value="1,29"`));
+    assert.doesNotMatch(html, new RegExp(`data-bonean="${FP}:r2"`), "no EAN field without bon line");
+    assert.doesNotMatch(html, /Weitere Bon-Positionen/, "all eligible lines assigned");
+    assert.match(html, /data-act="bonconfirm"[^>]*>Preise speichern/);
+    assert.doesNotMatch(html, /data-act="bonscan"|bonseries/, "no scan without app scanner");
+  }
+
+  // 7. Save: one call with reviewed assignments, bon unit price, optional EAN.
+  {
+    const { card, fields, calls } = flowCard(Flex);
+    await card._bonDraftsReady();
     await card._confirmBon(FP);
-    assert.equal(writes, 0);
+    const save = calls.find(c => c.service === "save_receipt_items");
+    assert.equal(save.return_response, true);
+    assert.equal(save.service_data.fingerprint, FP);
+    assert.deepEqual(JSON.parse(save.service_data.assignments_json), [
+      { index: 0, name: "Produkt A", product_code: EAN1, price_eur: "1.29" },
+      { index: 2, name: "Produkt B", product_code: "", price_eur: "0.99" },
+    ]);
+    assert.equal(card._bonReceipts.length, 0);
+    assert.match(fields.bonbody.innerHTML, /2 Preise gespeichert/);
+    assert.equal(calls.some(c => c.service === "confirm_receipt_pending"), false);
+  }
+
+  // 8. Changing a line moves it (unique), "nicht gekauft" frees it, extras get a name.
+  {
+    const { card, fields, calls } = flowCard(Flex);
+    await card._bonDraftsReady();
+    card._onBonField({ dataset: { bonline: `${FP}:r2` }, value: "2" }, true); // Brot <- line 2
+    let html = fields.bonbody.innerHTML;
+    assert.match(html, /bonitem bonmuted"><b>Produkt B ☆/, "line taken from Produkt B");
+    card._onBonField({ dataset: { bonline: `${FP}:r2` }, value: "" }, true);
+    html = fields.bonbody.innerHTML;
+    assert.match(html, /Weitere Bon-Positionen \(1\)/);
+    card._onBonField({ dataset: { bonextra: `${FP}:x2` }, value: "Kekse" }, true);
+    card._onBonField({ dataset: { bonean: `${FP}:x2` }, value: " 4006381333931 " }, false);
+    await card._confirmBon(FP);
+    const save = calls.find(c => c.service === "save_receipt_items");
+    assert.deepEqual(JSON.parse(save.service_data.assignments_json), [
+      { index: 0, name: "Produkt A", product_code: EAN1, price_eur: "1.29" },
+      { index: 2, name: "Kekse", product_code: EAN1, price_eur: "0.99" },
+    ]);
+  }
+
+  // 9. Invalid EAN, nothing assigned, discounted price above bon price: nothing is written.
+  for (const [manual, edit, pattern] of [
+    [false, c => c._onBonField({ dataset: { bonean: `${FP}:r0` }, value: "4006381333932" }, false), /ungültig/],
+    [false, c => { c._onBonField({ dataset: { bonline: `${FP}:r0` }, value: "" }, true);
+                   c._onBonField({ dataset: { bonline: `${FP}:r1` }, value: "" }, true); }, /Noch keine Bon-Zeile/],
+    [true, c => c._onBonField({ dataset: { bonprice: `${FP}:r0` }, value: "1,30" }, false), /Preis bei „Produkt A“ prüfen \(höchstens 1,29 €\)/],
+  ]) {
+    const { card, fields, calls } = flowCard(Flex, { manual });
+    await card._bonDraftsReady();
+    edit(card);
+    await card._confirmBon(FP);
+    assert.equal(calls.filter(c => c.service === "save_receipt_items").length, 0);
     assert.match(fields.bonbody.innerHTML, pattern);
   }
 
-  // 9. Discounted receipt: explicitly entered paid price is sent.
+  // 10. Discounted bon: price editable, prefilled; entered paid price is sent.
   {
-    const inputs = [input("bonean", `${FP}:2`, "4006381333931"), input("bonprice", `${FP}:2`, "0,8")];
-    const { card } = makeCard(Flex, { inputs });
-    card._bonReceipts = [pendingReceipt(true)];
-    const calls = [];
-    card._hass = { callWS: async msg => { calls.push(msg); return { response: { imported: 1 } }; } };
+    const { card, fields, calls } = flowCard(Flex, { manual: true });
+    await card._bonDraftsReady();
+    assert.match(fields.bonbody.innerHTML, /Rabatte/);
+    assert.match(fields.bonbody.innerHTML, new RegExp(`data-bonprice="${FP}:r1"[^>]*placeholder="max\\. 0,99 €"[^>]*value="0,99"`));
+    card._onBonField({ dataset: { bonprice: `${FP}:r1` }, value: "0,8" }, false);
     await card._confirmBon(FP);
-    assert.deepEqual(JSON.parse(calls[0].service_data.selections_json),
-      [{ index: 2, product_code: "4006381333931", price_eur: "0.80" }]);
+    const rows = JSON.parse(calls.find(c => c.service === "save_receipt_items").service_data.assignments_json);
+    assert.equal(rows[1].price_eur, "0.80");
   }
 
-  // 10. Discard calls clear_receipt_pending only for that receipt.
+  // 11. Discard calls clear_receipt_pending only for that receipt.
   {
     const { card, fields } = makeCard(Flex);
     card._bonReceipts = [pendingReceipt()];
     const calls = [];
     card._hass = { callService: async (...args) => { calls.push(args); } };
     await card._discardBon(FP);
-    // JSON round trip: objects created inside the vm context have a foreign prototype.
     assert.deepEqual(JSON.parse(JSON.stringify(calls)),
       [["einkaufsliste", "clear_receipt_pending", { entry_id: "test-entry", fingerprint: FP }]]);
     assert.equal(card._bonReceipts.length, 0);
     assert.match(fields.bonbody.innerHTML, /Bon verworfen/);
   }
 
-  // 11. Open dialog, file picker is triggered synchronously, close via action.
+  // 12. Open dialog, file picker is triggered synchronously, close via action.
   {
     const { card, fields } = makeCard(Flex);
-    card._hass = { callWS: async () => ({ response: { variants: [{ variant_id: "v1", name: "Milch 1 l" }],
-      confirmed: [{ product_code: "4006381333931", variant_id: "v1", pack_quantity: 1000, pack_unit: "ml" }] } }) };
+    card._hass = { callWS: async () => ({ response: {} }) };
     await card._act("bonopen", {});
     assert.equal(fields.bonshade.hidden, false);
-    assert.match(fields.bonbody.innerHTML, /<option value="4006381333931">Milch 1 l · 1000 ml<\/option>/);
+    assert.match(fields.bonbody.innerHTML, /PDF wählen/);
     card._act("bonpick", {});
     assert.equal(fields.bonfile.clicks, 1);
     card._act("bonclose", {});
@@ -243,61 +288,67 @@ async function run() {
     assert.equal(card._bonOpen, false);
   }
 
-
-  // 12. Remembered EAN is pre-filled and marked; product_code on the bon wins.
-  {
-    const { card, fields } = makeCard(Flex);
-    const rec = pendingReceipt(false);
-    rec.items[0].suggested_code = "4006381333931";
-    rec.items[2].suggested_code = "4066447319637";
-    rec.items[2].product_code = "4006381333931";
-    card._bonReceipts = [rec];
-    card._drawBonDialog();
-    const html = fields.bonbody.innerHTML;
-    assert.match(html, new RegExp(`data-bonean="${FP}:0"[^>]*value="4006381333931"`));
-    assert.match(html, /Synthetisches Produkt A<\/b><small>[^<]*EAN gemerkt/);
-    assert.match(html, new RegExp(`data-bonean="${FP}:2"[^>]*value="4006381333931"`));
-    assert.doesNotMatch(html, /Synthetisches Produkt B<\/b><small>[^<]*gemerkt/);
-    assert.doesNotMatch(html, /data-act="bonscan"/, "no scan button without app scanner");
-  }
-
-  // 13. Scan via the HA app external bus: only while scanning, messages pass through.
+  // 13. Single scan via the HA app external bus: only while scanning, messages pass through.
   {
     const forwarded = [];
     const win = { customCards: [] };
     win.externalBus = msg => { forwarded.push(msg); };
     const original = win.externalBus;
     const FlexApp = load(UA_IPHONE, win);
-    const { card, fields } = makeCard(FlexApp);
     const sent = [];
-    card._hass = { auth: { external: { config: { hasBarCodeScanner: 1 }, fireMessage: m => sent.push(m) } } };
-    card._bonReceipts = [pendingReceipt(false)];
-    card._drawBonDialog();
-    assert.match(fields.bonbody.innerHTML, new RegExp(`data-act="bonscan" data-key="${FP}:0"`));
-    card._act("bonscan", { key: `${FP}:0` });
+    const { card, fields } = flowCard(FlexApp, { external: { config: { hasBarCodeScanner: 1 }, fireMessage: m => sent.push(m) } });
+    await card._bonDraftsReady();
+    assert.match(fields.bonbody.innerHTML, new RegExp(`data-act="bonscan" data-key="${FP}:r1"`));
+    assert.match(fields.bonbody.innerHTML, /data-act="bonseries"/);
+    card._act("bonscan", { key: `${FP}:r1` });
     assert.equal(sent[0].type, "bar_code/scan");
     assert.notEqual(win.externalBus, original, "listens only during the scan");
-    // Unrelated app command is forwarded untouched.
     win.externalBus({ type: "command", id: 1, command: "navigate", payload: { path: "/x" } });
     assert.equal(forwarded.length, 1);
-    // A QR code is rejected, scanner stays open.
     win.externalBus({ type: "command", id: 2, command: "bar_code/scan_result", payload: { rawValue: "https://x", format: "qr_code" } });
     assert.equal(sent[1].type, "bar_code/notify");
-    // UPC-A result becomes EAN-13, scanner closes, bus restored, field filled.
     win.externalBus({ type: "command", id: 3, command: "bar_code/scan_result", payload: { rawValue: "036000291452", format: "upc_a" } });
     assert.equal(sent[2].type, "bar_code/close");
     assert.equal(win.externalBus, original, "original bus restored");
     assert.equal(forwarded.length, 3, "every message still reaches Home Assistant");
-    assert.match(fields.bonbody.innerHTML, new RegExp(`data-bonean="${FP}:0"[^>]*value="0036000291452"`));
-    assert.match(fields.bonbody.innerHTML, /gescannt/);
-    // Abort restores the bus too.
-    card._act("bonscan", { key: `${FP}:2` });
+    assert.match(fields.bonbody.innerHTML, new RegExp(`data-bonean="${FP}:r1"[^>]*value="0036000291452"`));
+    assert.match(fields.bonbody.innerHTML, /EAN ✓ gescannt/);
+    card._act("bonscan", { key: `${FP}:r1` });
     win.externalBus({ type: "command", id: 4, command: "bar_code/aborted", payload: { reason: "canceled" } });
     assert.equal(win.externalBus, original);
-    // Closing the dialog while scanning restores the bus.
-    card._act("bonscan", { key: `${FP}:2` });
+    card._act("bonscan", { key: `${FP}:r1` });
     card._act("bonclose", {});
     assert.equal(win.externalBus, original);
+  }
+
+  // 14. Scan series: scanner stays open, each scan is matched by the backend.
+  {
+    const win = { customCards: [], externalBus: () => {} };
+    const original = win.externalBus;
+    const FlexApp = load(UA_IPHONE, win);
+    const sent = [];
+    let scan = { index: 2, name: "Brot", source: "ean", product_code: EAN1, product_name: null };
+    const made = flowCard(FlexApp, { external: { config: { hasBarCodeScanner: 1 }, fireMessage: m => sent.push(m) } });
+    const { card, fields, calls } = made;
+    const base = card._hass.callWS;
+    card._hass.callWS = async msg => (msg.service === "receipt_match_scan" ? { response: scan } : base(msg));
+    await card._bonDraftsReady();
+    card._act("bonseries", { fp: FP });
+    assert.equal(sent[0].type, "bar_code/scan");
+    win.externalBus({ type: "command", id: 1, command: "bar_code/scan_result", payload: { rawValue: EAN1 } });
+    await card._bonSeriesQueue;
+    assert.ok(sent.some(m => m.type === "bar_code/notify" && /✓ Brot · 0,99 €/.test(m.payload.message)));
+    assert.ok(!sent.some(m => m.type === "bar_code/close"), "scanner stays open in series mode");
+    assert.match(fields.bonbody.innerHTML, /bonitem bonmuted"><b>Produkt B ☆/, "line moved to scanned entry");
+    scan = { index: null, name: null, source: null, product_code: "4066447319637", product_name: "Unbekannt" };
+    win.externalBus({ type: "command", id: 2, command: "bar_code/scan_result", payload: { rawValue: "4066447319637" } });
+    await card._bonSeriesQueue;
+    assert.match(sent[sent.length - 1].payload.message, /„Unbekannt“ nicht auf diesem Bon/);
+    win.externalBus({ type: "command", id: 3, command: "bar_code/aborted", payload: {} });
+    assert.equal(win.externalBus, original);
+    await card._confirmBon(FP);
+    const rows = JSON.parse(calls.find(c => c.service === "save_receipt_items").service_data.assignments_json);
+    assert.deepEqual(rows.find(r => r.name === "Brot"), { index: 2, name: "Brot", product_code: EAN1, price_eur: "0.99" });
   }
 
   console.log("einkauf-flex bon upload contract tests passed");

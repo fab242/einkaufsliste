@@ -209,3 +209,9 @@
 - Installiert (byte-genaue Größen geprüft): `__init__.py`, `kaufland_pending_confirm.py`, `sensor.py`, `services.yaml`, `manifest.json`, neu `price_reset.py`. HA neu gestartet; 19 Dienste inkl. `reset_price_data`, keine Fehler im Log.
 - Flex-Karte bleibt bewusst **1.14.0** (1.15.0 nicht ausgerollt; der Bon-Dialog wird in 0.10.0 ersetzt).
 - `reset_price_data` mit `confirm: true` ausgeführt: entfernt 1 Bonpreis, 1 Bon-Dublette, 1 gemerkte Bon-Text→EAN-Zuordnung, 1 Produktauswahl; keine offenen Bons. Danach: 0 Bonpreise, 0 Barcode-Links, keine Produktauswahl; Einkaufsliste unverändert.
+
+## 2026-10-28 – Einfacher Bon-Ablauf 0.10.0 / Flex-Karte 1.16.0 (Feature-Branch)
+
+- Branch `feature/bon-simple-0100`: Bon-Dialog „Was hast du gekauft?“ (Variante A+B): Einträge + Favoriten mit vorgeschlagener Bon-Zeile, EAN optional (gemerkt/Scan/Scan-Serie), ein Knopf „Preise speichern“.
+- Backend: `receipt_items.py`, Dienste `receipt_suggestions`, `receipt_match_scan`, `save_receipt_items`; Coordinator zeigt Bonpreis je Eintragsname; OFF-Einzelabruf nur bei unbekannter gescannter EAN.
+- **Nicht durchgeführt:** Merge, Installation (jeweils gesonderte Freigabe; vorher Backup).

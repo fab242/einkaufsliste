@@ -1,5 +1,16 @@
 # Einkaufsliste – Produktpreise direkt in Home Assistant
 
+## Einfacher Bon-Ablauf „Was hast du gekauft?“ – 0.10.0 / Flex-Karte 1.16.0 (Feature-Branch)
+
+**Status:** Nur Feature-Branch/PR; nicht nach `main` gemergt, nicht in Home Assistant installiert. Installiert ist Backend 0.9.1 mit Flex-Karte 1.14.0.
+
+1. **🧾 Kassenbon** → Kaufland-PDF wählen.
+2. Die Karte zeigt **deine Einträge** (offen und erledigt) plus gefundene Favoriten, jeweils mit vorgeschlagener Bon-Zeile und Preis. Grundlage: gemerkte Zuordnung → bekannte EAN → Textähnlichkeit (Abkürzungen wie „MINERALW.“, Komposita wie „H-MILCH“). Jede Zeile ist änderbar oder „nicht gekauft“.
+3. EAN optional: automatisch gemerkt/vom Eintrag, Einzel-Scan 📷 oder **„Alles nacheinander scannen“** (HA-App-Scanner bleibt offen, jeder Scan wird zugeordnet; unbekannte EANs nur dann bei Open Food Facts nachgeschlagen).
+4. **Preise speichern** → Preis steht am Eintrag („Eigener Bonpreis vom …“). Zuordnungen werden für den nächsten Bon gemerkt.
+
+Neue Dienste: `receipt_suggestions`, `receipt_match_scan` (nur lesend), `save_receipt_items` (atomar, Bon-Dublette gesperrt). Preise je Eintragsname in `item_receipt_prices` (max. 20 je Eintrag); mit EAN zusätzlich im EAN-Bonarchiv für den Marktvergleich. Eine manuell gewählte andere Produktauswahl wird nicht überschrieben. Rabatt-Bons: Preis vorausgefüllt, editierbar, höchstens Bonpreis. `reset_price_data` löscht auch `item_receipt_prices`. Bonpreise sind historisch, keine aktuellen Regalpreise.
+
 ## iPhone-Bon-Upload in der Flex-Karte (27.10.2026)
 
 **Per PR #31 nach `main` gemergt.** Einkauf-Flex-Karte **1.13.0**; Backend **0.7.3** deklariert `pypdf` als Manifest-Abhängigkeit, damit Home Assistant den PDF-Leser installiert (vorher fehlte die Angabe). Installation in Home Assistant erfolgt separat und wird in `STATUS.md` dokumentiert.

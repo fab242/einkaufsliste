@@ -11,6 +11,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .kaufland_pending_confirm import async_commit_pending, with_suggestions
 from .price_reset import async_reset_price_data
+from . import receipt_items
 from .const import DOMAIN, PLATFORMS, SENSOR_RECEIPT_PENDING
 from .coordinator import EinkaufslisteCoordinator
 from .product_catalog import DEFAULT_CATALOG, normalize
@@ -46,6 +47,9 @@ SERVICE_RECEIPT_PDF = "import_receipt_pdf"
 SERVICE_RECEIPT_PDF_CLEAR = "clear_receipt_pending"
 SERVICE_RECEIPT_PDF_CONFIRM = "confirm_receipt_pending"
 SERVICE_PRICE_RESET = "reset_price_data"
+SERVICE_BON_SUGGEST = "receipt_suggestions"
+SERVICE_BON_SCAN = "receipt_match_scan"
+SERVICE_BON_SAVE = "save_receipt_items"
 
 
 class PreferenceStore:
@@ -413,6 +417,64 @@ async def _async_reset_price_data(call: ServiceCall):
     return {"removed": removed, "pending_receipts_cleared": pending}
 
 
+def _pending_receipt(call):
+    coordinator = _find_entry(call.hass, call.data["entry_id"])
+    sensor = _receipt_pending_sensor(call.hass, call.data["entry_id"])
+    fingerprint = call.data["fingerprint"]
+    if sensor is None or fingerprint not in sensor._pending:
+        raise vol.Invalid("Kein passender, noch ausstehender Kassenbon")
+    return coordinator, sensor, sensor._pending[fingerprint]
+
+
+async def _async_receipt_suggestions(call: ServiceCall):
+    """Suggest one bon line per shopping-list name (read only)."""
+    coordinator, _sensor, pending = _pending_receipt(call)
+    try:
+        rows = receipt_items.suggest(pending, call.data["names"], coordinator.store.data)
+    except ValueError as err:
+        raise vol.Invalid(str(err)) from err
+    return {"assignments": rows,
+            "manual_price_required": bool(pending.get("manual_price_required"))}
+
+
+async def _async_receipt_match_scan(call: ServiceCall):
+    """Map one scanned EAN to a bon line and list name (read only).
+
+    Only on an explicit scan the EAN (never list text) may be looked up in
+    Open Food Facts to get a product name for matching.
+    """
+    coordinator, _sensor, pending = _pending_receipt(call)
+    ean, names = call.data["ean"], call.data["names"]
+    try:
+        hit = receipt_items.match_scan(pending, ean, names, coordinator.store.data)
+        product = None
+        if hit["index"] is None or hit["name"] is None:
+            product = await coordinator.catalog.lookup_code(
+                async_get_clientsession(call.hass), ean)
+            if product:
+                label = " ".join(p for p in (product.get("brand"), product["article_name"]) if p)
+                hit = receipt_items.match_scan(
+                    pending, ean, names, coordinator.store.data, product_name=label)
+    except ValueError as err:
+        raise vol.Invalid(str(err)) from err
+    return {**hit, "product_name": product["article_name"] if product else None}
+
+
+async def _async_save_receipt_items(call: ServiceCall):
+    """Store reviewed bon prices per list name (+ optional EAN) atomically."""
+    coordinator, sensor, pending = _pending_receipt(call)
+    fingerprint = call.data["fingerprint"]
+    try:
+        result = await receipt_items.async_save(
+            coordinator.store, pending, fingerprint, call.data["assignments_json"])
+    except ValueError as err:
+        raise vol.Invalid(str(err)) from err
+    sensor.clear_pending(fingerprint)
+    coordinator._selected_price_cache.clear()
+    await coordinator.async_request_refresh()
+    return result
+
+
 async def async_setup_entry(hass, entry):
     storage = Store(hass, 1, DOMAIN + "_" + entry.entry_id,
                     private=True, atomic_writes=True)
@@ -566,6 +628,31 @@ async def async_setup_entry(hass, entry):
                 vol.Required("entry_id"): str,
                 vol.Required("confirm"): bool,
             }), supports_response=SupportsResponse.OPTIONAL)
+    if not hass.services.has_service(DOMAIN, SERVICE_BON_SAVE):
+        names = vol.All([vol.All(str, vol.Length(max=160))], vol.Length(max=300))
+        fingerprint = vol.Match(r"^[0-9a-f]{64}$")
+        hass.services.async_register(
+            DOMAIN, SERVICE_BON_SUGGEST, _async_receipt_suggestions,
+            schema=vol.Schema({
+                vol.Required("entry_id"): str,
+                vol.Required("fingerprint"): fingerprint,
+                vol.Required("names"): names,
+            }), supports_response=SupportsResponse.ONLY)
+        hass.services.async_register(
+            DOMAIN, SERVICE_BON_SCAN, _async_receipt_match_scan,
+            schema=vol.Schema({
+                vol.Required("entry_id"): str,
+                vol.Required("fingerprint"): fingerprint,
+                vol.Required("ean"): vol.Match(r"^(?:\d{8}|\d{13})$"),
+                vol.Required("names"): names,
+            }), supports_response=SupportsResponse.ONLY)
+        hass.services.async_register(
+            DOMAIN, SERVICE_BON_SAVE, _async_save_receipt_items,
+            schema=vol.Schema({
+                vol.Required("entry_id"): str,
+                vol.Required("fingerprint"): fingerprint,
+                vol.Required("assignments_json"): vol.All(str, vol.Length(min=2, max=30000)),
+            }), supports_response=SupportsResponse.OPTIONAL)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
@@ -599,4 +686,7 @@ async def async_unload_entry(hass, entry):
             hass.services.async_remove(DOMAIN, SERVICE_RECEIPT_PDF_CONFIRM)
             hass.services.async_remove(DOMAIN, SERVICE_RECEIPT_PDF_CLEAR)
             hass.services.async_remove(DOMAIN, SERVICE_PRICE_RESET)
+            hass.services.async_remove(DOMAIN, SERVICE_BON_SUGGEST)
+            hass.services.async_remove(DOMAIN, SERVICE_BON_SCAN)
+            hass.services.async_remove(DOMAIN, SERVICE_BON_SAVE)
     return unloaded

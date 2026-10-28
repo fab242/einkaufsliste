@@ -14,6 +14,7 @@ RESET_KEYS = (
     "kaufland_import_keys",         # offline kaufland.de duplicate register
     "kaufland_receipt_text_ean",    # remembered bon text -> EAN
     "kaufland_receipt_text_item",   # remembered bon text -> list item
+    "item_receipt_prices",          # bon prices per shopping-list name
     "item_selections",              # product/market chosen per list item
     "choices",                      # catalogue variant per list item
     "barcode_links",                # catalogue variant -> EAN

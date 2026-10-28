@@ -416,3 +416,71 @@ reset_price_data:
       required: true
       selector:
         boolean: {}
+
+receipt_suggestions:
+  name: Bon-Vorschläge für Listeneinträge
+  description: Schlägt je Eintragsname die passende Position des ausstehenden Bons vor (gemerkte Zuordnung, EAN oder Textähnlichkeit). Nur lesend.
+  fields:
+    entry_id:
+      name: Konfigurationseintrag
+      required: true
+      selector:
+        text: {}
+    fingerprint:
+      name: Fingerprint des ausstehenden Bons
+      required: true
+      selector:
+        text: {}
+    names:
+      name: Eintragsnamen
+      description: Liste der Namen (offen, erledigt, Favoriten), maximal 300.
+      required: true
+      selector:
+        object: {}
+
+receipt_match_scan:
+  name: Gescannte EAN einer Bon-Position zuordnen
+  description: Sucht zu einer gescannten EAN die Bon-Position und den Eintrag. Nur bei unbekannter EAN wird ausschließlich die EAN bei Open Food Facts nachgeschlagen. Nur lesend.
+  fields:
+    entry_id:
+      name: Konfigurationseintrag
+      required: true
+      selector:
+        text: {}
+    fingerprint:
+      name: Fingerprint des ausstehenden Bons
+      required: true
+      selector:
+        text: {}
+    ean:
+      name: EAN-8 oder EAN-13
+      required: true
+      selector:
+        text: {}
+    names:
+      name: Eintragsnamen
+      required: true
+      selector:
+        object: {}
+
+save_receipt_items:
+  name: Geprüfte Bonpreise je Eintrag speichern
+  description: Speichert die geprüften Zuordnungen Bon-Position → Eintrag mit Bonpreis und optionaler EAN, merkt die Zuordnung für den nächsten Bon und schließt den Bon ab.
+  fields:
+    entry_id:
+      name: Konfigurationseintrag
+      required: true
+      selector:
+        text: {}
+    fingerprint:
+      name: Fingerprint des ausstehenden Bons
+      required: true
+      selector:
+        text: {}
+    assignments_json:
+      name: Zuordnungen als JSON
+      description: 'Array von {"index":0,"name":"Wasser","product_code":"EAN oder leer","price_eur":"0.59"}'
+      required: true
+      selector:
+        text:
+          multiline: true

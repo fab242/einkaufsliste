@@ -213,3 +213,5 @@ Hinweis: Frühere offene Installationsaufgaben sind als historische Planungsstä
 - [ ] PR 0.9.1 (`reset_price_data`) prüfen; Merge nur nach gesonderter Freigabe.
 - [ ] HA-Backup, 0.9.1 installieren, `reset_price_data` mit `confirm: true` aufrufen (gesonderte Freigabe).
 - [ ] 0.10.0: Bon-Dialog „Was hast du gekauft?" – Listeneinträge mit vorgeschlagener Bon-Zeile/Preis, EAN automatisch (gemerkt/hinterlegt) oder per Scan, Modus „alles nacheinander scannen", ein Knopf „Preise speichern".
+- [ ] PR 0.10.0 / Karte 1.16.0 prüfen; Merge nur nach gesonderter Freigabe.
+- [ ] Danach: Backup, Backend 0.10.0 + Karte 1.16.0 installieren, Praxistest mit echtem Bon und Scan-Serie in der HA-App (gesonderte Freigabe).
