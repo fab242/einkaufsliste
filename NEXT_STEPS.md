@@ -207,3 +207,9 @@ Hinweis: Frühere offene Installationsaufgaben sind als historische Planungsstä
 - [ ] PR-/CI-Review; Merge nach `main` nur mit eigener Freigabe.
 - [ ] Backend 0.7.2 + Flex 1.13.0 in HA installieren (separate Freigabe), Karten-Cache in der App leeren.
 - [ ] Praxistest in der HA-iPhone-App mit eigenem Text-PDF-Bon.
+
+## Preisdaten-Reset und vereinfachter Bon-Ablauf (2026-10-28)
+
+- [ ] PR 0.9.1 (`reset_price_data`) prüfen; Merge nur nach gesonderter Freigabe.
+- [ ] HA-Backup, 0.9.1 installieren, `reset_price_data` mit `confirm: true` aufrufen (gesonderte Freigabe).
+- [ ] 0.10.0: Bon-Dialog „Was hast du gekauft?" – Listeneinträge mit vorgeschlagener Bon-Zeile/Preis, EAN automatisch (gemerkt/hinterlegt) oder per Scan, Modus „alles nacheinander scannen", ein Knopf „Preise speichern".

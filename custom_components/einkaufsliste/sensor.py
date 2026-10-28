@@ -118,3 +118,10 @@ class ReceiptPendingSensor(SensorEntity):
         """Remove a confirmed or discarded receipt."""
         self._pending.pop(fingerprint, None)
         self.async_write_ha_state()
+
+    def clear_all_pending(self) -> int:
+        """Drop every pending receipt (used by the explicit price reset)."""
+        count = len(self._pending)
+        self._pending.clear()
+        self.async_write_ha_state()
+        return count
