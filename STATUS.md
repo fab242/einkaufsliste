@@ -181,3 +181,9 @@
 - Sicherung: `custom_components/einkaufsliste/_rollback_20261027_v064_to_v073/` (Backend 0.6.4 + `RESTORE.md`; Karte 1.11.3 = Commit 52aeafe, unverändert unter `custom_components/einkaufsliste/www/`).
 - HA neu gestartet: 18 Dienste registriert, `sensor.einkaufsliste_bon_ausstehend` vorhanden, keine Fehler im Log. Synthetischer Test-PDF-Import erfolgreich (pypdf installiert) und anschließend verworfen; keine Preise gespeichert.
 - Offen: Praxistest in der HA-iPhone-App mit eigenem Bon (Frontend-Cache leeren).
+
+## 2026-10-27 – EAN-Scan und gemerkte Zuordnung (Feature-Branch)
+
+- Branch `feature/bon-ean-scan-remember-20261027`: Backend 0.8.0, Flex-Karte 1.14.0. Scan-Knopf je Bonposition (HA-App-Scanner), gemerkte Bon-Text→EAN-Vorschläge.
+- Tests: Python (inkl. neuer Merk-Tests), Karten-Vertragstests (Scan über External Bus, UPC-A, Abbruch, Weiterleitung), HA-Core-Smoke-Test über zwei Bons, Browserprüfung. Kein Test mit dem echten App-Scanner.
+- Nicht gemergt, nicht in HA installiert.

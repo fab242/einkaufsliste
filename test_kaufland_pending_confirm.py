@@ -120,3 +120,49 @@ class PendingImportTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RememberedEanTests(unittest.TestCase):
+    """Confirmed bon text -> EAN pairs are remembered and only suggested."""
+
+    def setUp(self):
+        import_pure_module()
+        self.unit = importlib.import_module("custom_components.einkaufsliste.kaufland_pending_confirm")
+
+    def test_confirm_remembers_exact_text_and_suggests_next_time(self):
+        prefs = Fixture()
+        asyncio.run(self.unit.async_commit_pending(prefs, pending(), FINGERPRINT, selections()))
+        self.assertEqual(prefs.store.disk[self.unit.TEXT_EAN], {"synthetischer artikel": EAN})
+        items = [
+            {"name": "  SYNTHETISCHER   Artikel ", "eligible": True, "product_code": None},
+            {"name": "Synthetischer Artikel XL", "eligible": True, "product_code": None},
+            {"name": "Synthetischer Artikel", "eligible": False, "product_code": None},
+        ]
+        out = self.unit.with_suggestions(items, prefs.data)
+        self.assertEqual([i["suggested_code"] for i in out], [EAN, None, None])
+        self.assertNotIn("suggested_code", items[0], "input items are not mutated")
+
+    def test_newer_confirmation_replaces_and_invalid_storage_is_ignored(self):
+        other = "4006381333931"
+        prefs = Fixture()
+        asyncio.run(self.unit.async_commit_pending(prefs, pending(), FINGERPRINT, selections()))
+        asyncio.run(self.unit.async_commit_pending(prefs, pending(), "b" * 64, selections(other)))
+        self.assertEqual(prefs.data[self.unit.TEXT_EAN], {"synthetischer artikel": other})
+        broken = {self.unit.TEXT_EAN: {"x": "123", "Upper Case": other, "ok": other}}
+        self.assertEqual(self.unit.read_text_ean(broken), {"ok": other})
+        self.assertEqual(self.unit.read_text_ean({self.unit.TEXT_EAN: ["bad"]}), {})
+
+    def test_mapping_is_bounded(self):
+        state = {self.unit.TEXT_EAN: {f"artikel {i}": EAN for i in range(self.unit.MAX_TEXT_EAN)}}
+        prefs = Fixture(data={**Fixture().data, **state})
+        asyncio.run(self.unit.async_commit_pending(prefs, pending(), FINGERPRINT, selections()))
+        mapping = prefs.data[self.unit.TEXT_EAN]
+        self.assertEqual(len(mapping), self.unit.MAX_TEXT_EAN)
+        self.assertNotIn("artikel 0", mapping)
+        self.assertEqual(list(mapping)[-1], "synthetischer artikel")
+
+    def test_failed_confirmation_does_not_remember(self):
+        prefs = Fixture()
+        with self.assertRaises(ValueError):
+            asyncio.run(self.unit.async_commit_pending(prefs, pending(), FINGERPRINT, selections(price="1.20")))
+        self.assertNotIn(self.unit.TEXT_EAN, prefs.data)

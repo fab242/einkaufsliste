@@ -119,6 +119,19 @@ async def test_setup_import_confirm_clear(hass):
         "entry_id": entry.entry_id, "product_code": EAN}, blocking=True, return_response=True)
     assert rows["count"] == 1, rows
 
+    # The confirmed bon text -> EAN pair is suggested on the next bon (still unconfirmed).
+    nxt = await hass.services.async_call(DOMAIN, "import_receipt_pdf", {
+        "entry_id": entry.entry_id, "pdf_base64": base64.b64encode(bon("000050")).decode()},
+        blocking=True, return_response=True)
+    assert nxt["suggested_count"] == 1, nxt
+    assert nxt["items"][0]["suggested_code"] == EAN and nxt["items"][1]["suggested_code"] is None
+    assert pending_state(hass).attributes["pending_receipts"][0]["items"][0]["suggested_code"] == EAN
+    rows = await hass.services.async_call(DOMAIN, "list_receipt_prices", {
+        "entry_id": entry.entry_id, "product_code": EAN}, blocking=True, return_response=True)
+    assert rows["count"] == 1, "a suggestion alone never stores a price"
+    await hass.services.async_call(DOMAIN, "clear_receipt_pending", {
+        "entry_id": entry.entry_id, "fingerprint": nxt["fingerprint"]}, blocking=True)
+
     # Same bon again is rejected; a second bon can be discarded.
     with pytest.raises(Exception) as err:
         await hass.services.async_call(DOMAIN, "import_receipt_pdf", {

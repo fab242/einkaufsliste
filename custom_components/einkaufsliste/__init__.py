@@ -9,7 +9,7 @@ from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .kaufland_pending_confirm import async_commit_pending
+from .kaufland_pending_confirm import async_commit_pending, with_suggestions
 from .const import DOMAIN, PLATFORMS, SENSOR_RECEIPT_PENDING
 from .coordinator import EinkaufslisteCoordinator
 from .product_catalog import DEFAULT_CATALOG, normalize
@@ -349,20 +349,22 @@ async def _async_import_receipt_pdf(call: ServiceCall):
     imported_at = datetime.now(timezone.utc).isoformat()
     if result["fingerprint"] in coordinator.store.data.get("kaufland_receipt_hashes", []):
         raise vol.Invalid("Bon wurde bereits übernommen")
+    items = with_suggestions(result["items"], coordinator.store.data)
     sensor.set_pending(
         fingerprint=result["fingerprint"],
         bon_date=result["date"],
         bon_store=result.get("store_label", ""),
         imported_at=imported_at,
-        items=result["items"],
+        items=items,
         manual_price_required=result["manual_price_required"],
     )
     return {
         "fingerprint": result["fingerprint"],
         "bon_date": result["date"],
         "bon_store": result.get("store_label", ""),
-        "item_count": len(result["items"]),
-        "items": result["items"],
+        "item_count": len(items),
+        "suggested_count": sum(1 for item in items if item.get("suggested_code")),
+        "items": items,
     }
 
 
