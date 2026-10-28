@@ -23,6 +23,7 @@ from .open_prices import valid_ean
 from .open_prices import fetch_open_prices
 from .dm_mcp import fetch_dm_mcp
 from .receipt_prices import latest_receipt_price
+from .receipt_items import latest_item_price
 from .dm_mcp import fetch_dm_mcp
 from .kaufland_parsebot import (
     fetch_promotions, parse_promotions, linked_offers,
@@ -389,6 +390,12 @@ class EinkaufslisteCoordinator(DataUpdateCoordinator):
                             "quantity_label", "")
                         line["selected_product_source"] = selected.get(
                             "product_source", "")
+                # Simple bon flow: a price confirmed for exactly this list
+                # name is shown when no other source priced the item.
+                if line.get("status") != "priced":
+                    own_item = latest_item_price(self.store.data, name)
+                    if own_item:
+                        line = {**line, **own_item}
                 result.append({"name": name, **line})
             return result
         except Exception as err:

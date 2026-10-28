@@ -22,6 +22,7 @@ FULL = {
     "kaufland_import_keys": ["k"],
     "kaufland_receipt_text_ean": {"wasser": EAN},
     "kaufland_receipt_text_item": {"wasser": "Wasser"},
+    "item_receipt_prices": {"wasser": [{"price_eur": "0.59"}]},
     "item_selections": {"wasser": {"market": "kaufland", "product_code": EAN}},
     "choices": {"kaffee": "coffee.ground"},
     "barcode_links": {"coffee.ground": EAN},

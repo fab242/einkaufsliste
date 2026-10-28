@@ -172,3 +172,56 @@ async def test_setup_import_confirm_clear(hass):
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
+
+
+async def test_simple_bon_flow(hass):
+    """0.10.0: suggestions per list name, save without EAN, remembered next time, scan."""
+    from unittest.mock import AsyncMock
+    from custom_components.einkaufsliste.off_catalog import CatalogSearch
+    entry = MockConfigEntry(domain=DOMAIN, data={"todo_entity": "todo.wocheneinkauf", "markets": ["kaufland"]})
+    entry.add_to_hass(hass)
+    with patch.object(coord.EinkaufslisteCoordinator, "_async_update_data", return_value=[]):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    services = hass.services.async_services()[DOMAIN]
+    for name in ("receipt_suggestions", "receipt_match_scan", "save_receipt_items"):
+        assert name in services, name
+    store = hass.data[DOMAIN][entry.entry_id].store
+
+    res = await hass.services.async_call(DOMAIN, "import_receipt_pdf", {
+        "entry_id": entry.entry_id, "pdf_base64": base64.b64encode(bon("000060")).decode()},
+        blocking=True, return_response=True)
+    fp = res["fingerprint"]
+    sug = await hass.services.async_call(DOMAIN, "receipt_suggestions", {
+        "entry_id": entry.entry_id, "fingerprint": fp, "names": ["Produkt A", "Brot"]},
+        blocking=True, return_response=True)
+    by = {a["name"]: a for a in sug["assignments"]}
+    assert by["Produkt A"]["index"] == 0 and by["Brot"]["index"] is None, sug
+    with pytest.raises(Exception):
+        await hass.services.async_call(DOMAIN, "save_receipt_items", {
+            "entry_id": entry.entry_id, "fingerprint": fp,
+            "assignments_json": '[{"index":0,"name":"Produkt A","price_eur":"1.00"}]'}, blocking=True)
+    out = await hass.services.async_call(DOMAIN, "save_receipt_items", {
+        "entry_id": entry.entry_id, "fingerprint": fp,
+        "assignments_json": '[{"index":0,"name":"Produkt A","product_code":"","price_eur":"1.29"}]'},
+        blocking=True, return_response=True)
+    assert out == {"saved": 1, "with_ean": 0}, out
+    assert store.data["item_receipt_prices"]["produkt a"][0]["price_eur"] == "1.29"
+    assert pending_state(hass).attributes["pending_receipts"] == []
+
+    # Next bon: remembered; an unknown scan (catalogue offline) changes nothing.
+    nxt = await hass.services.async_call(DOMAIN, "import_receipt_pdf", {
+        "entry_id": entry.entry_id, "pdf_base64": base64.b64encode(bon("000061")).decode()},
+        blocking=True, return_response=True)
+    sug = await hass.services.async_call(DOMAIN, "receipt_suggestions", {
+        "entry_id": entry.entry_id, "fingerprint": nxt["fingerprint"], "names": ["Produkt A"]},
+        blocking=True, return_response=True)
+    assert sug["assignments"][0]["source"] == "remembered", sug
+    with patch.object(CatalogSearch, "lookup_code", AsyncMock(return_value=None)) as lookup:
+        hit = await hass.services.async_call(DOMAIN, "receipt_match_scan", {
+            "entry_id": entry.entry_id, "fingerprint": nxt["fingerprint"], "ean": EAN,
+            "names": ["Produkt A"]}, blocking=True, return_response=True)
+    assert lookup.await_count == 1
+    assert hit["index"] is None and hit["name"] is None, hit
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()

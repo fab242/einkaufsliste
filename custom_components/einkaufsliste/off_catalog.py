@@ -11,6 +11,7 @@ from .open_prices import valid_ean
 from .product_catalog import normalize
 
 SEARCH_URL = "https://world.openfoodfacts.org/cgi/search.pl"
+PRODUCT_URL = "https://world.openfoodfacts.org/api/v2/product/{code}.json"
 SEARCH_FIELDS = (
     "code,product_name,product_name_de,brands,quantity,"
     "categories_tags,categories,stores_tags"
@@ -146,3 +147,46 @@ class CatalogSearch:
                 }
             return {"products": [dict(p) for p in results],
                     "has_more": has_more}
+
+    async def lookup_code(self, session, code):
+        """Name/brand for one explicitly scanned EAN; None if unknown or offline."""
+        if not valid_ean(code):
+            return None
+        if code in self._by_code:
+            return dict(self._by_code[code])
+        loop = asyncio.get_running_loop()
+        async with self._lock:
+            if self._last_request is not None:
+                delay = MIN_REQUEST_INTERVAL - (loop.time() - self._last_request)
+                if delay > 0:
+                    await asyncio.sleep(min(delay, MIN_REQUEST_INTERVAL))
+            self._last_request = loop.time()
+            try:
+                async with session.get(
+                    PRODUCT_URL.format(code=code),
+                    params={"fields": "code,product_name,product_name_de,brands,quantity"},
+                    headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+                    timeout=10, allow_redirects=False,
+                ) as response:
+                    if response.status != 200:
+                        return None
+                    payload = await response.json(content_type=None)
+            except Exception:
+                return None
+        product = payload.get("product") if isinstance(payload, dict) else None
+        if not isinstance(product, dict):
+            return None
+        name = product.get("product_name_de") or product.get("product_name")
+        if not isinstance(name, str) or not name.strip():
+            return None
+        item = {
+            "product_code": code, "article_name": name.strip()[:160],
+            "brand": str(product.get("brands") or "").strip()[:120],
+            "quantity": str(product.get("quantity") or "").strip()[:70],
+            "product_source": "open_food_facts", "source_label": "Open Food Facts",
+            "price_eur": None, "market_availability": "unknown",
+        }
+        if len(self._by_code) > 500:
+            self._by_code.pop(next(iter(self._by_code)))
+        self._by_code[code] = item
+        return dict(item)
