@@ -1,5 +1,5 @@
 /* Einkauf Flex Card – eine Einkaufsliste mit Favoriten in Kategorien, Neumorph-Stil (Home Flex) */
-const EFC_VERSION = "1.14.0";
+const EFC_VERSION = "1.15.0";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const norm = (s) => String(s || "").trim().toLowerCase();
 
@@ -554,8 +554,11 @@ class EinkaufFlexCard extends HTMLElement {
   }
   _bonInputs() {
     const values = new Map();
-    for (const el of this.shadowRoot?.querySelectorAll?.("[data-bonean],[data-bonprice]") || [])
-      values.set(el.dataset.bonean ? "e" + el.dataset.bonean : "p" + el.dataset.bonprice, String(el.value || "").trim());
+    for (const el of this.shadowRoot?.querySelectorAll?.("[data-bonean],[data-bonprice],[data-bonitem]") || []) {
+      if (el.dataset.bonean) values.set("e" + el.dataset.bonean, String(el.value || "").trim());
+      else if (el.dataset.bonprice) values.set("p" + el.dataset.bonprice, String(el.value || "").trim());
+      else if (el.dataset.bonitem) values.set("i" + el.dataset.bonitem, String(el.value || "").trim());
+    }
     return values;
   }
   _drawBonDialog() {
@@ -592,14 +595,21 @@ class EinkaufFlexCard extends HTMLElement {
         const ean = scanned || (keep.has("e" + key) ? keep.get("e" + key) : (it?.product_code || it?.suggested_code || ""));
         const remembered = !it?.product_code && it?.suggested_code && ean === it.suggested_code;
         const price = keep.has("p" + key) ? keep.get("p" + key) : (manual ? "" : efcEuro(it?.unit_eur));
+        const suggestedItem = keep.has("i" + key) ? keep.get("i" + key) : (it?.suggested_item || "");
+        const listNames = Array.from(this._priceRows?.keys() || []);
+        const itemOpts = '<option value="">– nicht verknüpfen –</option>' +
+          listNames.map(n => '<option value="' + esc(n) + '"' + (n === suggestedItem ? ' selected' : '') + '>' + esc(n) + '</option>').join("");
         parts.push('<div class="bonitem"><b>' + esc(it?.name) + '</b><small>' + line +
-          (scanned ? ' · gescannt' : remembered ? ' · EAN gemerkt' : '') + '</small><div class="prfields">' +
+          (scanned ? ' · gescannt' : remembered ? ' · EAN gemerkt' : '') +
+          (suggestedItem && !keep.has("i" + key) ? ' · Eintrag gemerkt' : '') + '</small><div class="prfields">' +
           '<input data-bonean="' + esc(key) + '" aria-label="EAN für ' + esc(it?.name) + '" inputmode="numeric" maxlength="13" autocomplete="off" list="bonsuggest" ' +
           'placeholder="' + (scanAvailable ? 'EAN scannen (leer = überspringen)' : 'EAN am Produkt (leer = überspringen)') + '" value="' + esc(ean) + '">' +
           (scanAvailable ? '<button type="button" class="bonscan" data-act="bonscan" data-key="' + esc(key) +
             '" aria-label="Strichcode für ' + esc(it?.name) + ' scannen"' + busy + '><ha-icon icon="mdi:barcode-scan"></ha-icon></button>' : '') +
           '<input data-bonprice="' + esc(key) + '" aria-label="Bezahlter Einzelpreis für ' + esc(it?.name) + '" inputmode="decimal" ' +
-          (manual ? 'placeholder="max. ' + esc(efcEuro(it?.unit_eur)) + ' €"' : 'readonly') + ' value="' + esc(price) + '"></div></div>');
+          (manual ? 'placeholder="max. ' + esc(efcEuro(it?.unit_eur)) + ' €"' : 'readonly') + ' value="' + esc(price) + '"></div>' +
+          '<div class="prfields bonitemlink"><select data-bonitem="' + esc(key) + '" aria-label="Listeneintrag für ' + esc(it?.name) + '">' +
+          itemOpts + '</select></div></div>');
       });
       parts.push('<p class="prhelp">Beim Übernehmen wird der Bon abgeschlossen; Positionen ohne EAN werden nicht gespeichert.</p>' +
         '<div class="prfoot"><button type="button" data-act="bondiscard" data-fp="' + esc(fp) + '"' + busy + '>Bon verwerfen</button>' +
@@ -666,7 +676,8 @@ class EinkaufFlexCard extends HTMLElement {
           if (!price || Math.round(Number(price) * 100) > Math.round(Number(it.unit_eur) * 100))
             this._bonError = `Bezahlten Einzelpreis bei „${it.name}“ prüfen (max. ${efcEuro(it.unit_eur)} €).`;
         }
-        if (!this._bonError) selections.push({ index: i, product_code: code, price_eur: price });
+        const itemVal = (inputs.get("i" + fp + ":" + i) || "").trim();
+        if (!this._bonError) selections.push({ index: i, product_code: code, price_eur: price, ...(itemVal ? { item: itemVal } : {}) });
       }
     }
     if (!this._bonError && !selections.length) this._bonError = "Mindestens bei einem Artikel die geprüfte EAN eintragen.";
