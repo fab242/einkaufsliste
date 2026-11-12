@@ -111,3 +111,9 @@ Der iOS-PDF-Import aus PR #27 bleibt der einzige PDF-Eingang. Die Übernahme in 
 
 - EANs werden nicht mehr abgetippt: Die Flex-Karte nutzt den Barcode-Scanner der HA-App (External Bus `bar_code/scan`). Die Karte hört nur während eines eigenen Scans auf `window.externalBus` mit und reicht jede Nachricht unverändert an Home Assistant weiter; danach wird der Originalkanal wiederhergestellt. UPC-A wird zur gleichwertigen EAN-13.
 - Nach erfolgreicher Bestätigung wird „normalisierter Bon-Text → EAN“ (nur Groß-/Kleinschreibung und Leerzeichen, keine unscharfe Suche) im selben atomaren Store-Snapshot gespeichert, max. 500 Einträge, neueste Bestätigung gewinnt. Beim nächsten Import ist sie nur ein Vorschlag (`suggested_code`); ohne ausdrückliches „Geprüfte übernehmen“ wird kein Preis gespeichert.
+
+## 2026-11-12 – Favoriten-Kategorien im Backend-Store
+
+- Kategorien liegen im privaten Store der Integration (Schlüssel `categories`) statt in der Karten-Konfiguration: gleich auf allen Geräten, per Dienst änderbar, kein Dashboard-YAML nötig. Favoriten speichern weiterhin nur den Kategorienamen in der Beschreibung ihres Todo-Eintrags.
+- „Sonstiges“ ist reservierter Auffang (immer zuletzt, nicht löschbar). Umbenannte Kategorien behalten den alten Namen als Alias, damit Favoriten nie verwaisen.
+- Ohne gespeicherte Kategorien gelten die Standardkategorien bzw. die Karten-Konfiguration; keine automatische Migration.

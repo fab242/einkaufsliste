@@ -484,3 +484,34 @@ save_receipt_items:
       selector:
         text:
           multiline: true
+
+list_categories:
+  name: Favoriten-Kategorien lesen
+  description: Liefert die Kategorien der Einkaufsliste-Favoriten (Name, Symbol, frühere Namen). Ohne gespeicherte Änderung die acht Standardkategorien. Nur lesend.
+  fields:
+    entry_id:
+      name: Konfigurationseintrag
+      required: true
+      selector:
+        config_entry:
+          integration: einkaufsliste
+
+save_categories:
+  name: Favoriten-Kategorien speichern
+  description: >-
+    Ersetzt die Kategorienliste (höchstens 30). „Sonstiges“ bleibt immer
+    erhalten und steht zuletzt. Einkaufsliste, Favoriten und Preise werden
+    nicht verändert; die Favoriten behalten ihren Kategorienamen.
+  fields:
+    entry_id:
+      name: Konfigurationseintrag
+      required: true
+      selector:
+        config_entry:
+          integration: einkaufsliste
+    categories:
+      name: Kategorien
+      description: 'Liste von {name, icon (mdi:…), aliases (frühere Namen, optional)}.'
+      required: true
+      selector:
+        object: {}

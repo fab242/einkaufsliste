@@ -11,7 +11,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .kaufland_pending_confirm import async_commit_pending, with_suggestions
 from .price_reset import async_reset_price_data
-from . import receipt_items
+from . import categories, receipt_items
 from .const import DOMAIN, PLATFORMS, SENSOR_RECEIPT_PENDING
 from .coordinator import EinkaufslisteCoordinator
 from .product_catalog import DEFAULT_CATALOG, normalize
@@ -50,6 +50,8 @@ SERVICE_PRICE_RESET = "reset_price_data"
 SERVICE_BON_SUGGEST = "receipt_suggestions"
 SERVICE_BON_SCAN = "receipt_match_scan"
 SERVICE_BON_SAVE = "save_receipt_items"
+SERVICE_CATEGORIES = "list_categories"
+SERVICE_CATEGORIES_SAVE = "save_categories"
 
 
 class PreferenceStore:
@@ -475,6 +477,25 @@ async def _async_save_receipt_items(call: ServiceCall):
     return result
 
 
+async def _async_list_categories(call: ServiceCall):
+    """Favourite categories for the card (read only)."""
+    coordinator = _find_entry(call.hass, call.data["entry_id"])
+    async with coordinator.store.lock:
+        rows = categories.get_categories(coordinator.store.data)
+        custom = categories.KEY in coordinator.store.data
+    return {"categories": rows, "count": len(rows), "custom": custom}
+
+
+async def _async_save_categories(call: ServiceCall):
+    """Replace the category list; shopping list and favourites stay untouched."""
+    coordinator = _find_entry(call.hass, call.data["entry_id"])
+    try:
+        return await categories.async_save_categories(
+            coordinator.store, call.data["categories"])
+    except ValueError as err:
+        raise vol.Invalid(str(err)) from err
+
+
 async def async_setup_entry(hass, entry):
     storage = Store(hass, 1, DOMAIN + "_" + entry.entry_id,
                     private=True, atomic_writes=True)
@@ -653,6 +674,24 @@ async def async_setup_entry(hass, entry):
                 vol.Required("fingerprint"): fingerprint,
                 vol.Required("assignments_json"): vol.All(str, vol.Length(min=2, max=30000)),
             }), supports_response=SupportsResponse.OPTIONAL)
+    if not hass.services.has_service(DOMAIN, SERVICE_CATEGORIES):
+        hass.services.async_register(
+            DOMAIN, SERVICE_CATEGORIES, _async_list_categories,
+            schema=vol.Schema({vol.Required("entry_id"): str}),
+            supports_response=SupportsResponse.ONLY)
+        hass.services.async_register(
+            DOMAIN, SERVICE_CATEGORIES_SAVE, _async_save_categories,
+            schema=vol.Schema({
+                vol.Required("entry_id"): str,
+                vol.Required("categories"): vol.All(
+                    [vol.Schema({
+                        vol.Required("name"): vol.All(str, vol.Length(max=200)),
+                        vol.Optional("icon"): vol.All(str, vol.Length(max=64)),
+                        vol.Optional("aliases"): vol.All([vol.All(str, vol.Length(max=200))],
+                                                         vol.Length(max=30)),
+                    })],
+                    vol.Length(min=1, max=categories.MAX_CATEGORIES)),
+            }), supports_response=SupportsResponse.OPTIONAL)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
@@ -689,4 +728,6 @@ async def async_unload_entry(hass, entry):
             hass.services.async_remove(DOMAIN, SERVICE_BON_SUGGEST)
             hass.services.async_remove(DOMAIN, SERVICE_BON_SCAN)
             hass.services.async_remove(DOMAIN, SERVICE_BON_SAVE)
+            hass.services.async_remove(DOMAIN, SERVICE_CATEGORIES)
+            hass.services.async_remove(DOMAIN, SERVICE_CATEGORIES_SAVE)
     return unloaded
