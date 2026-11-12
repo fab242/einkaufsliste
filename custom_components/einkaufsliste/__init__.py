@@ -11,7 +11,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .kaufland_pending_confirm import async_commit_pending, with_suggestions
 from .price_reset import async_reset_price_data
-from . import categories, receipt_items
+from . import archive, categories, receipt_items
 from .const import DOMAIN, PLATFORMS, SENSOR_RECEIPT_PENDING
 from .coordinator import EinkaufslisteCoordinator
 from .product_catalog import DEFAULT_CATALOG, normalize
@@ -52,6 +52,8 @@ SERVICE_BON_SCAN = "receipt_match_scan"
 SERVICE_BON_SAVE = "save_receipt_items"
 SERVICE_CATEGORIES = "list_categories"
 SERVICE_CATEGORIES_SAVE = "save_categories"
+SERVICE_ARCHIVE = "list_archive"
+SERVICE_ARCHIVE_ADD = "archive_items"
 
 
 class PreferenceStore:
@@ -496,6 +498,23 @@ async def _async_save_categories(call: ServiceCall):
         raise vol.Invalid(str(err)) from err
 
 
+async def _async_list_archive(call: ServiceCall):
+    """Archived printed lists for the card, newest first (read only)."""
+    coordinator = _find_entry(call.hass, call.data["entry_id"])
+    async with coordinator.store.lock:
+        rows = archive.get_archive(coordinator.store.data)
+    return {"lists": rows, "count": len(rows), "max": archive.MAX_LISTS}
+
+
+async def _async_archive_items(call: ServiceCall):
+    """Store one printed list; the card removes the items afterwards."""
+    coordinator = _find_entry(call.hass, call.data["entry_id"])
+    try:
+        return await archive.async_add_list(coordinator.store, call.data["items"])
+    except ValueError as err:
+        raise vol.Invalid(str(err)) from err
+
+
 async def async_setup_entry(hass, entry):
     storage = Store(hass, 1, DOMAIN + "_" + entry.entry_id,
                     private=True, atomic_writes=True)
@@ -691,6 +710,22 @@ async def async_setup_entry(hass, entry):
                                                          vol.Length(max=30)),
                     })],
                     vol.Length(min=1, max=categories.MAX_CATEGORIES)),
+            }), supports_response=SupportsResponse.OPTIONAL)
+    if not hass.services.has_service(DOMAIN, SERVICE_ARCHIVE):
+        hass.services.async_register(
+            DOMAIN, SERVICE_ARCHIVE, _async_list_archive,
+            schema=vol.Schema({vol.Required("entry_id"): str}),
+            supports_response=SupportsResponse.ONLY)
+        hass.services.async_register(
+            DOMAIN, SERVICE_ARCHIVE_ADD, _async_archive_items,
+            schema=vol.Schema({
+                vol.Required("entry_id"): str,
+                vol.Required("items"): vol.All(
+                    [vol.Schema({
+                        vol.Required("name"): vol.All(str, vol.Length(max=400)),
+                        vol.Optional("qty"): vol.Any(None, vol.All(str, vol.Length(max=100))),
+                    })],
+                    vol.Length(min=1, max=archive.MAX_ITEMS)),
             }), supports_response=SupportsResponse.OPTIONAL)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

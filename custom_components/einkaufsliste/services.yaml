@@ -515,3 +515,34 @@ save_categories:
       required: true
       selector:
         object: {}
+
+list_archive:
+  name: Einkaufsarchiv lesen
+  description: Liefert die archivierten, gedruckten Einkaufslisten (neueste zuerst, höchstens 10). Nur lesend.
+  fields:
+    entry_id:
+      name: Konfigurationseintrag
+      required: true
+      selector:
+        config_entry:
+          integration: einkaufsliste
+
+archive_items:
+  name: Gedruckte Liste archivieren
+  description: >-
+    Legt eine gedruckte Einkaufsliste mit Datum im Archiv ab. Höchstens 10
+    Listen; kommt eine weitere dazu, wird die älteste gelöscht. Die
+    Einkaufsliste selbst wird hier nicht verändert.
+  fields:
+    entry_id:
+      name: Konfigurationseintrag
+      required: true
+      selector:
+        config_entry:
+          integration: einkaufsliste
+    items:
+      name: Artikel
+      description: 'Liste von {name, qty (Menge, optional)}.'
+      required: true
+      selector:
+        object: {}

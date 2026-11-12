@@ -245,3 +245,10 @@
 - Installiert in HA (12.11.2026): Datei `/config/www/einkauf-flex-card-1.17.1.js` (121625 Bytes, gleich groß wie `main`); Dashboard-Ressource `ecc217be…` von `/local/einkauf-flex-card-1.17.0.js` auf `/local/einkauf-flex-card-1.17.1.js` umgestellt; kein Neustart nötig, Backend unverändert 0.11.0.
 - Sicherung: benanntes Backup kam nicht zustande (blieb hängen); stattdessen automatisches Backup `5070c920` (12.11.2026, 06:34, mit DB). Rückweg: Ressource auf 1.17.0 zurückstellen (Datei liegt weiter in `/config/www`).
 - **Offen:** Praxistest in der HA-App (Frontend ggf. neu laden).
+
+## 2026-11-12 – Archiv gedruckter Listen 0.12.0 / Flex-Karte 1.18.0 (Feature-Branch `feature/archiv-beim-drucken-20261112`)
+
+- Drucken in der Karte verschiebt die gedruckten Artikel nach erfolgreichem Druck ins Archiv (erst speichern, dann von der Liste entfernen). Archiv nach Datum, höchstens 10 Listen (älteste wird gelöscht), Knopf „Wieder auf die Liste“. Backend: `archive.py`, Dienste `list_archive` / `archive_items`, Store-Schlüssel `archive`.
+- Bon-Zuordnung berücksichtigt die neueste archivierte Liste.
+- Tests: `test_archive.py` (6), `tests_ha` (`test_print_archive`, CI `ha-core-smoke`), `test_einkauf_flex_archive.cjs` (Node, manuell); alle Tests grün (175 unittest, 6 Node-Tests).
+- **Nicht durchgeführt:** Merge, Installation in HA (jeweils gesonderte Freigabe; vorher Backup; Neustart nötig).

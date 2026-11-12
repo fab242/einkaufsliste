@@ -1,5 +1,16 @@
 # Einkaufsliste – Produktpreise direkt in Home Assistant
 
+## Archiv gedruckter Einkaufslisten – 0.12.0 / Flex-Karte 1.18.0 (Feature-Branch)
+
+**Status:** Nur Feature-Branch/PR; nicht nach `main` gemergt, nicht in Home Assistant installiert.
+
+- Tippen auf **Drucken** in der Karte druckt wie bisher. Erst nach erfolgreichem Druck werden genau die gedruckten Artikel ins **Archiv** verschoben und von der Einkaufsliste entfernt. Schlägt der Druck oder das Archivieren fehl, bleibt die Liste unverändert.
+- Das Archiv steht in der Karte unter „Erledigt“, einklappbar, je gedruckter Liste mit Datum und Uhrzeit. **Höchstens 10 Listen**; beim nächsten Druck wird die älteste gelöscht.
+- **Wieder auf die Liste** setzt alle Artikel einer archivierten Liste (mit Menge) zurück auf die Einkaufsliste.
+- Speicherung im privaten Store der Integration (Schlüssel `archive`), damit alle Geräte dasselbe Archiv sehen. Dienste `list_archive` und `archive_items`.
+- Kassenbon-Zuordnung: Die Artikel der neuesten archivierten Liste gelten wie Einträge der Liste.
+- Grenzen: Nur der Drucken-Knopf der Karte archiviert (das Druckskript selbst bleibt unverändert). Der Helfer „Nach Druck abhaken“ wird dadurch wirkungslos. Ohne Backend 0.12.0 druckt die Karte wie bisher ohne Archiv.
+
 ## Favoriten-Kategorien anpassen – 0.11.0 / Flex-Karte 1.17.1
 
 **Status:** In `main` gemergt (PR #43, Karte 1.17.1 mit PR #45) und am 12.11.2026 in Home Assistant installiert (siehe STATUS.md).

@@ -227,3 +227,9 @@ Hinweis: Frühere offene Installationsaufgaben sind als historische Planungsstä
 - [x] PR #45 (Karte 1.17.1) geprüft und nach `main` gemergt.
 - [x] Karte 1.17.1 in HA installiert und Ressource umgestellt (12.11.2026; Sicherung: automatisches Backup `5070c920`).
 - [ ] Praxistest in der HA-App: Tipp auf Kategorie öffnet nur Favoriten; Editor nur über „Kategorie bearbeiten“.
+
+## Archiv gedruckter Listen (2026-11-12)
+
+- [ ] PR 0.12.0 / Karte 1.18.0 prüfen (CI `ha-core-smoke`); Merge nur nach gesonderter Freigabe.
+- [ ] Danach: HA-Backup, Backend 0.12.0 + Karte 1.18.0 installieren, HA-Neustart, Praxistest (Drucken → Archiv, „Wieder auf die Liste“) (gesonderte Freigabe).
+- [ ] Optional: Helfer „Bonzettel nach Druck abhaken“ entfernen, da wirkungslos.
