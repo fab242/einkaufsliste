@@ -220,3 +220,8 @@ Hinweis: Frühere offene Installationsaufgaben sind als historische Planungsstä
 
 - [ ] PR 0.11.0 / Karte 1.17.0 prüfen (CI `ha-core-smoke`); Merge nur nach gesonderter Freigabe.
 - [ ] Danach: HA-Backup, Backend 0.11.0 + Karte 1.17.0 installieren, Praxistest (Kategorie anlegen, umbenennen, löschen) in der HA-App (gesonderte Freigabe).
+
+## Flex-Karte 1.17.1 (2026-11-12)
+
+- [ ] PR Karte 1.17.1 prüfen; Merge nur nach gesonderter Freigabe.
+- [ ] Danach: HA-Backup, Karte `einkauf-flex-card-1.17.1.js` bereitstellen und Ressource umstellen (gesonderte Freigabe); Praxistest in der HA-App.

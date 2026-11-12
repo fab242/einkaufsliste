@@ -1,5 +1,5 @@
 /* Einkauf Flex Card – eine Einkaufsliste mit Favoriten in Kategorien, Neumorph-Stil (Home Flex) */
-const EFC_VERSION = "1.17.0";
+const EFC_VERSION = "1.17.1";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const norm = (s) => String(s || "").trim().toLowerCase();
 
@@ -192,6 +192,7 @@ input::placeholder{color:var(--sub)}
 .fs{font-size:11.5px;letter-spacing:.02em;text-transform:none;font-weight:600;color:var(--ac)}
 #favwrap[hidden],.link[hidden]{display:none}
 .link{font-size:12.5px;font-weight:600;letter-spacing:.02em;text-transform:none;color:var(--ac);padding:4px 6px}
+.link ha-icon{--mdc-icon-size:15px;vertical-align:-3px}
 .cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px}
 .cat{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:12px;border-radius:18px;text-align:left;min-height:76px;box-sizing:border-box;background:var(--bg);box-shadow:-4px -4px 8px var(--hi),4px 4px 8px var(--lo);transition:box-shadow .15s}
 .cat ha-icon{--mdc-icon-size:22px;color:var(--ac)}
@@ -1460,7 +1461,7 @@ class EinkaufFlexCard extends HTMLElement {
             return `<button class="chip${sel ? " sel" : ""}" data-act="fav" data-name="${esc(f.summary)}"><ha-icon icon="${sel ? "mdi:check" : "mdi:plus"}"></ha-icon>${this._sym(f.summary, this._catOf(f), "emo")}${esc(f.summary)}</button>`;
           }).join("")
         : `<div class="empty">Noch keine Favoriten hier – Artikel eintippen, Stern antippen und diese Kategorie wählen.</div>`;
-      panel.innerHTML = `<div class="ph"><ha-icon icon="${esc(this._catIcon(this._openCat))}"></ha-icon><span>${esc(this._openCat)}</span><span class="sp"></span><button class="link" data-act="closecat">Schließen</button></div><div class="chips">${chips}</div>`;
+      panel.innerHTML = `<div class="ph"><ha-icon icon="${esc(this._catIcon(this._openCat))}"></ha-icon><span>${esc(this._openCat)}</span><span class="sp"></span>${this._edit && this._catsEditable ? `<button class="link" data-act="cedopen"><ha-icon icon="mdi:pencil-outline"></ha-icon> Kategorie bearbeiten</button>` : ""}<button class="link" data-act="closecat">Schließen</button></div><div class="chips">${chips}</div>`;
     } else {
       panel.innerHTML = "";
     }
@@ -1892,13 +1893,15 @@ class EinkaufFlexCard extends HTMLElement {
       case "bonscan": return this._scanBon(d.key);
       case "bonseries": return this._scanBon(d.fp, true);
       case "cat":
-        if (this._edit && this._catsEditable) {
-          const c = this._cats.find((x) => x.name === d.cat);
-          this._openCat = d.cat;
-          this._catEd = { orig: d.cat, name: d.cat, icon: c ? c.icon : "" };
-          return this._renderDyn();
-        }
+        // Tippen auf eine Kategorie klappt nur ihre Favoriten auf/zu – der Editor öffnet nur über „Kategorie bearbeiten“.
+        this._catEd = null;
         this._openCat = this._openCat === d.cat ? null : d.cat; return this._renderDyn();
+      case "cedopen": {
+        if (!(this._edit && this._catsEditable) || !this._openCat) return undefined;
+        const c = this._cats.find((x) => x.name === this._openCat);
+        this._catEd = { orig: this._openCat, name: this._openCat, icon: c ? c.icon : "" };
+        return this._renderDyn();
+      }
       case "cedadd":
         this._catEd = { orig: null, name: "", icon: "mdi:tag-outline" };
         this._renderDyn();
@@ -2038,7 +2041,7 @@ class EinkaufFlexCard extends HTMLElement {
         try { window.localStorage.setItem("einkauf-flex-favs-collapsed", this._favCollapsed ? "1" : "0"); } catch (e) { /* ignore */ }
         return this._renderDyn();
       case "closecat":
-        this._openCat = null; return this._renderDyn();
+        this._openCat = null; this._catEd = null; return this._renderDyn();
       case "newcat":
         this._newCat = d.cat; this._renderDyn();
         return this.shadowRoot.getElementById("inp").focus();

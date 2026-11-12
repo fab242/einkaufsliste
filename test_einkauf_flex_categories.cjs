@@ -19,7 +19,7 @@ const sandbox = {
 };
 vm.runInNewContext(source, sandbox, { filename: "einkauf-flex-card.js" });
 const Flex = elements.get("einkauf-flex-card");
-assert.match(source, /EFC_VERSION = "1\.17\.0"/);
+assert.match(source, /EFC_VERSION = "1\.17\.1"/);
 
 const DEFAULTS = [
   { name: "Obst & Gemüse", icon: "mdi:food-apple-outline" },
@@ -205,6 +205,31 @@ async function run() {
     assert.equal(card._cats.length, 4);
     assert.ok(state.toasts.some(t => /nicht gespeichert/.test(t)));
     assert.notEqual(card._catEd, null, "editor stays open");
+  }
+  // 12. Tap on a category never opens the editor, also not in edit mode; only "cedopen" does.
+  {
+    const { card } = makeCard();
+    await card._loadCats();
+    assert.equal(card._edit, true);
+    await card._act("cat", { cat: "Backwaren" });
+    assert.equal(card._openCat, "Backwaren");
+    assert.equal(card._catEd, null, "tap must not open editor");
+    await card._act("cedopen", {});
+    assert.deepEqual({ ...card._catEd }, { orig: "Backwaren", name: "Backwaren", icon: "mdi:baguette" });
+    await card._act("cat", { cat: "Vorrat" });
+    assert.equal(card._openCat, "Vorrat");
+    assert.equal(card._catEd, null, "switching category closes editor");
+    await card._act("cat", { cat: "Vorrat" });
+    assert.equal(card._openCat, null, "second tap collapses");
+    await card._act("cedopen", {});
+    assert.equal(card._catEd, null, "no open category -> no editor");
+    card._edit = false;
+    await card._act("cat", { cat: "Vorrat" });
+    await card._act("cedopen", {});
+    assert.equal(card._catEd, null, "outside edit mode the editor cannot be opened");
+    card._edit = true; card._catsEditable = false;
+    await card._act("cedopen", {});
+    assert.equal(card._catEd, null, "old backend -> no editor");
   }
   console.log("einkauf-flex categories: OK");
 }

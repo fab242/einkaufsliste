@@ -229,3 +229,9 @@
 - Branch `feature/favoriten-kategorien-20261112`: Kategorien der Favoriten im Bearbeiten-Modus anpassen (umbenennen, Symbol ändern, verschieben, löschen, neu anlegen). Backend: `categories.py`, Dienste `list_categories` / `save_categories`, Speicherung im privaten Store (`categories`); Karte 1.17.0 mit Editor und Alias-Fallback.
 - Tests: `test_categories.py` (14), `tests_ha` (`test_favourite_categories`, läuft in CI `ha-core-smoke`), `test_einkauf_flex_categories.cjs` (Node, manuell); bestehende Tests grün.
 - **Nicht durchgeführt:** Merge, Installation in HA (jeweils gesonderte Freigabe; vorher Backup).
+
+## 2026-11-12 – Flex-Karte 1.17.1 (Feature-Branch `feature/kategorie-edit-button-20261112`)
+
+- Rückmeldung: Ein Tipp auf eine Kategorie öffnete im Bearbeiten-Modus sofort den Kategorie-Editor. Jetzt öffnet ein Tipp immer nur die Favoriten der Kategorie; der Editor startet nur über den Knopf „Kategorie bearbeiten“ (Stift) in der geöffneten Kategorie, sichtbar nur im Bearbeiten-Modus. Backend bleibt 0.11.0.
+- Tests: `test_einkauf_flex_categories.cjs` um Fall 12 erweitert; alle Node-Tests und 169 unittest grün.
+- **Nicht durchgeführt:** Merge, Installation in HA (jeweils gesonderte Freigabe; vorher Backup).
