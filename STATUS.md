@@ -238,8 +238,10 @@
 - HA neu gestartet: Sensoren aktiv, keine Fehler im Systemlog; `list_categories` liefert die 8 Standardkategorien (`custom: false`, noch nichts gespeichert).
 - **Offen:** Praxistest des Kategorien-Editors in der HA-App (App ggf. neu laden).
 
-## 2026-11-12 – Flex-Karte 1.17.1 (Feature-Branch `feature/kategorie-edit-button-20261112`)
+## 2026-11-12 – Flex-Karte 1.17.1 (PR #45, gemergt `2eeead3`)
 
 - Rückmeldung: Ein Tipp auf eine Kategorie öffnete im Bearbeiten-Modus sofort den Kategorie-Editor. Jetzt öffnet ein Tipp immer nur die Favoriten der Kategorie; der Editor startet nur über den Knopf „Kategorie bearbeiten“ (Stift) in der geöffneten Kategorie, sichtbar nur im Bearbeiten-Modus. Backend bleibt 0.11.0.
-- Tests: `test_einkauf_flex_categories.cjs` um Fall 12 erweitert; alle Node-Tests und 169 unittest grün.
-- **Nicht durchgeführt:** Merge, Installation in HA (jeweils gesonderte Freigabe; vorher Backup).
+- Tests: `test_einkauf_flex_categories.cjs` um Fall 12 erweitert; alle Node-Tests und 169 unittest grün; CI grün.
+- Installiert in HA (12.11.2026): Datei `/config/www/einkauf-flex-card-1.17.1.js` (121625 Bytes, gleich groß wie `main`); Dashboard-Ressource `ecc217be…` von `/local/einkauf-flex-card-1.17.0.js` auf `/local/einkauf-flex-card-1.17.1.js` umgestellt; kein Neustart nötig, Backend unverändert 0.11.0.
+- Sicherung: benanntes Backup kam nicht zustande (blieb hängen); stattdessen automatisches Backup `5070c920` (12.11.2026, 06:34, mit DB). Rückweg: Ressource auf 1.17.0 zurückstellen (Datei liegt weiter in `/config/www`).
+- **Offen:** Praxistest in der HA-App (Frontend ggf. neu laden).

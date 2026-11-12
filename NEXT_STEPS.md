@@ -224,5 +224,6 @@ Hinweis: Frühere offene Installationsaufgaben sind als historische Planungsstä
 
 ## Flex-Karte 1.17.1 (2026-11-12)
 
-- [ ] PR Karte 1.17.1 prüfen; Merge nur nach gesonderter Freigabe.
-- [ ] Danach: HA-Backup, Karte `einkauf-flex-card-1.17.1.js` bereitstellen und Ressource umstellen (gesonderte Freigabe); Praxistest in der HA-App.
+- [x] PR #45 (Karte 1.17.1) geprüft und nach `main` gemergt.
+- [x] Karte 1.17.1 in HA installiert und Ressource umgestellt (12.11.2026; Sicherung: automatisches Backup `5070c920`).
+- [ ] Praxistest in der HA-App: Tipp auf Kategorie öffnet nur Favoriten; Editor nur über „Kategorie bearbeiten“.
