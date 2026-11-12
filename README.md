@@ -4,7 +4,7 @@
 
 **Status:** In `main` gemergt (PR #43) und am 12.11.2026 in Home Assistant installiert (siehe STATUS.md).
 
-Im **Bearbeiten-Modus** der Favoriten lassen sich die Kategorien ändern: Kachel antippen → Name, Symbol (`mdi:…`, mit Vorschlägen) ändern, nach oben/unten verschieben oder löschen; Kachel „+ Kategorie“ legt neue an. „Sonstiges“ ist reserviert, steht immer zuletzt und kann nicht umbenannt oder gelöscht werden.
+Im **Bearbeiten-Modus** der Favoriten lassen sich die Kategorien ändern: Kategorie antippen (öffnet nur ihre Favoriten) → **„Kategorie bearbeiten“** (Stift-Knopf, nur im Bearbeiten-Modus, ab Karte 1.17.1) → Name, Symbol (`mdi:…`, mit Vorschlägen) ändern, nach oben/unten verschieben oder löschen; Kachel „+ Kategorie“ legt neue an. „Sonstiges“ ist reserviert, steht immer zuletzt und kann nicht umbenannt oder gelöscht werden.
 
 - Speicherung im privaten Store der Integration (Schlüssel `categories`), damit alle Geräte dieselben Kategorien sehen. Ohne gespeicherte Kategorien gelten die 8 Standardkategorien bzw. die der Karten-Konfiguration; es gibt keine Migration.
 - Umbenennen: Favoriten wandern mit; der alte Name bleibt als Alias gespeichert, solange ihn ein Favorit nutzt – so geht kein Favorit verloren, selbst wenn ein Todo-Eintrag nicht umgestellt werden konnte.

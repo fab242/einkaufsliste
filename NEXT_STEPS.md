@@ -221,3 +221,8 @@ Hinweis: Frühere offene Installationsaufgaben sind als historische Planungsstä
 - [x] PR #43 (0.11.0 / Karte 1.17.0) geprüft und nach `main` gemergt.
 - [x] HA-Backup `3754ee7b`, Backend 0.11.0 + Karte 1.17.0 installiert (12.11.2026).
 - [ ] Praxistest in der HA-App: Kategorie anlegen, umbenennen, verschieben, löschen.
+
+## Flex-Karte 1.17.1 (2026-11-12)
+
+- [ ] PR Karte 1.17.1 prüfen; Merge nur nach gesonderter Freigabe.
+- [ ] Danach: HA-Backup, Karte `einkauf-flex-card-1.17.1.js` bereitstellen und Ressource umstellen (gesonderte Freigabe); Praxistest in der HA-App.
