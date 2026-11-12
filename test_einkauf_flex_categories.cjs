@@ -19,7 +19,7 @@ const sandbox = {
 };
 vm.runInNewContext(source, sandbox, { filename: "einkauf-flex-card.js" });
 const Flex = elements.get("einkauf-flex-card");
-assert.match(source, /EFC_VERSION = "1\.17\.1"/);
+assert.match(source, /EFC_VERSION = "1\.18\.0"/);
 
 const DEFAULTS = [
   { name: "Obst & Gemüse", icon: "mdi:food-apple-outline" },

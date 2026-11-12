@@ -117,3 +117,10 @@ Der iOS-PDF-Import aus PR #27 bleibt der einzige PDF-Eingang. Die Übernahme in 
 - Kategorien liegen im privaten Store der Integration (Schlüssel `categories`) statt in der Karten-Konfiguration: gleich auf allen Geräten, per Dienst änderbar, kein Dashboard-YAML nötig. Favoriten speichern weiterhin nur den Kategorienamen in der Beschreibung ihres Todo-Eintrags.
 - „Sonstiges“ ist reservierter Auffang (immer zuletzt, nicht löschbar). Umbenannte Kategorien behalten den alten Namen als Alias, damit Favoriten nie verwaisen.
 - Ohne gespeicherte Kategorien gelten die Standardkategorien bzw. die Karten-Konfiguration; keine automatische Migration.
+
+## 2026-11-12 – Archiv gedruckter Listen
+
+- Archiv liegt im privaten Store (Schlüssel `archive`), höchstens 10 Listen, neueste zuerst; die älteste wird beim Hinzufügen der elften verworfen.
+- Die Karte steuert den Ablauf: erst Druck, dann Archiv speichern, erst danach Artikel entfernen. Im Fehlerfall lieber doppelt (Liste + Archiv) als verloren.
+- Das HA-Druckskript bleibt unverändert; archiviert wird nur über den Druckknopf der Karte.
+- „Wieder auf die Liste“ lässt die Archivliste bestehen (Archiv = Verlauf).

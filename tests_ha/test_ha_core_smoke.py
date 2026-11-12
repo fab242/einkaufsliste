@@ -267,3 +267,47 @@ async def test_favourite_categories(hass):
     with pytest.raises(Exception):
         await hass.services.async_call(DOMAIN, "list_categories", {"entry_id": "unknown"},
                                        blocking=True, return_response=True)
+
+
+async def test_print_archive(hass):
+    """0.12.0: archive of printed lists via real service schemas; max 10, newest first, errors."""
+    entry = MockConfigEntry(domain=DOMAIN, data={"todo_entity": "todo.wocheneinkauf", "markets": ["kaufland"]})
+    entry.add_to_hass(hass)
+    with patch.object(coord.EinkaufslisteCoordinator, "_async_update_data", return_value=[]):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    services = hass.services.async_services()[DOMAIN]
+    assert "list_archive" in services and "archive_list" in services
+    store = hass.data[DOMAIN][entry.entry_id].store
+
+    empty = await hass.services.async_call(DOMAIN, "list_archive", {"entry_id": entry.entry_id},
+                                           blocking=True, return_response=True)
+    assert empty == {"lists": [], "count": 0, "max": 10}
+    assert "archive" not in store.data, "reading must not persist anything"
+
+    for n in range(11):
+        out = await hass.services.async_call(DOMAIN, "archive_list", {
+            "entry_id": entry.entry_id,
+            "items": [{"summary": f"Artikel {n}", "description": "2"}, {"summary": "Brot", "description": None}]},
+            blocking=True, return_response=True)
+    assert out["count"] == 10 and out["dropped"] == 1, out
+    listed = await hass.services.async_call(DOMAIN, "list_archive", {"entry_id": entry.entry_id},
+                                            blocking=True, return_response=True)
+    assert listed["count"] == 10
+    assert listed["lists"][0]["id"] == out["id"]
+    assert listed["lists"][0]["items"] == [{"summary": "Artikel 10", "description": "2"},
+                                           {"summary": "Brot", "description": ""}]
+    assert "Artikel 0" not in [r["items"][0]["summary"] for r in listed["lists"]], "oldest dropped"
+
+    for bad in ([], [{"summary": ""}], [{"summary": "A", "uid": "x"}], "x"):
+        with pytest.raises(Exception):
+            await hass.services.async_call(DOMAIN, "archive_list", {
+                "entry_id": entry.entry_id, "items": bad}, blocking=True, return_response=True)
+    still = await hass.services.async_call(DOMAIN, "list_archive", {"entry_id": entry.entry_id},
+                                           blocking=True, return_response=True)
+    assert still == listed, "rejected input must not change anything"
+    with pytest.raises(Exception):
+        await hass.services.async_call(DOMAIN, "list_archive", {"entry_id": "unknown"},
+                                       blocking=True, return_response=True)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
