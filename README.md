@@ -1,8 +1,21 @@
 # Einkaufsliste – Produktpreise direkt in Home Assistant
 
+## Favoriten-Kategorien anpassen – 0.11.0 / Flex-Karte 1.17.0 (Feature-Branch)
+
+**Status:** Nur Feature-Branch/PR; nicht nach `main` gemergt, nicht in Home Assistant installiert.
+
+Im **Bearbeiten-Modus** der Favoriten lassen sich die Kategorien ändern: Kachel antippen → Name, Symbol (`mdi:…`, mit Vorschlägen) ändern, nach oben/unten verschieben oder löschen; Kachel „+ Kategorie“ legt neue an. „Sonstiges“ ist reserviert, steht immer zuletzt und kann nicht umbenannt oder gelöscht werden.
+
+- Speicherung im privaten Store der Integration (Schlüssel `categories`), damit alle Geräte dieselben Kategorien sehen. Ohne gespeicherte Kategorien gelten die 8 Standardkategorien bzw. die der Karten-Konfiguration; es gibt keine Migration.
+- Umbenennen: Favoriten wandern mit; der alte Name bleibt als Alias gespeichert, solange ihn ein Favorit nutzt – so geht kein Favorit verloren, selbst wenn ein Todo-Eintrag nicht umgestellt werden konnte.
+- Löschen (mit Rückfrage): Favoriten dieser Kategorie wechseln zu „Sonstiges“.
+- Grenzen: höchstens 30 Kategorien, Name höchstens 40 Zeichen, eindeutig ohne Beachtung der Groß-/Kleinschreibung, Symbol `mdi:…`.
+- Neue Dienste: `list_categories` (nur lesend), `save_categories` (atomar, validiert). `reset_price_data` lässt Kategorien unberührt. Mit älterer Integration blendet die Karte die Bearbeitung aus und zeigt einen Hinweis.
+- Hinweis: Eine Installation von 0.11.0 enthält alle Änderungen seit dem zuletzt installierten Stand (siehe STATUS.md).
+
 ## Einfacher Bon-Ablauf „Was hast du gekauft?“ – 0.10.0 / Flex-Karte 1.16.0 (Feature-Branch)
 
-**Status:** Nur Feature-Branch/PR; nicht nach `main` gemergt, nicht in Home Assistant installiert. Installiert ist Backend 0.9.1 mit Flex-Karte 1.14.0.
+**Status:** In `main` gemergt (PR #40) und in Home Assistant installiert (siehe STATUS.md, 2026-10-28).
 
 1. **🧾 Kassenbon** → Kaufland-PDF wählen.
 2. Die Karte zeigt **deine Einträge** (offen und erledigt) plus gefundene Favoriten, jeweils mit vorgeschlagener Bon-Zeile und Preis. Grundlage: gemerkte Zuordnung → bekannte EAN → Textähnlichkeit (Abkürzungen wie „MINERALW.“, Komposita wie „H-MILCH“). Jede Zeile ist änderbar oder „nicht gekauft“.

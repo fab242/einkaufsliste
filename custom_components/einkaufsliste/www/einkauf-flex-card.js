@@ -1,5 +1,5 @@
 /* Einkauf Flex Card – eine Einkaufsliste mit Favoriten in Kategorien, Neumorph-Stil (Home Flex) */
-const EFC_VERSION = "1.16.0";
+const EFC_VERSION = "1.17.0";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const norm = (s) => String(s || "").trim().toLowerCase();
 
@@ -161,6 +161,11 @@ const efcSymHtml = (v, cls) => {
   return `<span class="${cls}">${esc(String(v).trim().slice(0, 16))}</span>`;
 };
 
+/* Kategorien-Editor: Symbolvorschläge (nur mdi:, wie die Kacheln sie darstellen) */
+const EFC_CAT_ICONS = ["mdi:food-apple-outline","mdi:carrot","mdi:baguette","mdi:cheese","mdi:egg-outline","mdi:food-drumstick-outline","mdi:fish","mdi:pasta","mdi:bottle-soda-outline","mdi:cup-outline","mdi:candy-outline","mdi:cookie-outline","mdi:snowflake","mdi:spray-bottle","mdi:toilet","mdi:pill","mdi:baby-bottle-outline","mdi:paw","mdi:flower-outline","mdi:silverware-fork-knife","mdi:cart-outline","mdi:home-outline","mdi:star-outline","mdi:tag-outline"];
+const EFC_CAT_ICON_RE = /^mdi:[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const EFC_FALLBACK_CAT = "Sonstiges";
+
 const EFC_CSS = `
 :host{--bg:#e9edf1;--hi:#ffffff;--lo:#c6cbd1;--tx:#3d4d48;--sub:#6f7c78;--ac:#566c66;--warn:#b85c5c;display:block}
 ha-card{background:var(--bg)!important;border:none!important;border-radius:24px!important;box-shadow:-6px -6px 12px var(--hi),6px 6px 12px var(--lo)!important;padding:16px;color:var(--tx);box-sizing:border-box}
@@ -258,6 +263,17 @@ input::placeholder{color:var(--sub)}
 .sri.sel{box-shadow:inset 3px 3px 6px var(--lo),inset -3px -3px 6px var(--hi),0 0 0 2px var(--ac)}
 .sri[hidden],.srg[hidden],.srh[hidden]{display:none}
 .symrow .btn{width:40px;height:40px}
+.cat.addcat{background:transparent;box-shadow:none;border:1.5px dashed var(--sub);color:var(--sub)}
+.cat.addcat ha-icon{color:var(--sub)}
+.cat.addcat:active{box-shadow:inset 3px 3px 6px var(--lo),inset -3px -3px 6px var(--hi)}
+#cated:empty{display:none}
+.cedico{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
+.cedico .chip{width:40px;height:40px;padding:0;justify-content:center}
+.cedico .chip.sel ha-icon{color:var(--ac)}
+.cedname{flex:1}
+.symact .chip.danger{color:var(--warn)}
+.symact .chip.danger ha-icon{color:var(--warn)}
+.symact .chip[disabled]{opacity:.45;cursor:default}
 .srtog{display:flex;justify-content:center;margin:0 0 14px}
 .hint{font-size:12px;color:var(--sub);margin:0 2px 12px;line-height:1.4}
 .empty{padding:16px 10px;text-align:center;color:var(--sub);font-size:14px}
@@ -282,6 +298,12 @@ class EinkaufFlexCard extends HTMLElement {
     }, config || {});
     this._cats = (this._c.categories || EFC_DEFAULT_CATS).map((c) => (typeof c === "string" ? { name: c, icon: "mdi:tag-outline" } : c));
     if (!this._cats.some((c) => c.name === "Sonstiges")) this._cats.push({ name: "Sonstiges", icon: "mdi:dots-horizontal-circle-outline" });
+    this._cfgCats = Array.isArray(config?.categories);
+    this._catAliases = new Map();
+    this._catsLoaded = false;
+    this._catsLoading = false;
+    this._catsEditable = false;
+    this._catEd = null;
     this._items = this._items || [];
     this._priceRows = new Map();
     this._priceName = null;
@@ -344,6 +366,7 @@ class EinkaufFlexCard extends HTMLElement {
         .map(x => [norm(x.name), x]));
       if (this._built) this._renderDyn();
     }
+    if (this._priceEntry && !this._catsLoaded && !this._catsLoading) this._loadCats();
     if (this._bonEnabled) {
       const pend = Object.values(hass.states).find(x => x.entity_id.startsWith("sensor.") &&
         Array.isArray(x.attributes?.pending_receipts) &&
@@ -415,6 +438,7 @@ class EinkaufFlexCard extends HTMLElement {
         <div class="sec"><button class="sech" data-act="togglefav" aria-label="Favoriten ein- oder ausklappen"><ha-icon id="favchev" icon="mdi:chevron-down"></ha-icon><span>Favoriten</span><span class="fs" id="favsum"></span></button><button class="link" data-act="edit" id="editbtn">Bearbeiten</button></div>
         <div id="favwrap">
           <div class="cats" id="cats"></div>
+          <div class="panel inset" id="cated"></div>
           <div class="panel inset" id="panel"></div>
         </div>
         <div class="sec"><span>Einkaufen</span></div>
@@ -439,6 +463,7 @@ class EinkaufFlexCard extends HTMLElement {
       if (f && name) this._uploadSym(name, f);
     });
     root.addEventListener("input", (ev) => {
+      if (ev.target && (ev.target.id === "cedname" || ev.target.id === "cedicon")) { this._cedPreview(); return; }
       if (ev.target && ev.target.id === "symin") {
         const val = ev.target.value;
         clearTimeout(this._srT);
@@ -458,6 +483,11 @@ class EinkaufFlexCard extends HTMLElement {
       if (g && ![...g.children].some((x) => !x.hidden)) { g.hidden = true; const h = g.previousElementSibling; if (h && h.classList.contains("srh")) h.hidden = true; }
     }, true);
     root.addEventListener("keydown", (ev) => {
+      if (ev.target && (ev.target.id === "cedname" || ev.target.id === "cedicon")) {
+        if (ev.key === "Enter") { ev.preventDefault(); this._act("cedsave", {}); }
+        else if (ev.key === "Escape") { this._catEd = null; this._renderDyn(); }
+        return;
+      }
       if (ev.target && ev.target.id === "symin") {
         if (ev.key === "Enter") {
           ev.preventDefault();
@@ -1337,7 +1367,46 @@ class EinkaufFlexCard extends HTMLElement {
 
   _catOf(fav) {
     const d = String(fav.description || "").trim();
-    return this._cats.some((c) => c.name === d) ? d : "Sonstiges";
+    if (this._cats.some((c) => c.name === d)) return d;
+    // frühere Namen umbenannter Kategorien bleiben der neuen Kategorie zugeordnet
+    return (this._catAliases && this._catAliases.get(d)) || EFC_FALLBACK_CAT;
+  }
+
+  _applyCats(rows) {
+    const list = (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r.name === "string" && r.name.trim())
+      .map((r) => ({
+        name: r.name.trim(),
+        icon: EFC_CAT_ICON_RE.test(String(r.icon || "")) ? r.icon : "mdi:tag-outline",
+        aliases: Array.isArray(r.aliases) ? r.aliases.filter((a) => typeof a === "string" && a) : [],
+      }));
+    if (!list.some((c) => c.name === EFC_FALLBACK_CAT)) list.push({ name: EFC_FALLBACK_CAT, icon: "mdi:dots-horizontal-circle-outline", aliases: [] });
+    // „Sonstiges“ steht immer zuletzt
+    list.sort((a, b) => (a.name === EFC_FALLBACK_CAT) - (b.name === EFC_FALLBACK_CAT));
+    this._cats = list;
+    this._catAliases = new Map();
+    for (const c of list) for (const a of c.aliases) if (!list.some((x) => x.name === a)) this._catAliases.set(a, c.name);
+    if (this._openCat && !list.some((c) => c.name === this._openCat)) this._openCat = null;
+  }
+
+  async _loadCats() {
+    this._catsLoading = true;
+    try {
+      const res = await this._hass.callWS({
+        type: "call_service", domain: "einkaufsliste", service: "list_categories",
+        service_data: { entry_id: this._priceEntry }, return_response: true,
+      });
+      const data = res?.response || res;
+      if (!Array.isArray(data?.categories)) throw Error("Ungültige Kategorien");
+      // Eigene Karten-Konfiguration bleibt, bis zum ersten Speichern nichts im Backend liegt.
+      if (data.custom || !this._cfgCats) this._applyCats(data.categories);
+      this._catsEditable = true;
+    } catch (err) {
+      this._catsEditable = false;   // ältere Integration ohne Kategorien-Dienste
+    } finally {
+      this._catsLoading = false;
+      this._catsLoaded = true;
+      if (this.shadowRoot && this.shadowRoot.getElementById("count")) this._renderDyn();
+    }
   }
 
   _catIcon(name) {
@@ -1378,7 +1447,8 @@ class EinkaufFlexCard extends HTMLElement {
       return `<button class="cat${this._openCat === c.name ? " open" : ""}" data-act="cat" data-cat="${esc(c.name)}">
         ${sel ? `<span class="badge">${sel}</span>` : ""}
         <ha-icon icon="${esc(c.icon)}"></ha-icon><span class="cn">${esc(c.name)}</span><span class="cc">${favs.length} Favorit${favs.length === 1 ? "" : "en"}</span></button>`;
-    }).join("");
+    }).join("") + (this._edit && this._catsEditable
+      ? `<button class="cat addcat" data-act="cedadd"><ha-icon icon="mdi:plus"></ha-icon><span class="cn">Kategorie</span><span class="cc">hinzufügen</span></button>` : "");
 
     const panel = root.getElementById("panel");
     if (this._openCat && byCat.has(this._openCat)) {
@@ -1436,6 +1506,115 @@ class EinkaufFlexCard extends HTMLElement {
     star.querySelector("ha-icon").setAttribute("icon", this._favMode ? "mdi:star" : "mdi:star-outline");
     root.getElementById("err").textContent = this._error || "";
     this._renderSymEd();
+    this._renderCatEd();
+  }
+
+  /* ---- Kategorien-Editor (Bearbeiten-Modus) ---- */
+  _catFavCount(name) { return this._favs.filter((f) => this._catOf(f) === name).length; }
+
+  _cedSync() {
+    const root = this.shadowRoot, ed = this._catEd;
+    if (!root || !ed) return;
+    const n = root.getElementById("cedname"), i = root.getElementById("cedicon");
+    if (n) ed.name = n.value;
+    if (i) ed.icon = i.value;
+  }
+
+  _cedPreview() {
+    const root = this.shadowRoot;
+    const p = root && root.getElementById("cedprev");
+    const i = root && root.getElementById("cedicon");
+    if (!p || !i) return;
+    const v = i.value.trim().toLowerCase();
+    const ok = EFC_CAT_ICON_RE.test(v);
+    p.querySelector("ha-icon").setAttribute("icon", ok ? v : "mdi:tag-outline");
+    root.querySelectorAll(".cedico .chip").forEach((b) => b.classList.toggle("sel", b.dataset.v === v));
+  }
+
+  _renderCatEd() {
+    const box = this.shadowRoot.getElementById("cated");
+    if (!box) return;
+    const ed = this._edit && this._catEd ? this._catEd : null;
+    if (!ed) {
+      if (this._edit && this._catsLoaded && !this._catsEditable && !this._favCollapsed) {
+        const key = "hint";
+        if (box.dataset.key !== key) {
+          box.dataset.key = key;
+          box.innerHTML = `<div class="hint">Kategorien lassen sich bearbeiten, sobald die Integration ab Version 0.11.0 in Home Assistant installiert ist.</div>`;
+        }
+        return;
+      }
+      box.dataset.key = ""; box.innerHTML = ""; return;
+    }
+    const key = `${ed.orig}|${ed.confirmDel ? 1 : 0}`;
+    if (box.dataset.key === key && box.innerHTML) return;   // Eingabe nicht überschreiben
+    box.dataset.key = key;
+    const isNew = ed.orig == null;
+    const fixed = ed.orig === EFC_FALLBACK_CAT;
+    const idx = this._cats.findIndex((c) => c.name === ed.orig);
+    const movable = !isNew && !fixed;
+    const last = this._cats.length - 2;   // letzte verschiebbare Position (vor „Sonstiges“)
+    const n = isNew ? 0 : this._catFavCount(ed.orig);
+    const cur = String(ed.icon || "").trim().toLowerCase();
+    box.innerHTML = `<div class="ph"><ha-icon icon="mdi:tag-edit-outline"></ha-icon><span>${isNew ? "Neue Kategorie" : "Kategorie bearbeiten"}</span><span class="sp"></span><button class="link" data-act="cedclose">Schließen</button></div>
+      <div class="symrow"><div class="symprev raised" id="cedprev"><ha-icon icon="${esc(EFC_CAT_ICON_RE.test(cur) ? cur : "mdi:tag-outline")}"></ha-icon></div>
+        <input id="cedname" class="inset cedname" maxlength="40" value="${esc(ed.name || "")}" placeholder="Name der Kategorie" autocomplete="off" enterkeyhint="done" aria-label="Kategoriename"${fixed ? " disabled" : ""}></div>
+      <div class="symrow"><input id="cedicon" class="inset" value="${esc(ed.icon || "")}" placeholder="Symbol, z. B. mdi:cheese" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Symbol (mdi:…)"></div>
+      <div class="cedico">${EFC_CAT_ICONS.map((i) => `<button class="chip${i === cur ? " sel" : ""}" data-act="cedicon" data-v="${i}" title="${i}"><ha-icon icon="${i}"></ha-icon></button>`).join("")}</div>
+      <div class="hint">${fixed ? "„Sonstiges“ fängt alle Favoriten ohne Kategorie auf und lässt sich nicht umbenennen, verschieben oder löschen. " : ""}${isNew ? "" : "Beim Umbenennen wandern die Favoriten dieser Kategorie mit. "}Symbole: alle <b>mdi:</b>-Namen von pictogrammers.com/library/mdi.</div>
+      <div class="symact">
+        ${movable ? `<button class="chip sm" data-act="cedup"${idx <= 0 ? " disabled" : ""} aria-label="Nach oben"><ha-icon icon="mdi:arrow-up"></ha-icon></button><button class="chip sm" data-act="ceddown"${idx >= last ? " disabled" : ""} aria-label="Nach unten"><ha-icon icon="mdi:arrow-down"></ha-icon></button>` : ""}
+        ${movable ? `<button class="chip sm danger" data-act="ceddel"><ha-icon icon="mdi:delete-outline"></ha-icon>${ed.confirmDel ? `Wirklich löschen${n ? ` (${n} → Sonstiges)` : ""}` : "Löschen"}</button>` : ""}
+        <button class="chip sm sel" data-act="cedsave"><ha-icon icon="mdi:check"></ha-icon>Speichern</button>
+      </div>`;
+  }
+
+  _cedFields() {
+    const root = this.shadowRoot;
+    const name = (root.getElementById("cedname")?.value || "").replace(/\s+/g, " ").trim();
+    const icon = (root.getElementById("cedicon")?.value || "").trim().toLowerCase() || "mdi:tag-outline";
+    return { name, icon };
+  }
+
+  /* Speichert die Liste im Backend; Favoriten behalten ihren Namen, bis sie ggf. umgestellt werden. */
+  async _saveCats(list, info = {}) {
+    if (!this._priceEntry || !this._catsEditable) return false;
+    const used = new Set(this._favs.map((f) => String(f.description || "").trim()));
+    const payload = list.map((c) => {
+      let al = [...(c.aliases || [])];
+      if (info.renamed && info.renamed.to === c.name) al.push(info.renamed.from);
+      al = [...new Set(al)].filter((a) => a !== c.name && used.has(a));
+      return al.length ? { name: c.name, icon: c.icon, aliases: al } : { name: c.name, icon: c.icon };
+    });
+    // Favoriten, die mitwandern müssen – mit dem Stand VOR der Änderung berechnet
+    let moves = [];
+    if (info.renamed) moves = this._favs.filter((f) => this._catOf(f) === info.renamed.from && String(f.description || "").trim() !== info.renamed.to)
+      .map((f) => [f, info.renamed.to]);
+    else if (info.removed) moves = this._favs.filter((f) => this._catOf(f) === info.removed && String(f.description || "").trim() !== EFC_FALLBACK_CAT)
+      .map((f) => [f, EFC_FALLBACK_CAT]);
+    try {
+      const res = await this._hass.callWS({
+        type: "call_service", domain: "einkaufsliste", service: "save_categories",
+        service_data: { entry_id: this._priceEntry, categories: payload }, return_response: true,
+      });
+      const data = res?.response || res;
+      if (!Array.isArray(data?.categories)) throw Error("Ungültige Antwort");
+      this._applyCats(data.categories);
+    } catch (err) {
+      this._toast(`Kategorien nicht gespeichert: ${(err && (err.message || err.code)) || err}`);
+      return false;
+    }
+    this._renderDyn();
+    let failed = 0;
+    for (const [fav, target] of moves) {
+      let ok = false;
+      for (let attempt = 0; attempt < 2 && !ok; attempt++) {
+        try { await this._call("todo", "update_item", { item: fav.uid, description: target }, this._c.favorites); ok = true; } catch (e) { /* erneut versuchen */ }
+      }
+      if (!ok) failed++;
+    }
+    if (failed) this._toast(`${failed} Favorit${failed === 1 ? "" : "en"} konnte${failed === 1 ? "" : "n"} nicht umgestellt werden – ${failed === 1 ? "er bleibt" : "sie bleiben"} trotzdem in der richtigen Kategorie.`);
+    return true;
   }
 
   _qtyOf(item) {
@@ -1713,7 +1892,77 @@ class EinkaufFlexCard extends HTMLElement {
       case "bonscan": return this._scanBon(d.key);
       case "bonseries": return this._scanBon(d.fp, true);
       case "cat":
+        if (this._edit && this._catsEditable) {
+          const c = this._cats.find((x) => x.name === d.cat);
+          this._openCat = d.cat;
+          this._catEd = { orig: d.cat, name: d.cat, icon: c ? c.icon : "" };
+          return this._renderDyn();
+        }
         this._openCat = this._openCat === d.cat ? null : d.cat; return this._renderDyn();
+      case "cedadd":
+        this._catEd = { orig: null, name: "", icon: "mdi:tag-outline" };
+        this._renderDyn();
+        { const el = this.shadowRoot.getElementById("cedname"); if (el) el.focus(); }
+        return undefined;
+      case "cedclose":
+        this._catEd = null; return this._renderDyn();
+      case "cedicon": {
+        const el = this.shadowRoot.getElementById("cedicon");
+        if (el) { el.value = d.v; this._cedPreview(); }
+        return undefined;
+      }
+      case "cedsave":
+        return this._guard("cats", async () => {
+          const ed = this._catEd;
+          if (!ed) return;
+          const { name, icon } = this._cedFields();
+          if (!name) return this._toast("Bitte einen Namen eingeben.");
+          if (name.length > 40) return this._toast("Der Name darf höchstens 40 Zeichen haben.");
+          if (!EFC_CAT_ICON_RE.test(icon)) return this._toast("Das Symbol muss ein mdi:-Name sein, z. B. mdi:cheese.");
+          if (ed.orig !== EFC_FALLBACK_CAT && norm(name) === norm(EFC_FALLBACK_CAT)) return this._toast("„Sonstiges“ ist reserviert.");
+          if (this._cats.some((c) => c.name !== ed.orig && norm(c.name) === norm(name))) return this._toast(`Die Kategorie „${name}“ gibt es schon.`);
+          const rest = this._cats.filter((c) => c.name !== EFC_FALLBACK_CAT);
+          const fallback = this._cats.find((c) => c.name === EFC_FALLBACK_CAT);
+          let list, info = {};
+          if (ed.orig == null) list = [...rest, { name, icon, aliases: [] }, fallback];
+          else {
+            list = this._cats.map((c) => (c.name === ed.orig ? { ...c, name, icon } : c));
+            if (ed.orig !== name && ed.orig !== EFC_FALLBACK_CAT) info = { renamed: { from: ed.orig, to: name } };
+          }
+          if (await this._saveCats(list, info)) {
+            if (this._openCat === ed.orig || ed.orig == null) this._openCat = name;
+            this._catEd = null;
+            this._renderDyn();
+          }
+        });
+      case "ceddel": {
+        const ed = this._catEd;
+        if (!ed || ed.orig == null || ed.orig === EFC_FALLBACK_CAT) return undefined;
+        if (!ed.confirmDel) {
+          this._cedSync(); ed.confirmDel = true; return this._renderDyn();
+        }
+        return this._guard("cats", async () => {
+          const list = this._cats.filter((c) => c.name !== ed.orig);
+          if (await this._saveCats(list, { removed: ed.orig })) {
+            if (this._openCat === ed.orig) this._openCat = null;
+            this._catEd = null;
+            this._renderDyn();
+          }
+        });
+      }
+      case "cedup":
+      case "ceddown":
+        return this._guard("cats", async () => {
+          const ed = this._catEd;
+          if (!ed || ed.orig == null || ed.orig === EFC_FALLBACK_CAT) return;
+          const i = this._cats.findIndex((c) => c.name === ed.orig);
+          const j = act === "cedup" ? i - 1 : i + 1;
+          if (i < 0 || j < 0 || j >= this._cats.length - 1) return;
+          this._cedSync();
+          const list = [...this._cats];
+          [list[i], list[j]] = [list[j], list[i]];
+          if (await this._saveCats(list)) { this._catEd.confirmDel = false; this._renderDyn(); }
+        });
       case "qplus":
       case "qminus": {
         const it = this._items.find((x) => x.uid === d.uid);
@@ -1785,7 +2034,7 @@ class EinkaufFlexCard extends HTMLElement {
         this._symFor = null; return this._renderDyn();
       case "togglefav":
         this._favCollapsed = !this._favCollapsed;
-        if (this._favCollapsed) this._edit = false;
+        if (this._favCollapsed) { this._edit = false; this._catEd = null; }
         try { window.localStorage.setItem("einkauf-flex-favs-collapsed", this._favCollapsed ? "1" : "0"); } catch (e) { /* ignore */ }
         return this._renderDyn();
       case "closecat":
@@ -1810,7 +2059,7 @@ class EinkaufFlexCard extends HTMLElement {
       case "toggledone":
         this._showDone = !this._showDone; return this._renderDyn();
       case "edit":
-        this._edit = !this._edit; return this._renderDyn();
+        this._edit = !this._edit; this._catEd = null; return this._renderDyn();
       case "star":
         this._favMode = !this._favMode; if (!this._favMode) this._newCat = null; this._renderDyn();
         return this.shadowRoot.getElementById("inp").focus();

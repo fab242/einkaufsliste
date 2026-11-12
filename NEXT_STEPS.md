@@ -215,3 +215,8 @@ Hinweis: Frühere offene Installationsaufgaben sind als historische Planungsstä
 - [ ] 0.10.0: Bon-Dialog „Was hast du gekauft?" – Listeneinträge mit vorgeschlagener Bon-Zeile/Preis, EAN automatisch (gemerkt/hinterlegt) oder per Scan, Modus „alles nacheinander scannen", ein Knopf „Preise speichern".
 - [ ] PR 0.10.0 / Karte 1.16.0 prüfen; Merge nur nach gesonderter Freigabe.
 - [ ] Danach: Backup, Backend 0.10.0 + Karte 1.16.0 installieren, Praxistest mit echtem Bon und Scan-Serie in der HA-App (gesonderte Freigabe).
+
+## Favoriten-Kategorien (2026-11-12)
+
+- [ ] PR 0.11.0 / Karte 1.17.0 prüfen (CI `ha-core-smoke`); Merge nur nach gesonderter Freigabe.
+- [ ] Danach: HA-Backup, Backend 0.11.0 + Karte 1.17.0 installieren, Praxistest (Kategorie anlegen, umbenennen, löschen) in der HA-App (gesonderte Freigabe).

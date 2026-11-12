@@ -225,3 +225,45 @@ async def test_simple_bon_flow(hass):
     assert hit["index"] is None and hit["name"] is None, hit
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
+
+
+async def test_favourite_categories(hass):
+    """0.11.0: editable categories via real service schemas; defaults, save, errors, reload."""
+    entry = MockConfigEntry(domain=DOMAIN, data={"todo_entity": "todo.wocheneinkauf", "markets": ["kaufland"]})
+    entry.add_to_hass(hass)
+    with patch.object(coord.EinkaufslisteCoordinator, "_async_update_data", return_value=[]):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    services = hass.services.async_services()[DOMAIN]
+    assert "list_categories" in services and "save_categories" in services
+    store = hass.data[DOMAIN][entry.entry_id].store
+
+    first = await hass.services.async_call(DOMAIN, "list_categories", {"entry_id": entry.entry_id},
+                                           blocking=True, return_response=True)
+    assert first["count"] == 8 and first["categories"][-1]["name"] == "Sonstiges", first
+    assert "categories" not in store.data, "reading must not persist anything"
+    assert first["custom"] is False
+
+    out = await hass.services.async_call(DOMAIN, "save_categories", {
+        "entry_id": entry.entry_id,
+        "categories": [{"name": "Tiefkühl", "icon": "mdi:snowflake"},
+                       {"name": "Milchprodukte", "icon": "mdi:cheese", "aliases": ["Milch, Käse & Eier"]}]},
+        blocking=True, return_response=True)
+    assert [c["name"] for c in out["categories"]] == ["Tiefkühl", "Milchprodukte", "Sonstiges"], out
+    again = await hass.services.async_call(DOMAIN, "list_categories", {"entry_id": entry.entry_id},
+                                           blocking=True, return_response=True)
+    assert again["categories"] == out["categories"]
+    assert again["custom"] is True
+    assert again["categories"][1]["aliases"] == ["Milch, Käse & Eier"]
+
+    for bad in ([], [{"name": ""}], [{"name": "A"}, {"name": "a"}],
+                [{"name": "A", "icon": "cheese"}], [{"name": "A", "color": "red"}], "x"):
+        with pytest.raises(Exception):
+            await hass.services.async_call(DOMAIN, "save_categories", {
+                "entry_id": entry.entry_id, "categories": bad}, blocking=True, return_response=True)
+    still = await hass.services.async_call(DOMAIN, "list_categories", {"entry_id": entry.entry_id},
+                                           blocking=True, return_response=True)
+    assert still["categories"] == out["categories"], "rejected input must not change anything"
+    with pytest.raises(Exception):
+        await hass.services.async_call(DOMAIN, "list_categories", {"entry_id": "unknown"},
+                                       blocking=True, return_response=True)

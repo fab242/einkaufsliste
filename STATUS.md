@@ -223,3 +223,9 @@
 - Flex-Karte 1.16.0 als Datei `/config/www/einkauf-flex-card-1.16.0.js` (106800 Bytes, identisch mit `main`); bestehende Dashboard-Ressource `ecc217be…` von Inline-Code auf `/local/einkauf-flex-card-1.16.0.js` umgestellt (versionierter Pfad gegen Browser-Cache).
 - HA neu gestartet: 22 Dienste inkl. `receipt_suggestions`, `receipt_match_scan`, `save_receipt_items`; Sensoren aktiv, keine Fehler im Log.
 - **Offen:** Praxistest mit echtem Kaufland-Bon und Scan-Serie in der HA-iOS-App (App ggf. neu laden).
+
+## 2026-11-12 – Favoriten-Kategorien 0.11.0 / Flex-Karte 1.17.0 (Feature-Branch)
+
+- Branch `feature/favoriten-kategorien-20261112`: Kategorien der Favoriten im Bearbeiten-Modus anpassen (umbenennen, Symbol ändern, verschieben, löschen, neu anlegen). Backend: `categories.py`, Dienste `list_categories` / `save_categories`, Speicherung im privaten Store (`categories`); Karte 1.17.0 mit Editor und Alias-Fallback.
+- Tests: `test_categories.py` (14), `tests_ha` (`test_favourite_categories`, läuft in CI `ha-core-smoke`), `test_einkauf_flex_categories.cjs` (Node, manuell); bestehende Tests grün.
+- **Nicht durchgeführt:** Merge, Installation in HA (jeweils gesonderte Freigabe; vorher Backup).
