@@ -218,8 +218,9 @@ Hinweis: Frühere offene Installationsaufgaben sind als historische Planungsstä
 
 ## Favoriten-Kategorien (2026-11-12)
 
-- [ ] PR 0.11.0 / Karte 1.17.0 prüfen (CI `ha-core-smoke`); Merge nur nach gesonderter Freigabe.
-- [ ] Danach: HA-Backup, Backend 0.11.0 + Karte 1.17.0 installieren, Praxistest (Kategorie anlegen, umbenennen, löschen) in der HA-App (gesonderte Freigabe).
+- [x] PR #43 (0.11.0 / Karte 1.17.0) geprüft und nach `main` gemergt.
+- [x] HA-Backup `3754ee7b`, Backend 0.11.0 + Karte 1.17.0 installiert (12.11.2026).
+- [ ] Praxistest in der HA-App: Kategorie anlegen, umbenennen, verschieben, löschen.
 
 ## Flex-Karte 1.17.1 (2026-11-12)
 

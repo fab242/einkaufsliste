@@ -1,8 +1,8 @@
 # Einkaufsliste – Produktpreise direkt in Home Assistant
 
-## Favoriten-Kategorien anpassen – 0.11.0 / Flex-Karte 1.17.0 (Feature-Branch)
+## Favoriten-Kategorien anpassen – 0.11.0 / Flex-Karte 1.17.0
 
-**Status:** Nur Feature-Branch/PR; nicht nach `main` gemergt, nicht in Home Assistant installiert.
+**Status:** In `main` gemergt (PR #43) und am 12.11.2026 in Home Assistant installiert (siehe STATUS.md).
 
 Im **Bearbeiten-Modus** der Favoriten lassen sich die Kategorien ändern: Kategorie antippen (öffnet nur ihre Favoriten) → **„Kategorie bearbeiten“** (Stift-Knopf, nur im Bearbeiten-Modus, ab Karte 1.17.1) → Name, Symbol (`mdi:…`, mit Vorschlägen) ändern, nach oben/unten verschieben oder löschen; Kachel „+ Kategorie“ legt neue an. „Sonstiges“ ist reserviert, steht immer zuletzt und kann nicht umbenannt oder gelöscht werden.
 
