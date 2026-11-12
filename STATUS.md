@@ -229,3 +229,11 @@
 - Branch `feature/favoriten-kategorien-20261112`: Kategorien der Favoriten im Bearbeiten-Modus anpassen (umbenennen, Symbol ändern, verschieben, löschen, neu anlegen). Backend: `categories.py`, Dienste `list_categories` / `save_categories`, Speicherung im privaten Store (`categories`); Karte 1.17.0 mit Editor und Alias-Fallback.
 - Tests: `test_categories.py` (14), `tests_ha` (`test_favourite_categories`, läuft in CI `ha-core-smoke`), `test_einkauf_flex_categories.cjs` (Node, manuell); bestehende Tests grün.
 - **Nicht durchgeführt:** Merge, Installation in HA (jeweils gesonderte Freigabe; vorher Backup).
+
+## 2026-11-12 – HA-Installation Backend 0.11.0 / Flex-Karte 1.17.0
+
+- PR #43 nach `main` gemergt (`2dfd55c`). Vorher HA-Backup `3754ee7b` („vor einkaufsliste 0.11.0 2026-11-12“, ohne DB) bestätigt; HA stand vorher nachweislich auf 0.10.0 (Dateigrößen geprüft).
+- Installiert (byte-genaue Größen geprüft): `__init__.py`, `services.yaml`, `manifest.json`, neu `categories.py`.
+- Flex-Karte 1.17.0 als Datei `/config/www/einkauf-flex-card-1.17.0.js` (121186 Bytes, identisch mit `main`); Dashboard-Ressource `ecc217be…` von `/local/einkauf-flex-card-1.16.0.js` auf `/local/einkauf-flex-card-1.17.0.js` umgestellt.
+- HA neu gestartet: Sensoren aktiv, keine Fehler im Systemlog; `list_categories` liefert die 8 Standardkategorien (`custom: false`, noch nichts gespeichert).
+- **Offen:** Praxistest des Kategorien-Editors in der HA-App (App ggf. neu laden).
