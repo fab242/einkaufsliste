@@ -21,3 +21,5 @@ jobs:
       - run: node test_einkauf_flex_receipts.cjs
       - run: node test_einkauf_flex_packages.cjs
       - run: node test_einkauf_flex_bon_upload.cjs
+      - run: node test_einkauf_flex_categories.cjs
+      - run: node test_einkauf_flex_archive.cjs

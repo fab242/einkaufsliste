@@ -1,5 +1,5 @@
 /* Einkauf Flex Card – eine Einkaufsliste mit Favoriten in Kategorien, Neumorph-Stil (Home Flex) */
-const EFC_VERSION = "1.17.1";
+const EFC_VERSION = "1.18.0";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const norm = (s) => String(s || "").trim().toLowerCase();
 
@@ -33,6 +33,12 @@ const efcCents = (v) => {
   const n = Number(t);
   return n > 0 ? n.toFixed(2) : null;
 };
+
+// Archiv gedruckter Listen: Mengenanzeige wie auf dem Bonzettel, Datum lokal.
+const efcQtyLabel = (d) => { const t = String(d || "").trim(); return !t ? "1×" : /^\d+$/.test(t) ? `${t}×` : t; };
+const efcArchDay = (iso) => String(iso || "").slice(0, 10);
+const efcArchDate = (iso) => { const d = new Date(iso); return isNaN(d) ? String(iso || "") : d.toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" }); };
+const efcArchTime = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr"; };
 
 const EFC_DEFAULT_CATS = [
   { name: "Obst & Gemüse", icon: "mdi:food-apple-outline" },
@@ -279,6 +285,17 @@ input::placeholder{color:var(--sub)}
 .hint{font-size:12px;color:var(--sub);margin:0 2px 12px;line-height:1.4}
 .empty{padding:16px 10px;text-align:center;color:var(--sub);font-size:14px}
 .err{color:var(--warn);font-size:12px;margin-top:10px}.err:empty{display:none}
+.arch{border-radius:20px;padding:4px 6px}
+.arch:empty{display:none}
+.al + .al{border-top:1px solid rgba(166,178,192,.3)}
+.alh{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 8px;min-height:46px;box-sizing:border-box}
+.alh ha-icon{--mdc-icon-size:20px;color:var(--ac);flex:none;transition:transform .2s}
+.alh.closed ha-icon{transform:rotate(-90deg)}
+.alh .ad{flex:1;min-width:0;font-size:14.5px;font-weight:600}
+.alh .ac{font-size:12px;color:var(--sub);flex:none}
+.ali{padding:0 8px 4px 38px;font-size:14px;line-height:1.7;color:var(--tx)}
+.ali .aq{display:inline-block;min-width:34px;color:var(--sub);font-weight:600}
+.alact{display:flex;justify-content:flex-end;padding:4px 8px 12px}
 `;
 
 const EFC_PRICE_CSS = "\n.prbtn{display:inline-flex;align-items:center;gap:4px;border:0;background:var(--bg);color:var(--sub);border-radius:10px;padding:6px;cursor:pointer}\n.prbtn ha-icon{--mdc-icon-size:19px}.prbtn span{font-size:12px;font-weight:700}\n.prshade{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:15px}\n.prshade[hidden]{display:none}.prdialog{width:min(540px,100%);max-height:90vh;overflow:auto;background:var(--bg);color:var(--text);padding:20px;border-radius:20px}\n.prdialog h3{margin:0 0 14px}.prfields{display:flex;gap:8px;margin-bottom:10px}\n.prfields select,.prfields input{flex:1;min-width:0;padding:10px;border-radius:10px;color:var(--text);background:var(--bg);border:1px solid var(--sub)}\n.prfields button,.prfoot button{border:1px solid var(--sub);border-radius:10px;padding:10px;color:var(--text);background:var(--bg);cursor:pointer}\n.prline{display:flex;gap:10px;justify-content:space-between;width:100%;text-align:left;padding:12px;margin-bottom:6px;background:var(--bg);border:1px solid var(--sub);border-radius:12px;color:var(--text);cursor:pointer}\n.prline b{font-size:14px}.prline small{display:block;color:var(--sub);font-size:12px}\n.prline strong{white-space:nowrap}.prhelp{font-size:12px;color:var(--sub);line-height:1.5}.prfoot{display:flex;gap:8px;justify-content:flex-end;margin:12px 0}\n" + ".prtabs{display:flex;gap:7px;margin:10px 0}.prtab{flex:1;padding:10px;border:1px solid var(--sub);border-radius:10px;background:var(--bg);color:var(--text);cursor:pointer}.prtab.active{font-weight:700;outline:2px solid var(--ac)}.prline strong{font-size:13px;text-align:right;max-width:135px;white-space:normal}"+".prpackage{border-top:1px solid var(--sub);margin-top:14px;padding-top:12px}.prpackage h4{margin:0 0 8px}.prpackage label{display:block;margin:8px 0}.prpackage .prfields{margin-top:8px}.prpackage .prfields input,.prpackage .prfields select{width:100%}.prpackrow{border-top:1px solid var(--sub);padding:7px 0}.prpackrow button{float:right;background:var(--bg);border:1px solid var(--sub);border-radius:8px;color:var(--text);padding:6px;cursor:pointer}.prpackerror{color:var(--warn)}";
@@ -305,6 +322,13 @@ class EinkaufFlexCard extends HTMLElement {
     this._catsLoading = false;
     this._catsEditable = false;
     this._catEd = null;
+    this._archive = this._archive || [];
+    this._archLoaded = false;
+    this._archLoading = false;
+    this._archOk = false;
+    this._archOpen = false;
+    this._archExp = null;
+    try { this._archOpen = window.localStorage.getItem("einkauf-flex-archive-open") === "1"; } catch (e) { /* ignore */ }
     this._items = this._items || [];
     this._priceRows = new Map();
     this._priceName = null;
@@ -368,6 +392,7 @@ class EinkaufFlexCard extends HTMLElement {
       if (this._built) this._renderDyn();
     }
     if (this._priceEntry && !this._catsLoaded && !this._catsLoading) this._loadCats();
+    if (this._priceEntry && !this._archLoaded && !this._archLoading) this._loadArchive();
     if (this._bonEnabled) {
       const pend = Object.values(hass.states).find(x => x.entity_id.startsWith("sensor.") &&
         Array.isArray(x.attributes?.pending_receipts) &&
@@ -446,6 +471,8 @@ class EinkaufFlexCard extends HTMLElement {
         <div class="list inset" id="list"></div>
         <div class="sec" id="donehead"></div>
         <div class="list inset" id="done"></div>
+        <div class="sec" id="archhead"></div>
+        <div class="arch inset" id="arch"></div>
         <div class="err" id="err"></div>
       </ha-card>
       <div id="prshade" class="prshade" hidden><div class="prdialog" role="dialog" aria-modal="true" aria-label="Produkt und Markt auswählen"><div id="prbody"></div></div></div>
@@ -581,9 +608,14 @@ class EinkaufFlexCard extends HTMLElement {
       if (seen.has(k)) return;
       seen.add(k); list.push(n);
     };
+    // Nach dem Drucken stehen die Artikel im Archiv: die zuletzt gedruckte Liste zählt wie die Einkaufsliste.
+    const printed = ((this._archive || [])[0]?.items || []).map(i => i?.summary);
     for (const i of this._items || []) add(i?.summary, false);
+    for (const n of printed) add(n, false);
     for (const f of this._favs || []) add(f?.summary, true);
-    return { names: list.slice(0, 300), favs: fav, onList: new Set((this._items || []).map(i => norm(i?.summary))) };
+    const onList = new Set((this._items || []).map(i => norm(i?.summary)));
+    for (const n of printed) onList.add(norm(n));
+    return { names: list.slice(0, 300), favs: fav, onList };
   }
   _ensureBonDrafts() {
     const live = new Set();
@@ -1410,6 +1442,86 @@ class EinkaufFlexCard extends HTMLElement {
     }
   }
 
+  /* ---- Archiv gedruckter Einkaufslisten ---- */
+  async _loadArchive() {
+    this._archLoading = true;
+    try {
+      const res = await this._hass.callWS({
+        type: "call_service", domain: "einkaufsliste", service: "list_archive",
+        service_data: { entry_id: this._priceEntry }, return_response: true,
+      });
+      const data = res?.response || res;
+      if (!Array.isArray(data?.lists)) throw Error("Ungültiges Archiv");
+      this._archive = data.lists;
+      this._archOk = true;
+    } catch (err) {
+      this._archOk = false;   // ältere Integration ohne Archiv-Dienste
+    } finally {
+      this._archLoading = false;
+      this._archLoaded = true;
+      if (this.shadowRoot && this.shadowRoot.getElementById("count")) this._renderDyn();
+    }
+  }
+
+  _renderArchive() {
+    const root = this.shadowRoot;
+    const head = root.getElementById("archhead"), box = root.getElementById("arch");
+    if (!head || !box) return;
+    const lists = this._archOk ? (this._archive || []) : [];
+    if (!lists.length) { head.innerHTML = ""; box.innerHTML = ""; return; }
+    head.innerHTML = `<button class="sech${this._archOpen ? "" : " closed"}" data-act="archtoggle" aria-label="Archiv ein- oder ausklappen"><ha-icon icon="mdi:chevron-down"></ha-icon><span>Archiv (${lists.length})</span></button>`;
+    if (!this._archOpen) { box.innerHTML = ""; return; }
+    const perDay = new Map();
+    for (const l of lists) perDay.set(efcArchDay(l.created), (perDay.get(efcArchDay(l.created)) || 0) + 1);
+    box.innerHTML = lists.map((l) => {
+      const open = this._archExp === l.id;
+      const label = efcArchDate(l.created) + (perDay.get(efcArchDay(l.created)) > 1 ? ` · ${efcArchTime(l.created)}` : "");
+      const n = (l.items || []).length;
+      const body = open
+        ? `<div class="ali">${l.items.map((i) => `<div><span class="aq">${esc(efcQtyLabel(i.description))}</span>${esc(i.summary)}</div>`).join("")}</div>`
+          + `<div class="alact"><button class="chip sm" data-act="archrestore" data-id="${esc(l.id)}"><ha-icon icon="mdi:playlist-plus"></ha-icon>Wieder auf die Liste</button></div>`
+        : "";
+      return `<div class="al"><button class="alh${open ? "" : " closed"}" data-act="archexp" data-id="${esc(l.id)}"><ha-icon icon="mdi:chevron-down"></ha-icon><span class="ad">${esc(label)}</span><span class="ac">${n} Artikel</span></button>${body}</div>`;
+    }).join("");
+  }
+
+  /* Druckt; erst nach erfolgreichem Druck archivieren, erst nach erfolgreichem Archivieren entfernen. */
+  async _printAndArchive() {
+    const items = this._openItems()
+      .map((i) => ({ uid: i.uid, summary: String(i.summary || "").trim(), description: String(i.description || "").trim() }))
+      .filter((i) => i.summary);
+    const [domain, name] = String(this._c.print_script).split(".");
+    try {
+      await this._call(domain, name, { liste: this._c.entity });
+    } catch (err) {
+      this._toast("Drucken fehlgeschlagen – ist der Bondrucker eingerichtet?");
+      return;
+    }
+    if (!this._archOk || !this._priceEntry || !items.length) { this._toast("Einkaufszettel wird gedruckt."); return; }
+    let data;
+    try {
+      const res = await this._hass.callWS({
+        type: "call_service", domain: "einkaufsliste", service: "archive_list",
+        service_data: { entry_id: this._priceEntry, items: items.map(({ summary, description }) => ({ summary, description })) },
+        return_response: true,
+      });
+      data = res?.response || res;
+      if (!Array.isArray(data?.lists)) throw Error("Ungültige Antwort");
+    } catch (err) {
+      this._toast("Gedruckt – Archivieren fehlgeschlagen, die Liste bleibt unverändert.");
+      return;
+    }
+    this._archive = data.lists;
+    this._archExp = data.id || null;
+    this._renderDyn();
+    try {
+      await this._call("todo", "remove_item", { item: items.map((i) => i.uid) }, this._c.entity);
+      this._toast(data.dropped ? "Gedruckt und ins Archiv verschoben – älteste Liste gelöscht." : "Gedruckt und ins Archiv verschoben.");
+    } catch (err) {
+      this._toast("Gedruckt und archiviert – Artikel konnten nicht von der Liste entfernt werden.");
+    }
+  }
+
   _catIcon(name) {
     const c = this._cats.find((x) => x.name === name);
     return (c && c.icon) || "mdi:tag-outline";
@@ -1501,6 +1613,8 @@ class EinkaufFlexCard extends HTMLElement {
     root.getElementById("done").innerHTML = done.length && this._showDone
       ? done.map((i) => `<button class="row done" data-act="undo" data-uid="${esc(i.uid)}"><span class="box"><ha-icon icon="mdi:check"></ha-icon></span>${this._sym(i.summary, this._itemCat(i), "emo big")}<span class="nm">${esc(i.summary)}</span></button>`).join("")
       : "";
+
+    this._renderArchive();
 
     const star = root.getElementById("star");
     star.classList.toggle("on", this._favMode);
@@ -2068,14 +2182,19 @@ class EinkaufFlexCard extends HTMLElement {
         return this.shadowRoot.getElementById("inp").focus();
       case "print":
         if (!this._openItems().length) return this._toast("Die Liste ist leer.");
-        return this._guard("print", async () => {
-          const [domain, name] = String(this._c.print_script).split(".");
-          try {
-            await this._call(domain, name, { liste: this._c.entity });
-            this._toast("Einkaufszettel wird gedruckt.");
-          } catch (err) {
-            this._toast("Drucken fehlgeschlagen – ist der Bondrucker eingerichtet?");
-          }
+        return this._guard("print", () => this._printAndArchive());
+      case "archtoggle":
+        this._archOpen = !this._archOpen;
+        try { window.localStorage.setItem("einkauf-flex-archive-open", this._archOpen ? "1" : "0"); } catch (e) { /* ignore */ }
+        return this._renderDyn();
+      case "archexp":
+        this._archExp = this._archExp === d.id ? null : d.id; return this._renderDyn();
+      case "archrestore":
+        return this._guard("archrestore", async () => {
+          const l = (this._archive || []).find((x) => x.id === d.id);
+          if (!l) return;
+          for (const it of l.items || []) await this._addName(it.summary, it.description || null);
+          this._toast(`${(l.items || []).length} Artikel wieder auf der Liste.`);
         });
       default:
         return undefined;

@@ -515,3 +515,34 @@ save_categories:
       required: true
       selector:
         object: {}
+
+list_archive:
+  name: Archiv lesen
+  description: Liefert die archivierten (gedruckten) Einkaufslisten, neueste zuerst, höchstens 10. Nur lesend.
+  fields:
+    entry_id:
+      name: Konfigurationseintrag
+      required: true
+      selector:
+        config_entry:
+          integration: einkaufsliste
+
+archive_list:
+  name: Einkaufsliste archivieren
+  description: >-
+    Speichert gedruckte Artikel als neue Liste im Archiv (mit Datum). Höchstens
+    10 Listen; die älteste wird dann gelöscht. Die Einkaufsliste selbst wird
+    hier nicht verändert – das Entfernen übernimmt die Flex-Karte.
+  fields:
+    entry_id:
+      name: Konfigurationseintrag
+      required: true
+      selector:
+        config_entry:
+          integration: einkaufsliste
+    items:
+      name: Artikel
+      description: 'Liste von {summary (Name), description (Menge, optional)}.'
+      required: true
+      selector:
+        object: {}
