@@ -124,3 +124,10 @@ Der iOS-PDF-Import aus PR #27 bleibt der einzige PDF-Eingang. Die Übernahme in 
 - Die Karte steuert den Ablauf: erst Druck, dann Archiv speichern, erst danach Artikel entfernen. Im Fehlerfall lieber doppelt (Liste + Archiv) als verloren.
 - Das HA-Druckskript bleibt unverändert; archiviert wird nur über den Druckknopf der Karte.
 - „Wieder auf die Liste“ lässt die Archivliste bestehen (Archiv = Verlauf).
+
+## 2026-12-06 – Drucker nur bei Bedarf einschalten
+
+- Der Bondrucker ist normalerweise stromlos (Steckdose aus) und wird nur für den Druck eingeschaltet. Begründung: Der Drucker wird selten gebraucht und soll nicht dauernd online sein.
+- Warten auf den Online-Sensor statt fester Pause; ist er nach 60 s nicht online, wird nichts gedruckt und nichts archiviert.
+- Die Steckdose schaltet das Skript nur wieder aus, wenn es sie selbst eingeschaltet hat.
+- Netzwerk-Einschalten des Druckers ist nicht möglich (keine Schaltfunktion in HA); die Steckdose ist der einzige Weg.

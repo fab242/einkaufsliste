@@ -252,3 +252,11 @@
 - Backend: neues Modul `archive.py`, Dienste `list_archive` / `archive_list`, Store-Schlüssel `archive`; Manifest 0.12.0.
 - Tests: `test_archive.py` (7), `tests_ha::test_print_archive` (CI `ha-core-smoke`), `test_einkauf_flex_archive.cjs` (9 Fälle); Node-Tests für Kategorien und Archiv jetzt auch in CI; alle bestehenden Tests grün.
 - **Nicht durchgeführt:** Merge, Installation in HA (jeweils gesonderte Freigabe; vorher Backup, Neustart nötig).
+
+## 2026-12-06 – Druckskript: Drucker nur bei Bedarf eingeschaltet (HA-Skript, nicht im Repo)
+
+- HA-Skript `script.einkaufszettel_drucken` geändert (Konfigurations-Hash `cae4ef6f55493e5a`, vorher `b53e1bd0611b1088`). Die Steckdose `switch.kuche_stecker_einkauf_drucker` ist im Normalbetrieb aus.
+- Ablauf: Steckdose einschalten, bis zu 60 s auf `binary_sensor.esc_pos_printer_tm_t88iii_192_168_0_233_9100_online` warten, bei Erfolg drucken und Steckdose nach 20 s wieder aus. Ist der Drucker nicht online, schaltet das Skript die Steckdose wieder aus (nur wenn es sie selbst eingeschaltet hat) und bricht mit Fehler ab, ohne zu drucken.
+- Praxistest: Erfolgsfall bestätigt. Der Abbruchfall (Drucker nicht online) ist noch nicht live getestet.
+- Die Flex-Karte ist unverändert. Die Archivierung läuft nur nach erfolgreichem Druckaufruf; bei Abbruch des Skripts wird nichts archiviert (Karte meldet „Drucken fehlgeschlagen“).
+- Hinweis: Die alte Konfiguration ist nicht gesichert. Rückweg: die zwei neuen Schritte entfernen und die feste 25-s-Wartezeit wieder einsetzen.
